@@ -3035,6 +3035,184 @@ app.delete('/api/it/tickets/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------------- CROSS-DEPARTMENT LIVE DATA REQUEST HUB ----------------
+app.get('/api/dept-requests', (req, res) => {
+  const role = String(req.query.role || 'admin');
+  let rows;
+  if (role === 'admin' || role === 'it') {
+    rows = db.prepare('SELECT * FROM dept_requests ORDER BY id DESC LIMIT 120').all();
+  } else {
+    rows = db.prepare(
+      'SELECT * FROM dept_requests WHERE from_role = ? OR to_role = ? ORDER BY id DESC LIMIT 120'
+    ).all(role, role);
+  }
+  const nowMs = Date.now();
+  const enriched = rows.map((r) => {
+    const expired = Boolean(r.expires_at && new Date(r.expires_at).getTime() < nowMs);
+    return { ...r, is_expired: expired };
+  });
+  const pendingIncomingCount = enriched.filter(
+    (r) => r.status === 'pending' && (r.to_role === role || role === 'admin')
+  ).length;
+  res.json({ requests: enriched, pendingIncomingCount });
+});
+
+app.post('/api/dept-requests', (req, res) => {
+  const b = req.body || {};
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const cnt = db.prepare("SELECT COUNT(*) AS c FROM dept_requests WHERE req_no LIKE ?").get(`REQ-${today}-%`).c + 1;
+  const reqNo = `REQ-${today}-${String(cnt).padStart(3, '0')}`;
+  const info = db.prepare(`
+    INSERT INTO dept_requests (
+      req_no, from_role, from_user, to_role, data_type, target_ref, target_label,
+      subject, detail, priority, status, allow_live_view
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+  `).run(
+    reqNo,
+    b.from_role || 'admin',
+    b.from_user || 'ผู้ใช้งาน',
+    b.to_role || 'dispatcher',
+    b.data_type || 'general',
+    String(b.target_ref || ''),
+    String(b.target_label || ''),
+    b.subject || 'ขอข้อมูลข้ามแผนก',
+    b.detail || '',
+    b.priority || 'normal',
+    b.allow_live_view === 0 ? 0 : 1
+  );
+  res.json({ id: info.lastInsertRowid, req_no: reqNo });
+});
+
+app.patch('/api/dept-requests/:id', (req, res) => {
+  const b = req.body || {};
+  const existing = db.prepare('SELECT * FROM dept_requests WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'ไม่พบคำขอนี้' });
+
+  let expiresAt = existing.expires_at || '';
+  if (b.status === 'approved' && b.duration_hours !== undefined) {
+    const hrs = Number(b.duration_hours);
+    expiresAt = hrs > 0 ? new Date(Date.now() + hrs * 3600000).toISOString() : '';
+  }
+
+  const nowIso = new Date().toISOString();
+  db.prepare(`
+    UPDATE dept_requests
+    SET status = ?,
+        response_note = ?,
+        approved_by = ?,
+        approved_at = ?,
+        expires_at = ?,
+        updated_at = datetime('now', 'localtime')
+    WHERE id = ?
+  `).run(
+    b.status || existing.status,
+    b.response_note !== undefined ? b.response_note : existing.response_note,
+    b.approved_by || existing.approved_by || '',
+    b.status === 'approved' || b.status === 'rejected' ? nowIso : existing.approved_at,
+    expiresAt,
+    req.params.id
+  );
+  res.json({ ok: true, expires_at: expiresAt });
+});
+
+app.get('/api/dept-requests/:id/live-data', (req, res) => {
+  const viewerRole = String(req.query.role || 'dispatcher');
+  const r = db.prepare('SELECT * FROM dept_requests WHERE id = ?').get(req.params.id);
+  if (!r) return res.status(404).json({ error: 'ไม่พบคำขอข้อมูลนี้' });
+
+  if (r.status !== 'approved' && r.status !== 'completed' && viewerRole !== 'admin') {
+    return res.status(403).json({ error: 'คำขอนี้ยังไม่ได้รับการอนุมัติจากฝ่ายเจ้าของข้อมูล' });
+  }
+  if (r.expires_at && new Date(r.expires_at).getTime() < Date.now() && viewerRole !== 'admin') {
+    return res.status(403).json({ error: 'สิทธิ์ดูข้อมูลสดชั่วคราวหมดอายุแล้ว กรุณาส่งคำขอใหม่', expired: true });
+  }
+
+  const canSeeSensitive = viewerRole === 'admin' || viewerRole === 'accounting';
+  const ref = String(r.target_ref || '').trim();
+  let liveRecord = null;
+  let maskedFields = [];
+
+  if (r.data_type === 'job' && ref) {
+    const row = db.prepare(`
+      SELECT j.*, t.plate_head, t.brand, d.name AS driver_name, d.phone AS driver_phone
+      FROM jobs j
+      LEFT JOIN trucks t ON j.truck_id = t.id
+      LEFT JOIN drivers d ON j.driver_id = d.id
+      WHERE j.id = ? OR j.job_no = ?
+      LIMIT 1
+    `).get(ref, ref);
+    if (row) {
+      liveRecord = {
+        เลขใบงาน: row.job_no,
+        วันที่วิ่ง: row.job_date,
+        ลูกค้า: row.customer_name || '-',
+        เส้นทาง: row.route_name || '-',
+        ทะเบียนหัวลาก: row.plate_head || '-',
+        พนักงานขับรถ: row.driver_name ? `${row.driver_name} (${row.driver_phone || '-'})` : '-',
+        สถานะงาน: row.status || '-',
+        สถานะ_POD: row.pod_returned ? 'ส่งคืนเอกสาร POD แล้ว ✓' : 'ยังค้างส่ง POD',
+        เวลาเข้า_Gate_In: row.gate_in_time || '-',
+        เวลาออก_Gate_Out: row.gate_out_time || '-',
+        ชั่วโมงรอตู้: row.waiting_hours ? `${row.waiting_hours} ชม.` : '-',
+        น้ำมันเติมจริง: `${row.actual_fuel_liters || 0} ลิตร (เกณฑ์ ${row.std_fuel_liters || 0} ล.)`,
+        รูปหลักฐาน_POD: row.pod_image || ''
+      };
+      if (canSeeSensitive) {
+        liveRecord['ค่าขนส่ง (รายรับ)'] = `฿${Number(row.revenue || 0).toLocaleString()}`;
+        liveRecord['ค่าน้ำมันจริง'] = `฿${Number(row.fuel_cost || 0).toLocaleString()}`;
+        liveRecord['กำไรขั้นต้น'] = `฿${Number(row.profit || 0).toLocaleString()}`;
+      } else {
+        maskedFields = ['ค่าขนส่ง (รายรับ)', 'กำไรขั้นต้น', 'ค่าเที่ยว พขร.'];
+      }
+    }
+  } else if (r.data_type === 'truck' && ref) {
+    const row = db.prepare('SELECT * FROM trucks WHERE id = ? OR plate_head = ? LIMIT 1').get(ref, ref);
+    if (row) {
+      liveRecord = {
+        ทะเบียนหัวลาก: row.plate_head,
+        ทะเบียนหางประจำ: row.plate_tail || '-',
+        ยี่ห้อ_รุ่น: row.brand || '-',
+        สถานะรถ: row.status || 'พร้อมวิ่ง',
+        เลขไมล์ล่าสุด: `${Number(row.current_mileage || 0).toLocaleString()} กม.`,
+        รอบเช็กระยะ_PM_ถัดไป: row.next_pm_mileage ? `${Number(row.next_pm_mileage).toLocaleString()} กม.` : '-',
+        วันหมดอายุภาษี: row.tax_expiry || '-',
+        วันหมดอายุประกันภัย: row.insurance_expiry || '-',
+        หมายเหตุ: row.notes || '-'
+      };
+    }
+  } else if (r.data_type === 'driver' && ref) {
+    const row = db.prepare('SELECT * FROM drivers WHERE id = ? OR name = ? LIMIT 1').get(ref, ref);
+    if (row) {
+      liveRecord = {
+        ชื่อ_พขร: row.name,
+        เบอร์โทร: row.phone || '-',
+        ประเภทใบขับขี่: row.license_type || '-',
+        วันหมดอายุใบขับขี่: row.license_expiry || '-',
+        สถานะการทำงาน: row.status || 'ปกติ'
+      };
+      if (canSeeSensitive) {
+        liveRecord['เงินเดือนพื้นฐาน'] = `฿${Number(row.base_salary || 0).toLocaleString()}`;
+      } else {
+        maskedFields = ['เงินเดือนพื้นฐาน', 'ข้อมูลหักเงิน/บัญชี'];
+      }
+    }
+  }
+
+  res.json({
+    fetched_at: new Date().toLocaleTimeString('th-TH', { hour12: false }),
+    fetched_date: new Date().toLocaleDateString('th-TH'),
+    data_type: r.data_type,
+    live_record: liveRecord,
+    masked_fields: maskedFields,
+    expires_at: r.expires_at || ''
+  });
+});
+
+app.delete('/api/dept-requests/:id', (req, res) => {
+  db.prepare('DELETE FROM dept_requests WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
 // Serve built frontend if exists
 const distPath = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {

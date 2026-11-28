@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Gauge, ClipboardList, Navigation, Briefcase, Ship, Box, MapPin, Fuel, ScanLine, Banknote, FileSignature, Receipt, Printer, Trophy, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, Sparkles, LogOut, Users, Cpu, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor, Sun, Sunset, Moon
+  Gauge, ClipboardList, Navigation, Briefcase, Ship, Box, MapPin, Fuel, ScanLine, Banknote, FileSignature, Receipt, Printer, Trophy, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, Sparkles, LogOut, Users, Cpu, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor, Sun, Sunset, Moon, ArrowLeftRight
 } from 'lucide-react';
 import { api } from './api.js';
 import useDeviceMode from './hooks/useDeviceMode.js';
 import CommandPalette from './components/CommandPalette.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
+import DeptRequestsTab from './components/DeptRequestsTab.jsx';
 import DashboardTab from './components/DashboardTab.jsx';
 import PlanningBoardTab from './components/PlanningBoardTab.jsx';
 import MarketingGrowthTab from './components/MarketingGrowthTab.jsx';
@@ -44,31 +45,31 @@ const ROLES = {
     label: 'คนจัดรถ (Dispatcher)',
     pin: '1111',
     canSeeProfit: false,
-    tabs: ['planning', 'jobs', 'dispatch', 'doccheck', 'planner', 'forms', 'fuel', 'scanner', 'kpi', 'master', 'history', 'knowledge']
+    tabs: ['planning', 'jobs', 'dispatch', 'requests', 'doccheck', 'planner', 'forms', 'fuel', 'scanner', 'kpi', 'master', 'history', 'knowledge']
   },
   fuel: {
     label: 'ทีมคุมน้ำมัน (Fuel)',
     pin: '4444',
     canSeeProfit: false,
-    tabs: ['fuel', 'scanner', 'jobs', 'planning', 'kpi', 'history', 'master', 'knowledge']
+    tabs: ['fuel', 'scanner', 'requests', 'jobs', 'planning', 'kpi', 'history', 'master', 'knowledge']
   },
   accounting: {
     label: 'ฝ่ายบัญชี / การเงิน',
     pin: '2222',
     canSeeProfit: true,
-    tabs: ['dashboard', 'billing', 'scanner', 'payroll', 'agreements', 'forms', 'master', 'history', 'knowledge']
+    tabs: ['dashboard', 'billing', 'requests', 'scanner', 'payroll', 'agreements', 'forms', 'master', 'history', 'knowledge']
   },
   sales: {
     label: 'ฝ่ายขาย / เซลล์',
     pin: '3333',
     canSeeProfit: false,
-    tabs: ['sales', 'marketing', 'quote', 'doccheck', 'planner', 'jobs', 'knowledge']
+    tabs: ['sales', 'marketing', 'quote', 'requests', 'doccheck', 'planner', 'jobs', 'knowledge']
   },
   it: {
     label: 'ฝ่ายไอที / ดูแลระบบ (IT)',
     pin: '9999',
     canSeeProfit: false,
-    tabs: ['it', 'history', 'master', 'planning', 'knowledge']
+    tabs: ['it', 'requests', 'history', 'master', 'planning', 'knowledge']
   }
 };
 
@@ -258,6 +259,7 @@ export default function App() {
   const [payroll, setPayroll] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
   const [alerts, setAlerts] = useState(null);
+  const [pendingReqCount, setPendingReqCount] = useState(0);
   const [alertModalOpen, setAlertModalOpen] = useState(false);
   const [hasAutoOpened, setHasAutoOpened] = useState(false);
 
@@ -295,7 +297,7 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [dashRes, jobsRes, trucksRes, trailersRes, subRes, driversRes, routesRes, ratesRes, payRes, maintRes, alertsRes] = await Promise.all([
+      const [dashRes, jobsRes, trucksRes, trailersRes, subRes, driversRes, routesRes, ratesRes, payRes, maintRes, alertsRes, reqRes] = await Promise.all([
         api(`/api/dashboard?month=${encodeURIComponent(month)}`),
         api(`/api/jobs?month=${encodeURIComponent(month)}`),
         api('/api/trucks'),
@@ -306,7 +308,8 @@ export default function App() {
         api('/api/fuel-rates'),
         api(`/api/payroll?month=${encodeURIComponent(month)}&onlyPod=${onlyPod ? '1' : '0'}`),
         api('/api/maintenance'),
-        api('/api/alerts')
+        api('/api/alerts'),
+        api(`/api/dept-requests?role=${encodeURIComponent(role)}`).catch(() => ({ pendingIncomingCount: 0 }))
       ]);
       setDashboard(dashRes);
       setJobs(jobsRes);
@@ -319,6 +322,7 @@ export default function App() {
       setPayroll(payRes);
       setMaintenance(maintRes);
       setAlerts(alertsRes);
+      setPendingReqCount(reqRes?.pendingIncomingCount || 0);
       if (!hasAutoOpened && alertsRes?.totalCount > 0) {
         setAlertModalOpen(true);
         setHasAutoOpened(true);
@@ -345,6 +349,7 @@ export default function App() {
         { id: 'planning', label: 'วางแผนงาน & เปลี่ยนกะ (24 ชม.)', short: 'วางแผน', icon: CalendarClock, tone: 'bg-blue-500/15 text-blue-400' },
         { id: 'jobs', label: 'รับงาน & จัดรถ', short: 'ใบงาน', icon: ClipboardList, tone: 'bg-indigo-500/15 text-indigo-400' },
         { id: 'dispatch', label: 'แจ้งงานคนขับ & คิวรถ', short: 'คิวรถ', icon: Navigation, tone: 'bg-cyan-500/15 text-cyan-400' },
+        { id: 'requests', label: 'คำขอข้อมูลข้ามแผนก (Live)', short: 'ข้ามแผนก', icon: ArrowLeftRight, tone: 'bg-teal-500/15 text-teal-300' },
         { id: 'scanner', label: 'สแกนบิล & ค่าใช้จ่าย', short: 'สแกนบิล', icon: ScanLine, tone: 'bg-sky-500/15 text-sky-300' }
       ]
     },
@@ -400,6 +405,7 @@ export default function App() {
   // Live count badges for key menus (Samsara / Stripe / Slack pattern)
   const menuBadges = {
     jobs: dashboard?.summary?.active_jobs > 0 ? { text: String(dashboard.summary.active_jobs), cls: 'bg-blue-500/25 text-blue-200' } : null,
+    requests: pendingReqCount > 0 ? { text: `รอ ${pendingReqCount}`, cls: 'bg-rose-500/30 text-rose-200' } : null,
     billing: dashboard?.summary?.pending_pod > 0 ? { text: `POD ${dashboard.summary.pending_pod}`, cls: 'bg-amber-500/25 text-amber-200' } : null,
     master: trucks.length > 0 ? { text: String(trucks.length), cls: 'bg-slate-700 text-slate-300' } : null
   };
@@ -913,6 +919,16 @@ export default function App() {
               trucks={trucks}
               drivers={drivers}
               onRefresh={loadAll}
+            />
+          )}
+          {activeTab === 'requests' && (
+            <DeptRequestsTab
+              currentUser={currentUser}
+              role={role}
+              jobs={jobs}
+              trucks={trucks}
+              drivers={drivers}
+              onBadgeChange={setPendingReqCount}
             />
           )}
           {activeTab === 'sales' && (

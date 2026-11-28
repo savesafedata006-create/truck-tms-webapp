@@ -413,6 +413,30 @@ export function initDatabase() {
       locked_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS dept_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      req_no TEXT UNIQUE NOT NULL,
+      from_role TEXT NOT NULL,
+      from_user TEXT NOT NULL,
+      to_role TEXT NOT NULL,
+      data_type TEXT NOT NULL DEFAULT 'general',
+      target_ref TEXT DEFAULT '',
+      target_label TEXT DEFAULT '',
+      subject TEXT NOT NULL,
+      detail TEXT DEFAULT '',
+      priority TEXT DEFAULT 'normal',
+      status TEXT DEFAULT 'pending',
+      allow_live_view INTEGER DEFAULT 1,
+      expires_at TEXT DEFAULT '',
+      approved_by TEXT DEFAULT '',
+      approved_at TEXT DEFAULT '',
+      response_note TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_dept_req_to ON dept_requests(to_role, status);
+    CREATE INDEX IF NOT EXISTS idx_dept_req_from ON dept_requests(from_role, status);
+
     CREATE TABLE IF NOT EXISTS staff_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       staff_code TEXT UNIQUE NOT NULL,
