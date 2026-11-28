@@ -6,11 +6,11 @@ import { api } from './api.js';
 import useDeviceMode from './hooks/useDeviceMode.js';
 import PortalLoginScreen, { StaffUsersModal } from './components/PortalLoginScreen.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
+import DashboardTab from './components/DashboardTab.jsx';
 
-// Lazy-load all heavy modules for instant startup (cuts initial JS payload by ~80%)
+// Lazy-load all heavy modules for instant startup (cuts initial JS payload by ~70%)
 const CommandPalette = lazy(() => import('./components/CommandPalette.jsx'));
 const AlertPopupModal = lazy(() => import('./components/AlertPopupModal.jsx'));
-const DashboardTab = lazy(() => import('./components/DashboardTab.jsx'));
 const PlanningBoardTab = lazy(() => import('./components/PlanningBoardTab.jsx'));
 const MarketingGrowthTab = lazy(() => import('./components/MarketingGrowthTab.jsx'));
 const ItSystemTab = lazy(() => import('./components/ItSystemTab.jsx'));
@@ -344,32 +344,25 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [dashRes, jobsRes, trucksRes, trailersRes, subRes, driversRes, routesRes, ratesRes, payRes, maintRes, alertsRes, reqRes] = await Promise.all([
+      // Single-roundtrip bootstrap + dashboard/payroll/alerts (4 fast gzipped calls instead of 12)
+      const [dashRes, bootRes, payRes, alertsRes] = await Promise.all([
         api(`/api/dashboard?month=${encodeURIComponent(month)}`),
-        api(`/api/jobs?month=${encodeURIComponent(month)}`),
-        api('/api/trucks'),
-        api('/api/trailers'),
-        api('/api/subcontractors'),
-        api('/api/drivers'),
-        api('/api/routes'),
-        api('/api/fuel-rates'),
+        api(`/api/bootstrap?month=${encodeURIComponent(month)}&role=${encodeURIComponent(role)}`),
         api(`/api/payroll?month=${encodeURIComponent(month)}&onlyPod=${onlyPod ? '1' : '0'}`),
-        api('/api/maintenance'),
-        api(`/api/alerts?role=${encodeURIComponent(role)}`),
-        api(`/api/dept-requests?role=${encodeURIComponent(role)}`).catch(() => ({ pendingIncomingCount: 0 }))
+        api(`/api/alerts?role=${encodeURIComponent(role)}`)
       ]);
       setDashboard(dashRes);
-      setJobs(jobsRes);
-      setTrucks(trucksRes);
-      setTrailers(trailersRes);
-      setSubcontractors(subRes);
-      setDrivers(driversRes);
-      setRoutes(routesRes);
-      setFuelRates(ratesRes);
+      setJobs(bootRes.jobs || []);
+      setTrucks(bootRes.trucks || []);
+      setTrailers(bootRes.trailers || []);
+      setSubcontractors(bootRes.subcontractors || []);
+      setDrivers(bootRes.drivers || []);
+      setRoutes(bootRes.routes || []);
+      setFuelRates(bootRes.fuelRates || []);
+      setMaintenance(bootRes.maintenance || []);
       setPayroll(payRes);
-      setMaintenance(maintRes);
       setAlerts(alertsRes);
-      setPendingReqCount(reqRes?.pendingIncomingCount || 0);
+      setPendingReqCount(bootRes.pendingIncomingCount || 0);
       if (!hasAutoOpened && alertsRes?.totalCount > 0) {
         setAlertModalOpen(true);
         setHasAutoOpened(true);

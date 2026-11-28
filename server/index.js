@@ -3,6 +3,7 @@ import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import XLSX from 'xlsx';
 import QRCode from 'qrcode';
@@ -18,6 +19,23 @@ const PORT = process.env.PORT || 3456;
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
+
+// Built-in lightweight Gzip compression for JSON & text assets (cuts mobile payload ~75%)
+app.use((req, res, next) => {
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (!ae.includes('gzip')) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const str = JSON.stringify(body);
+    if (str.length < 1024) return origJson(body);
+    const gz = zlib.gzipSync(str);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Vary', 'Accept-Encoding');
+    return res.send(gz);
+  };
+  next();
+});
 
 const receiptsDir = path.join(dataDir, 'receipts');
 if (!fs.existsSync(receiptsDir)) fs.mkdirSync(receiptsDir, { recursive: true });
@@ -3535,14 +3553,67 @@ app.delete('/api/driver-blacklist/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Fast Healthcheck Endpoint (for Uptime Monitoring / Zero Cold-Start)
+// Fast Healthcheck & Single-Roundtrip Bootstrap API (cuts 12 mobile requests -> 1)
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, ts: Date.now() });
 });
 
-// Serve built frontend with immutable caching for hashed /assets/* (0ms repeat loads)
+app.get('/api/bootstrap', (req, res) => {
+  const month = String(req.query.month || '');
+  const role = String(req.query.role || 'admin');
+  const jobs = db.prepare(`
+    SELECT j.*, t.plate_head, t.plate_tail, d.name as driver_name,
+           tr.plate_tail as trailer_plate, s.company_name as subcontractor_name
+    FROM jobs j
+    LEFT JOIN trucks t ON j.truck_id = t.id
+    LEFT JOIN drivers d ON j.driver_id = d.id
+    LEFT JOIN trailers tr ON j.trailer_id = tr.id
+    LEFT JOIN subcontractors s ON j.subcontractor_id = s.id
+    ${month ? "WHERE substr(j.job_date, 1, 7) = ?" : ""}
+    ORDER BY j.job_date DESC, j.id DESC
+  `).all(...(month ? [month] : []));
+  const trucks = db.prepare('SELECT * FROM trucks ORDER BY id ASC').all();
+  const trailers = db.prepare('SELECT * FROM trailers ORDER BY id ASC').all();
+  const subcontractors = db.prepare('SELECT * FROM subcontractors ORDER BY id ASC').all();
+  const drivers = db.prepare('SELECT * FROM drivers ORDER BY id ASC').all();
+  const routes = db.prepare('SELECT * FROM routes ORDER BY id ASC').all();
+  const fuelRates = db.prepare('SELECT * FROM fuel_rates ORDER BY min_price ASC').all();
+  const maintenance = db.prepare(`
+    SELECT m.*, t.plate_head FROM maintenance_logs m
+    LEFT JOIN trucks t ON m.truck_id = t.id
+    ORDER BY m.service_date DESC, m.id DESC
+  `).all();
+  let pendingIncomingCount = 0;
+  try {
+    pendingIncomingCount = role === 'admin'
+      ? db.prepare("SELECT COUNT(*) AS c FROM dept_requests WHERE status = 'pending'").get().c
+      : db.prepare("SELECT COUNT(*) AS c FROM dept_requests WHERE status = 'pending' AND to_role = ?").get(role).c;
+  } catch {}
+  res.json({
+    jobs, trucks, trailers, subcontractors, drivers, routes, fuelRates, maintenance, pendingIncomingCount
+  });
+});
+
+// Serve built frontend with gzip + immutable 30d caching for hashed /assets/*
 const distPath = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {
+  const gzCache = new Map();
+  app.use('/assets', (req, res, next) => {
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (!ae.includes('gzip') || !/\.(js|css|svg)$/.test(req.path)) return next();
+    const filePath = path.join(distPath, 'assets', path.basename(req.path));
+    if (!fs.existsSync(filePath)) return next();
+    let gz = gzCache.get(filePath);
+    if (!gz) {
+      gz = zlib.gzipSync(fs.readFileSync(filePath));
+      gzCache.set(filePath, gz);
+    }
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.type(path.extname(filePath));
+    return res.send(gz);
+  });
   app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '30d', immutable: true }));
   app.use(express.static(distPath, { maxAge: 0 }));
   app.get('/{*splat}', (req, res) => {
