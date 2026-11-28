@@ -98,7 +98,24 @@ export default function App() {
   const sidebarCollapsed = sidebarOverride !== null ? sidebarOverride : device.mode === 'tablet';
   const [density, setDensity] = useState(() => localStorage.getItem('tms_density') || 'standard');
   const [theme, setTheme] = useState(() => localStorage.getItem('tms_theme') || 'light'); // 'light' | 'warm' | 'dark'
+  const [fontScale, setFontScale] = useState(() => localStorage.getItem('tms_font_scale') || 'normal'); // 'normal' | 'large' | 'xlarge'
   const [workspaceMode, setWorkspaceMode] = useState(() => localStorage.getItem('tms_workspace_mode') || 'startup'); // 'startup' (10 essential) | 'enterprise' (all 21)
+
+  useEffect(() => {
+    const scaleVal = fontScale === 'xlarge' ? '1.14' : fontScale === 'large' ? '1.07' : '1';
+    document.documentElement.style.setProperty('--tms-font-scale', scaleVal);
+  }, [fontScale]);
+
+  const cycleFontScale = useCallback(() => {
+    setFontScale((prev) => {
+      const order = ['normal', 'large', 'xlarge'];
+      const next = order[(order.indexOf(prev) + 1) % order.length];
+      localStorage.setItem('tms_font_scale', next);
+      const lbl = next === 'normal' ? 'ขนาดตัวอักษร: ปกติ (100%)' : next === 'large' ? 'ขนาดตัวอักษร: ใหญ่สบายตา (107%)' : 'ขนาดตัวอักษร: ใหญ่พิเศษ (114%)';
+      pushToast(lbl, 'info');
+      return next;
+    });
+  }, [pushToast]);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -891,6 +908,16 @@ export default function App() {
                       <span className="inline-flex items-center gap-2"><Sparkles className="h-3.5 w-3.5 text-amber-500" /> โหมดเมนูระบบ</span>
                       <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${workspaceMode === 'startup' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}`}>
                         {workspaceMode === 'startup' ? 'เริ่มต้น (10)' : 'เต็มระบบ (21)'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => { cycleFontScale(); }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <span className="inline-flex items-center gap-2"><span className="font-extrabold text-blue-600 text-xs w-3.5 text-center">ก</span> ขนาดตัวอักษร</span>
+                      <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                        {fontScale === 'xlarge' ? 'ใหญ่พิเศษ' : fontScale === 'large' ? 'ใหญ่ขึ้น' : 'ปกติ'}
                       </span>
                     </button>
 

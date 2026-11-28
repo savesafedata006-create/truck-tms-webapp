@@ -1,11 +1,18 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    font-size: calc(16px * var(--tms-font-scale, 1));
+    line-height: 1.55;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     font-family: 'Kanit', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: #f1f5f9;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
   table {
     font-variant-numeric: tabular-nums;
@@ -71,10 +78,67 @@
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.12);
 }
 
-/* Adaptive Multi-Device Layout Rules (Phone / iPad Tablet / Desktop) */
+/* =========================================================
+   ADAPTIVE PER-DEVICE TYPOGRAPHY, SPACING & LAYOUT ENGINE
+   1. Phone   (< 768px)      — Thumb-first, 16px anti-zoom, compact margins
+   2. iPad    (768-1279px)   — Balanced touch targets, 90% wide canvas
+   3. Desktop (>= 1280px)    — High-density precision, 1440px wide workspace
+   ========================================================= */
 [data-device="mobile"] main {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
+  padding: 0.75rem 0.75rem 6rem 0.75rem;
+}
+[data-device="mobile"] main h2 {
+  font-size: 1.15rem !important;
+  line-height: 1.35 !important;
+}
+[data-device="mobile"] main h3 {
+  font-size: 0.95rem !important;
+  line-height: 1.4 !important;
+}
+[data-device="mobile"] main input,
+[data-device="mobile"] main select,
+[data-device="mobile"] main textarea {
+  min-height: 42px;
+  border-radius: 0.75rem;
+}
+[data-device="mobile"] main table th,
+[data-device="mobile"] main table td {
+  white-space: nowrap;
+  padding-left: 0.65rem;
+  padding-right: 0.65rem;
+  font-size: 0.8125rem;
+}
+[data-device="mobile"] .bento-card {
+  border-radius: 1rem;
+}
+
+/* iPad / Tablet Ergonomics (768px - 1279px) */
+[data-device="tablet"] main {
+  padding: 1.15rem 1.25rem 2.5rem 1.25rem;
+}
+[data-device="tablet"] main h2 {
+  font-size: 1.3rem !important;
+  line-height: 1.35 !important;
+}
+[data-device="tablet"] main input,
+[data-device="tablet"] main select {
+  min-height: 40px;
+}
+[data-device="tablet"] main table th,
+[data-device="tablet"] main table td {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+  font-size: 0.84rem;
+}
+
+/* Desktop / PC / Mac Precision (>= 1280px) */
+[data-device="desktop"] main h2 {
+  font-size: 1.45rem;
+  line-height: 1.3;
+}
+[data-device="desktop"] main h3 {
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 /* =========================================================
