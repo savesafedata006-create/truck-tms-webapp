@@ -209,7 +209,8 @@ app.use((req, res, next) => {
 // ---------------- DASHBOARD ----------------
 app.get('/api/dashboard', (req, res) => {
   const month = req.query.month || '';
-  const whereClause = month ? "WHERE substr(j.job_date, 1, 7) = ?" : '';
+  const whereClause = month ? "WHERE status != 'ยกเลิก' AND substr(j.job_date, 1, 7) = ?" : "WHERE status != 'ยกเลิก'";
+  const cancelWhere = month ? "WHERE status = 'ยกเลิก' AND substr(j.job_date, 1, 7) = ?" : "WHERE status = 'ยกเลิก'";
   const params = month ? [month] : [];
 
   const summary = db.prepare(`
@@ -226,6 +227,13 @@ app.get('/api/dashboard', (req, res) => {
       SUM(CASE WHEN pod_received = 0 THEN 1 ELSE 0 END) as pending_pod
     FROM jobs j ${whereClause}
   `).get(...params);
+
+  const cancelStats = db.prepare(`
+    SELECT COUNT(*) as cancelled_jobs, COALESCE(SUM(dry_run_fee), 0) as total_dry_run_fee
+    FROM jobs j ${cancelWhere}
+  `).get(...params);
+  summary.cancelled_jobs = cancelStats.cancelled_jobs || 0;
+  summary.total_dry_run_fee = cancelStats.total_dry_run_fee || 0;
 
   const maintCost = db.prepare(
     month
@@ -827,6 +835,40 @@ app.patch('/api/jobs/:id/driver-update', (req, res) => {
   res.json({ ok: true, status: updated.status, ...calc });
 });
 
+app.patch('/api/jobs/:id/cancel', (req, res) => {
+  const b = req.body || {};
+  const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'ไม่พบใบงานนี้' });
+  const reason = String(b.cancel_reason || 'ลูกค้ายกเลิกงาน').trim();
+  const dryRunFee = Number(b.dry_run_fee || 0);
+  const cancelledBy = String(b.cancelled_by || 'ผู้ใช้งาน');
+  const cancelledAt = new Date().toISOString();
+  db.prepare(`
+    UPDATE jobs
+    SET status = 'ยกเลิก',
+        cancel_reason = ?,
+        cancelled_by = ?,
+        cancelled_at = ?,
+        dry_run_fee = ?
+    WHERE id = ?
+  `).run(reason, cancelledBy, cancelledAt, dryRunFee, req.params.id);
+  res.json({ ok: true, status: 'ยกเลิก', cancel_reason: reason, dry_run_fee: dryRunFee });
+});
+
+app.patch('/api/jobs/:id/restore', (req, res) => {
+  const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'ไม่พบใบงานนี้' });
+  db.prepare(`
+    UPDATE jobs
+    SET status = 'กำลังวิ่ง',
+        cancel_reason = '',
+        cancelled_by = '',
+        cancelled_at = ''
+    WHERE id = ?
+  `).run(req.params.id);
+  res.json({ ok: true, status: 'กำลังวิ่ง' });
+});
+
 app.delete('/api/jobs/:id', (req, res) => {
   db.prepare('DELETE FROM jobs WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
@@ -845,7 +887,7 @@ function computePayroll(month, onlyPod) {
         COALESCE(SUM(fuel_bonus_amount), 0) as total_fuel_bonus,
         COALESCE(SUM(fuel_diff_liters), 0) as net_fuel_diff
       FROM jobs
-      WHERE driver_id = ? AND substr(job_date, 1, 7) = ? ${podFilter}
+      WHERE driver_id = ? AND status != 'ยกเลิก' AND substr(job_date, 1, 7) = ? ${podFilter}
     `).get(driver.id, month);
 
     const pendingPodCount = db.prepare(`
@@ -3358,6 +3400,64 @@ app.post('/api/fuel-prices/sync-live', async (req, res) => {
 
 app.delete('/api/fuel-prices/:id', (req, res) => {
   db.prepare('DELETE FROM daily_fuel_prices WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+// ---------------- DRIVER BLACKLIST & AUTO-SCREENING (INTERNAL PDPA) ----------------
+app.get('/api/driver-blacklist', (req, res) => {
+  const rows = db.prepare('SELECT * FROM driver_blacklist ORDER BY status ASC, id DESC').all();
+  res.json(rows);
+});
+
+app.get('/api/driver-blacklist/check', (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json({ matched: false, records: [] });
+  const like = `%${q}%`;
+  const records = db.prepare(`
+    SELECT * FROM driver_blacklist
+    WHERE status = 'active'
+      AND (full_name LIKE ? OR (id_card != '' AND id_card LIKE ?) OR (phone != '' AND phone LIKE ?))
+    ORDER BY id DESC
+  `).all(like, like, like);
+  res.json({ matched: records.length > 0, records });
+});
+
+app.post('/api/driver-blacklist', (req, res) => {
+  const b = req.body || {};
+  if (!b.full_name || !String(b.full_name).trim()) {
+    return res.status(400).json({ error: 'กรุณาระบุชื่อ-นามสกุลพนักงานขับรถ' });
+  }
+  const info = db.prepare(`
+    INSERT INTO driver_blacklist (
+      full_name, id_card, phone, offense_type, source_org, incident_date, detail, status, recorded_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)
+  `).run(
+    String(b.full_name).trim(),
+    String(b.id_card || '').trim(),
+    String(b.phone || '').trim(),
+    String(b.offense_type || 'ทิ้งรถ / ทิ้งงาน'),
+    String(b.source_org || 'ภายในบริษัท'),
+    String(b.incident_date || new Date().toISOString().slice(0, 10)),
+    String(b.detail || ''),
+    String(b.recorded_by || 'ผู้ดูแลระบบ')
+  );
+  // Also auto-flag matching internal driver record if exists
+  if (b.driver_id) {
+    db.prepare("UPDATE drivers SET status = 'บัญชีดำ' WHERE id = ?").run(b.driver_id);
+  }
+  res.json({ id: info.lastInsertRowid, ok: true });
+});
+
+app.patch('/api/driver-blacklist/:id', (req, res) => {
+  const b = req.body || {};
+  const status = b.status === 'cleared' ? 'cleared' : 'active';
+  db.prepare('UPDATE driver_blacklist SET status = ?, detail = COALESCE(?, detail) WHERE id = ?')
+    .run(status, b.detail !== undefined ? b.detail : null, req.params.id);
+  res.json({ ok: true, status });
+});
+
+app.delete('/api/driver-blacklist/:id', (req, res) => {
+  db.prepare('DELETE FROM driver_blacklist WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
 

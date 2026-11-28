@@ -452,6 +452,38 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_fuel_prices_date ON daily_fuel_prices(price_date DESC);
     CREATE INDEX IF NOT EXISTS idx_fuel_prices_brand ON daily_fuel_prices(brand);
 
+    CREATE TABLE IF NOT EXISTS driver_blacklist (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL,
+      id_card TEXT DEFAULT '',
+      phone TEXT DEFAULT '',
+      offense_type TEXT NOT NULL DEFAULT 'ทิ้งรถ / ทิ้งงาน',
+      source_org TEXT DEFAULT 'ภายในบริษัท',
+      incident_date TEXT DEFAULT '',
+      detail TEXT DEFAULT '',
+      status TEXT DEFAULT 'active',
+      recorded_by TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_blacklist_status ON driver_blacklist(status);
+  `);
+
+  // Safe migration: Soft-Cancel & Dry Run Fee fields on jobs
+  const jobCancelCols = db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name);
+  const extraCancelCols = [
+    ['cancel_reason', "TEXT DEFAULT ''"],
+    ['cancelled_by', "TEXT DEFAULT ''"],
+    ['cancelled_at', "TEXT DEFAULT ''"],
+    ['dry_run_fee', 'REAL DEFAULT 0']
+  ];
+  for (const [col, def] of extraCancelCols) {
+    if (!jobCancelCols.includes(col)) {
+      db.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  db.exec(`
+
     CREATE TABLE IF NOT EXISTS staff_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       staff_code TEXT UNIQUE NOT NULL,

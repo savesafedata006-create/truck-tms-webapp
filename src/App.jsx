@@ -98,6 +98,7 @@ export default function App() {
   const sidebarCollapsed = sidebarOverride !== null ? sidebarOverride : device.mode === 'tablet';
   const [density, setDensity] = useState(() => localStorage.getItem('tms_density') || 'standard');
   const [theme, setTheme] = useState(() => localStorage.getItem('tms_theme') || 'light'); // 'light' | 'warm' | 'dark'
+  const [workspaceMode, setWorkspaceMode] = useState(() => localStorage.getItem('tms_workspace_mode') || 'startup'); // 'startup' (10 essential) | 'enterprise' (all 21)
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -167,6 +168,20 @@ export default function App() {
     if (h >= 17 && h < 21) return '🌇 ช่วงเย็น • สรุปยอดปิดรอบ';
     return '🌙 กะดึก 24 ชม. • ถนอมสายตา';
   })();
+
+  const toggleWorkspaceMode = useCallback(() => {
+    setWorkspaceMode((prev) => {
+      const next = prev === 'startup' ? 'enterprise' : 'startup';
+      localStorage.setItem('tms_workspace_mode', next);
+      pushToast(
+        next === 'startup'
+          ? '🚀 โหมดบริษัทเริ่มต้น — แสดงเฉพาะ 10 เมนูหลักที่จำเป็นต้องเก็บข้อมูล'
+          : '🏢 โหมดองค์กรเต็มรูปแบบ — เปิดครบทั้ง 21 โมดูล',
+        'info'
+      );
+      return next;
+    });
+  }, [pushToast]);
 
   const toggleDensity = useCallback(() => {
     setDensity((prev) => {
@@ -388,11 +403,22 @@ export default function App() {
     }
   ];
 
+  // Essential 10 modules for a Startup Trucking Company (zero bloat!)
+  const STARTUP_ESSENTIAL_TABS = new Set([
+    'dashboard', 'jobs', 'dispatch', 'requests', 'scanner',
+    'billing', 'payroll',
+    'master', 'fuel', 'history'
+  ]);
+
   const allowedTabs = activeRoleCfg.tabs;
   const visibleGroups = navGroups
     .map((g) => ({
       ...g,
-      items: g.items.filter((it) => !allowedTabs || allowedTabs.includes(it.id))
+      items: g.items.filter((it) => {
+        const roleOk = !allowedTabs || allowedTabs.includes(it.id);
+        const modeOk = workspaceMode === 'enterprise' || STARTUP_ESSENTIAL_TABS.has(it.id) || (role === 'sales' && it.id === 'sales') || (role === 'it' && it.id === 'it');
+        return roleOk && modeOk;
+      })
     }))
     .filter((g) => g.items.length > 0);
   const flatVisibleItems = visibleGroups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.title })));
@@ -857,6 +883,16 @@ export default function App() {
                         className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-800"
                       />
                     </div>
+
+                    <button
+                      onClick={() => { toggleWorkspaceMode(); setProfileMenuOpen(false); }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <span className="inline-flex items-center gap-2"><Sparkles className="h-3.5 w-3.5 text-amber-500" /> โหมดเมนูระบบ</span>
+                      <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${workspaceMode === 'startup' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}`}>
+                        {workspaceMode === 'startup' ? 'เริ่มต้น (10)' : 'เต็มระบบ (21)'}
+                      </span>
+                    </button>
 
                     <button
                       onClick={() => { toggleDensity(); setProfileMenuOpen(false); }}

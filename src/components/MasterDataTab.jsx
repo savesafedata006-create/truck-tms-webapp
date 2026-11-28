@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Truck, Users, MapPin, Wrench, Plus, Trash2, Edit3, Printer, X, ArrowLeftRight, Link2, ExternalLink, Check, Layers, Handshake, Disc, QrCode } from 'lucide-react';
+import { Truck, Users, MapPin, Wrench, Plus, Trash2, Edit3, Printer, X, ArrowLeftRight, Link2, ExternalLink, Check, Layers, Handshake, Disc, QrCode, ShieldAlert } from 'lucide-react';
 import { api, fmtMoney, printOfficialA4 } from '../api.js';
 import TruckHandoverPanel from './TruckHandoverPanel.jsx';
 import { TrailersPoolPanel, SubcontractorsPanel, TiresRegistryPanel } from './FleetExtraPanels.jsx';
 import { JobBoardAdminPanel } from './PublicJobBoardPage.jsx';
+import DriverBlacklistPanel from './DriverBlacklistPanel.jsx';
 
 const EMPTY_DRIVER = {
   driver_doc_no: '', assigned_set: '',
@@ -114,6 +115,7 @@ export default function MasterDataTab({ trucks, drivers, routes, maintenance, tr
     { id: 'tires', label: 'ทะเบียนยาง', icon: Disc },
     { id: 'handover', label: 'รับ–ส่งมอบรถ & อุปกรณ์', icon: ArrowLeftRight },
     { id: 'drivers', label: `คนขับ พขร. (${drivers.length})`, icon: Users },
+    { id: 'blacklist', label: 'บัญชีดำ พขร. (PDPA)', icon: ShieldAlert },
     { id: 'jobboard', label: 'บอร์ดสมัครงาน & QR ติดออฟฟิศ', icon: QrCode },
     { id: 'routes', label: `ลูกค้า & เส้นทาง (${routes.length})`, icon: MapPin },
     { id: 'maint', label: `ประวัติซ่อมบำรุง (${maintenance.length})`, icon: Wrench }
@@ -741,6 +743,9 @@ export default function MasterDataTab({ trucks, drivers, routes, maintenance, tr
             </table>
           </div>
         </div>
+      )}
+      {subTab === 'blacklist' && (
+        <DriverBlacklistPanel drivers={drivers} onRefresh={onRefresh} />
       )}
     </div>
   );

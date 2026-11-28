@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Plus, Download, CheckCircle, Clock, Trash2, Edit3, X, Fuel, Calculator, Camera, Eye
+  Plus, Download, CheckCircle, Clock, Trash2, Edit3, X, Fuel, Calculator, Camera, Eye, Ban, RotateCcw
 } from 'lucide-react';
 import { api, fmtMoney, fmtNum } from '../api.js';
 
@@ -52,6 +52,32 @@ export default function JobsTab({ jobs, trucks, drivers, routes, fuelRates, trai
   const [saving, setSaving] = useState(false);
   const [podModalUrl, setPodModalUrl] = useState('');
   const [filterTrailerId, setFilterTrailerId] = useState('');
+  const [cancelModalJob, setCancelModalJob] = useState(null);
+  const [cancelReason, setCancelReason] = useState('ลูกค้ายกเลิก / แคนเซิลตู้');
+  const [dryRunFee, setDryRunFee] = useState(0);
+
+  const submitCancelJob = async (e) => {
+    e.preventDefault();
+    if (!cancelModalJob) return;
+    await api(`/api/jobs/${cancelModalJob.id}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        cancel_reason: cancelReason,
+        dry_run_fee: Number(dryRunFee || 0),
+        cancelled_by: localStorage.getItem('tms_user_name') || 'ผู้ใช้งาน'
+      })
+    });
+    setCancelModalJob(null);
+    setCancelReason('ลูกค้ายกเลิก / แคนเซิลตู้');
+    setDryRunFee(0);
+    onRefresh();
+  };
+
+  const restoreJob = async (id) => {
+    if (!confirm('ยืนยันกู้คืนใบงานนี้กลับมาเป็น "กำลังวิ่ง"?')) return;
+    await api(`/api/jobs/${id}/restore`, { method: 'PATCH' });
+    onRefresh();
+  };
 
   const displayedJobs = useMemo(() => {
     if (!filterTrailerId) return jobs;
@@ -239,18 +265,26 @@ export default function JobsTab({ jobs, trucks, drivers, routes, fuelRates, trai
               {displayedJobs.map((j) => {
                 const isOver = j.fuel_diff_liters < -1;
                 const isSaved = j.fuel_diff_liters > 0;
+                const isCancelled = j.status === 'ยกเลิก';
                 return (
-                  <tr key={j.id} className="hover:bg-slate-50">
+                  <tr key={j.id} className={isCancelled ? 'bg-rose-50/40 opacity-75' : 'hover:bg-slate-50'}>
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800">{j.job_no}</div>
+                      <div className={`font-semibold ${isCancelled ? 'line-through text-slate-500' : 'text-slate-800'}`}>{j.job_no}</div>
                       <div className="text-xs text-slate-500">{j.job_date}</div>
                       <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
                         j.status === 'ปิดงาน' ? 'bg-emerald-100 text-emerald-700' :
                         j.status === 'กำลังวิ่ง' ? 'bg-blue-100 text-blue-700' :
+                        j.status === 'ยกเลิก' ? 'bg-rose-100 text-rose-700 font-bold' :
                         'bg-amber-100 text-amber-700'
                       }`}>
                         {j.status}
                       </span>
+                      {isCancelled && j.cancel_reason && (
+                        <div className="mt-1 text-[10px] text-rose-700 max-w-[160px]">
+                          เหตุผล: {j.cancel_reason}
+                          {Number(j.dry_run_fee) > 0 && ` (ค่าเสียเที่ยว ฿${fmtMoney(j.dry_run_fee)})`}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800">{j.customer_name}</div>
@@ -364,10 +398,29 @@ export default function JobsTab({ jobs, trucks, drivers, routes, fuelRates, trai
                     </td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => openEdit(j)} className="rounded p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600">
-                          <Edit3 className="h-4 w-4" />
-                        </button>
-                        <button onClick={() => deleteJob(j.id, j.job_no)} className="rounded p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600">
+                        {isCancelled ? (
+                          <button
+                            onClick={() => restoreJob(j.id)}
+                            title="กู้คืนใบงานกลับมาใช้งาน"
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 px-2 py-1 text-[11px] font-bold text-emerald-700"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> กู้คืน
+                          </button>
+                        ) : (
+                          <>
+                            <button onClick={() => openEdit(j)} title="แก้ไขใบงาน" className="rounded p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600">
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => { setCancelModalJob(j); setCancelReason('ลูกค้ายกเลิก / แคนเซิลตู้'); setDryRunFee(0); }}
+                              title="ยกเลิกงานแบบเก็บประวัติ (Soft-Cancel)"
+                              className="rounded p-1.5 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                            >
+                              <Ban className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                        <button onClick={() => deleteJob(j.id, j.job_no)} title="ลบถาวร" className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -805,6 +858,63 @@ export default function JobsTab({ jobs, trucks, drivers, routes, fuelRates, trai
             </div>
             <img src={podModalUrl} alt="e-POD" className="max-h-[78vh] w-auto mx-auto rounded-lg object-contain" />
           </div>
+        </div>
+      )}
+
+      {/* Soft-Cancel Job Modal (เก็บประวัติ 100% + เหตุผล + ค่าเสียเที่ยว) */}
+      {cancelModalJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4" onClick={() => setCancelModalJob(null)}>
+          <form onSubmit={submitCancelJob} className="animate-fade-up w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-base font-extrabold text-amber-800">
+                <Ban className="h-5 w-5 text-amber-600" />
+                ยกเลิกใบงาน (เก็บประวัติ 100%)
+              </h3>
+              <button type="button" onClick={() => setCancelModalJob(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              ใบงาน: <b>{cancelModalJob.job_no}</b> • {cancelModalJob.customer_name} ({cancelModalJob.route_name})
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1.5">เหตุผลการยกเลิก *</label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {['ลูกค้ายกเลิก / แคนเซิลตู้', 'เรือดีเลย์ / เลื่อนเปิดตู้', 'รถเสีย / เปลี่ยนแผนจัดรถ', 'เอกสารท่าเรือไม่พร้อม'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCancelReason(preset)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold border ${
+                      cancelReason === preset ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                required
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                placeholder="ระบุเหตุผลการยกเลิก..."
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">ค่าเสียเที่ยว / Dry Run Fee (บาท — ถ้าไม่คิดเงินใส่ 0)</label>
+              <input
+                type="number"
+                min="0"
+                value={dryRunFee}
+                onChange={(e) => setDryRunFee(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setCancelModalJob(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600">ปิด</button>
+              <button type="submit" className="rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2 text-xs font-extrabold text-white">ยืนยันยกเลิกงาน (เก็บประวัติ)</button>
+            </div>
+          </form>
         </div>
       )}
     </div>
