@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight
+  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus
 } from 'lucide-react';
 import { api } from './api.js';
 import CommandPalette from './components/CommandPalette.jsx';
@@ -96,6 +96,30 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [pinnedTabs, setPinnedTabs] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('tms_pinned_tabs') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch { return []; }
+  });
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+  const [menuFilter, setMenuFilter] = useState('');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const togglePinTab = (id, e) => {
+    e.stopPropagation();
+    setPinnedTabs((prev) => {
+      const exists = prev.includes(id);
+      const next = exists ? prev.filter((x) => x !== id) : [...prev, id].slice(0, 6);
+      localStorage.setItem('tms_pinned_tabs', JSON.stringify(next));
+      pushToast(exists ? 'ยกเลิกปักหมุดเมนูแล้ว' : 'ปักหมุดเมนูไว้ด้านบนสุดแล้ว ★', 'info');
+      return next;
+    });
+  };
+
+  const toggleGroup = (title) => {
+    setCollapsedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
 
   const pushToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
@@ -320,16 +344,40 @@ export default function App() {
   const flatVisibleItems = visibleGroups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.title })));
   const mobileQuickItems = flatVisibleItems.slice(0, 4);
   const activeItemObj = flatVisibleItems.find((i) => i.id === activeTab);
+  const pinnedItemObjs = pinnedTabs
+    .map((id) => flatVisibleItems.find((i) => i.id === id))
+    .filter(Boolean);
+
+  // Live count badges for key menus (Samsara / Stripe / Slack pattern)
+  const menuBadges = {
+    jobs: dashboard?.summary?.active_jobs > 0 ? { text: String(dashboard.summary.active_jobs), cls: 'bg-blue-500/25 text-blue-200' } : null,
+    billing: dashboard?.summary?.pending_pod > 0 ? { text: `POD ${dashboard.summary.pending_pod}`, cls: 'bg-amber-500/25 text-amber-200' } : null,
+    master: trucks.length > 0 ? { text: String(trucks.length), cls: 'bg-slate-700 text-slate-300' } : null
+  };
+
+  const filteredSidebarGroups = menuFilter.trim()
+    ? visibleGroups
+        .map((g) => ({
+          ...g,
+          items: g.items.filter((it) =>
+            `${it.label} ${it.short}`.toLowerCase().includes(menuFilter.trim().toLowerCase())
+          )
+        }))
+        .filter((g) => g.items.length > 0)
+    : visibleGroups;
+
+  const canCreateJob = !allowedTabs || allowedTabs.includes('jobs');
 
   const selectTab = (id) => {
     setActiveTab(id);
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
   };
 
   return (
     <div data-density={density} className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
-      {/* Desktop Collapsible Sidebar (Atlassian / Linear Standard) */}
-      <aside className={`hidden md:flex shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl transition-all duration-200 ${sidebarCollapsed ? 'md:w-[74px]' : 'md:w-68'}`}>
+      {/* Desktop Collapsible Sidebar (Notion Pinned + Accordion Groups + Quick Filter) */}
+      <aside className={`hidden md:flex shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl transition-all duration-200 ${sidebarCollapsed ? 'md:w-[74px]' : 'md:w-72'}`}>
         <div className={`flex items-center border-b border-slate-800/80 py-4 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
@@ -345,7 +393,7 @@ export default function App() {
           {!sidebarCollapsed && (
             <button
               onClick={toggleSidebar}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               title="พับแถบเมนูด้านข้าง (กด [)"
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -353,37 +401,134 @@ export default function App() {
           )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-2.5 space-y-4">
-          {visibleGroups.map((group) => (
-            <div key={group.title} className="space-y-1">
-              {!sidebarCollapsed && (
-                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  {group.title}
-                </div>
+        {/* Sidebar Quick Filter */}
+        {!sidebarCollapsed && (
+          <div className="px-3 pt-3 pb-1">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-500" />
+              <input
+                type="text"
+                value={menuFilter}
+                onChange={(e) => setMenuFilter(e.target.value)}
+                placeholder="กรองชื่อเมนู..."
+                className="w-full rounded-xl border border-slate-800 bg-slate-900/90 pl-8 pr-7 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-blue-500"
+              />
+              {menuFilter && (
+                <button
+                  onClick={() => setMenuFilter('')}
+                  className="absolute right-2 top-2 text-slate-500 hover:text-slate-300"
+                  aria-label="ล้างคำกรอง"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               )}
-              {group.items.map((item) => {
+            </div>
+          </div>
+        )}
+
+        <nav className="flex-1 overflow-y-auto p-2.5 space-y-3">
+          {/* Pinned Favorites Section (Notion / Linear Pattern) */}
+          {!sidebarCollapsed && !menuFilter && pinnedItemObjs.length > 0 && (
+            <div className="space-y-1 pb-2 border-b border-slate-800/80">
+              <div className="flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-wider text-amber-400/90">
+                <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400" /> ปักหมุดใช้บ่อย</span>
+                <span>{pinnedItemObjs.length}</span>
+              </div>
+              {pinnedItemObjs.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    onClick={() => selectTab(item.id)}
-                    title={sidebarCollapsed ? item.label : undefined}
-                    className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold transition-all duration-150 ${
-                      sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'
-                    } ${
-                      active
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
-                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                  </button>
+                  <div key={`pin-${item.id}`} className="group relative flex items-center">
+                    <button
+                      onClick={() => selectTab(item.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 pr-8 text-xs font-semibold ${
+                        active
+                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
+                          : 'text-slate-200 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                    <button
+                      onClick={(e) => togglePinTab(item.id, e)}
+                      className="absolute right-2 rounded p-1 text-amber-400 hover:bg-white/10"
+                      title="เอาออกจากปักหมุด"
+                    >
+                      <Star className="h-3 w-3 fill-amber-400" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
-          ))}
+          )}
+
+          {/* Accordion Groups */}
+          {filteredSidebarGroups.map((group) => {
+            const isCollapsed = !menuFilter && !!collapsedGroups[group.title];
+            return (
+              <div key={group.title} className="space-y-1">
+                {!sidebarCollapsed && (
+                  <button
+                    onClick={() => toggleGroup(group.title)}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:bg-white/5 hover:text-slate-200"
+                  >
+                    <span className="truncate">{group.title}</span>
+                    <span className="inline-flex items-center gap-1 shrink-0">
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] text-slate-400">{group.items.length}</span>
+                      {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    </span>
+                  </button>
+                )}
+                {!isCollapsed && group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  const pinned = pinnedTabs.includes(item.id);
+                  const badge = menuBadges[item.id];
+                  return (
+                    <div key={item.id} className="group relative flex items-center">
+                      <button
+                        onClick={() => selectTab(item.id)}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold ${
+                          sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3 pr-7'
+                        } ${
+                          active
+                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
+                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {!sidebarCollapsed && (
+                          <>
+                            <span className="truncate flex-1 text-left">{item.label}</span>
+                            {badge && (
+                              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${active ? 'bg-white/20 text-white' : badge.cls}`}>
+                                {badge.text}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </button>
+                      {!sidebarCollapsed && (
+                        <button
+                          onClick={(e) => togglePinTab(item.id, e)}
+                          className={`absolute right-1.5 rounded p-1 transition ${
+                            pinned
+                              ? 'text-amber-400 opacity-100'
+                              : 'text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-300'
+                          }`}
+                          title={pinned ? 'เอาออกจากปักหมุด' : 'ปักหมุดไว้ด้านบนสุด'}
+                        >
+                          <Star className={`h-3 w-3 ${pinned ? 'fill-amber-400' : ''}`} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="border-t border-slate-800 p-3 text-xs text-slate-400">
@@ -397,8 +542,16 @@ export default function App() {
             </button>
           ) : (
             <>
-              <div>ฐานข้อมูล: <span className="text-emerald-400">SQLite (ปลอดภัย 100%)</span></div>
-              <div className="mt-0.5 text-[11px] text-slate-500">คีย์ลัด: <kbd className="rounded bg-slate-800 px-1 text-slate-300">⌘K</kbd> ค้นหา • <kbd className="rounded bg-slate-800 px-1 text-slate-300">[</kbd> พับเมนู</div>
+              <div className="flex items-center justify-between">
+                <span>ฐานข้อมูล: <span className="text-emerald-400">SQLite</span></span>
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold ${isOnline ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                คีย์ลัด: <kbd className="rounded bg-slate-800 px-1 text-slate-300">⌘K</kbd> ค้นหา • <kbd className="rounded bg-slate-800 px-1 text-slate-300">[</kbd> พับเมนู
+              </div>
             </>
           )}
         </div>
@@ -477,89 +630,131 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Primary Action CTA (Stripe / Shopify Polaris Pattern) */}
+            {canCreateJob && activeTab !== 'jobs' && (
+              <button
+                onClick={() => selectTab('jobs')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-600/25"
+                title="ไปหน้าเปิดใบงานขนส่งใหม่ทันที"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">เปิดใบงาน</span>
+              </button>
+            )}
+
             {/* Global ⌘K Command Palette Trigger */}
             <button
               onClick={() => setCmdOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600"
               title="ค้นหาด่วนทั้งระบบ (กด ⌘K หรือ Ctrl+K)"
             >
               <Search className="h-3.5 w-3.5 text-blue-600" />
-              <span className="hidden sm:inline">ค้นหาด่วน...</span>
+              <span className="hidden md:inline">ค้นหาด่วน...</span>
               <kbd className="hidden lg:inline rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">⌘K</kbd>
             </button>
 
-            {/* IBM Carbon Density Toggle */}
-            <button
-              onClick={toggleDensity}
-              className={`hidden sm:inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                density === 'compact'
-                  ? 'border-blue-300 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-              title="สลับความหนาแน่นแถวตาราง (มาตรฐาน IBM Carbon)"
-            >
-              <Rows3 className="h-3.5 w-3.5" />
-              <span>{density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}</span>
-            </button>
-
-            {/* Network Resilience Indicator */}
-            <span
-              className={`hidden xl:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bg-rose-50 text-rose-700 border border-rose-200 animate-pulse'
-              }`}
-              title={isOnline ? 'เชื่อมต่อ Cloud Online ปกติ' : 'อินเทอร์เน็ตขาดการเชื่อมต่อ'}
-            >
-              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {isOnline ? 'Online' : 'Offline'}
-            </span>
-
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs">
-              {role === 'admin' ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 text-blue-600" />}
-              <span className="font-bold text-slate-800">{currentUser.full_name}</span>
-              <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-700 border border-blue-200">
-                {currentUser.staff_code}
-              </span>
-              <span className="hidden lg:inline text-[11px] text-slate-500">({activeRoleCfg.label})</span>
-            </div>
-            {(role === 'admin' || role === 'it') && (
-              <button
-                onClick={() => setStaffModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
-                title="ลงทะเบียน/จัดการรหัสพนักงานแต่ละฝ่าย"
-              >
-                <Users className="h-3.5 w-3.5" /> รหัสพนักงาน
-              </button>
-            )}
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-              title="ออกจากระบบเพื่อกลับหน้าแรกเลือกฝ่าย"
-            >
-              <LogOut className="h-3.5 w-3.5" /> เปลี่ยนฝ่าย / ออก
-            </button>
-            <button
-              onClick={() => setAlertModalOpen(true)}
-              className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-rose-50 hover:text-rose-700"
-              title="เปิดหน้าต่างแจ้งเตือนด่วน"
-            >
-              <Bell className={`h-4 w-4 ${alerts?.totalCount > 0 ? 'text-rose-600' : 'text-slate-400'}`} />
-              <span>แจ้งเตือน</span>
-              {alerts?.totalCount > 0 && (
-                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                  {alerts.totalCount}
-                </span>
-              )}
-            </button>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-slate-400" />
-              <span className="text-xs font-medium text-slate-600">งวดเดือน:</span>
+            {/* Month Picker Pill */}
+            <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" />
               <input
                 type="month"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-800"
+                className="border-none bg-transparent text-xs font-bold text-slate-800 focus:ring-0 focus:shadow-none p-0"
               />
+            </div>
+
+            {/* Notification Bell */}
+            <button
+              onClick={() => setAlertModalOpen(true)}
+              className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+              title="เปิดหน้าต่างแจ้งเตือนด่วน"
+              aria-label="แจ้งเตือนด่วน"
+            >
+              <Bell className={`h-4 w-4 ${alerts?.totalCount > 0 ? 'text-rose-600' : 'text-slate-500'}`} />
+              {alerts?.totalCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                  {alerts.totalCount}
+                </span>
+              )}
+            </button>
+
+            {/* User Profile & Settings Dropdown (Decluttered Stripe / Vercel Pattern) */}
+            <div className="relative">
+              <button
+                onClick={() => setProfileMenuOpen((o) => !o)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 pl-2 pr-2.5 py-1 text-xs"
+              >
+                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-[10px] font-extrabold text-white">
+                  {role === 'admin' ? <ShieldCheck className="h-3.5 w-3.5" /> : currentUser.staff_code?.slice(0, 2) || 'ST'}
+                </div>
+                <div className="hidden sm:block text-left leading-tight">
+                  <div className="font-bold text-slate-800 max-w-[110px] truncate">{currentUser.full_name}</div>
+                  <div className="text-[10px] text-slate-400">{currentUser.staff_code} • {activeRoleCfg.label.split(' ')[0]}</div>
+                </div>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+
+              {profileMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setProfileMenuOpen(false)} />
+                  <div className="animate-fade-up absolute right-0 mt-2 z-40 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl ring-1 ring-slate-900/5">
+                    <div className="rounded-xl bg-slate-50 px-3 py-2.5 mb-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-slate-900">{currentUser.full_name}</span>
+                        <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-700">{currentUser.staff_code}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{activeRoleCfg.label}</div>
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-bold">
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                          {isOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
+                          {isOnline ? 'Cloud Online' : 'Offline'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Mobile Month Picker inside menu */}
+                    <div className="sm:hidden flex items-center justify-between px-3 py-2 text-xs border-b border-slate-100 mb-1">
+                      <span className="font-semibold text-slate-600">งวดเดือน:</span>
+                      <input
+                        type="month"
+                        value={month}
+                        onChange={(e) => setMonth(e.target.value)}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-800"
+                      />
+                    </div>
+
+                    <button
+                      onClick={() => { toggleDensity(); setProfileMenuOpen(false); }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <span className="inline-flex items-center gap-2"><Rows3 className="h-3.5 w-3.5 text-blue-600" /> โหมดตาราง</span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                        {density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}
+                      </span>
+                    </button>
+
+                    {(role === 'admin' || role === 'it') && (
+                      <button
+                        onClick={() => { setProfileMenuOpen(false); setStaffModalOpen(true); }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        <Users className="h-3.5 w-3.5" /> จัดการรหัสพนักงานทุกฝ่าย
+                      </button>
+                    )}
+
+                    <div className="my-1.5 border-t border-slate-100" />
+
+                    <button
+                      onClick={() => { setProfileMenuOpen(false); handleLogout(); }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5" /> เปลี่ยนฝ่าย / ออกจากระบบ
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
