@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X
+  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight
 } from 'lucide-react';
 import { api } from './api.js';
+import CommandPalette from './components/CommandPalette.jsx';
+import ToastContainer from './components/ToastContainer.jsx';
 import DashboardTab from './components/DashboardTab.jsx';
 import PlanningBoardTab from './components/PlanningBoardTab.jsx';
 import MarketingGrowthTab from './components/MarketingGrowthTab.jsx';
@@ -88,7 +90,72 @@ export default function App() {
   });
   const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('tms_sidebar_collapsed') === '1');
+  const [density, setDensity] = useState(() => localStorage.getItem('tms_density') || 'standard');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  const pushToast = useCallback((message, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const toggleDensity = useCallback(() => {
+    setDensity((prev) => {
+      const next = prev === 'compact' ? 'standard' : 'compact';
+      localStorage.setItem('tms_density', next);
+      pushToast(next === 'compact' ? 'โหมดตารางกะทัดรัด (Compact Density — ดูข้อมูลได้เยอะขึ้น)' : 'โหมดตารางปกติ (Standard Density)', 'info');
+      return next;
+    });
+  }, [pushToast]);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('tms_sidebar_collapsed', next ? '1' : '0');
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      } else if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+          e.preventDefault();
+          toggleSidebar();
+        }
+      }
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      pushToast('กลับมาเชื่อมต่ออินเทอร์เน็ตแล้ว (Cloud Online)', 'success');
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      pushToast('สัญญาณอินเทอร์เน็ตขาดหาย — กรุณาตรวจสอบ 4G/5G หรือ Wi-Fi', 'warn');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [toggleSidebar, pushToast]);
   const [role, setRole] = useState(() => localStorage.getItem('tms_role') || 'admin');
   const [pinModalRole, setPinModalRole] = useState(null);
   const [pinInput, setPinInput] = useState('');
@@ -250,7 +317,7 @@ export default function App() {
       items: g.items.filter((it) => !allowedTabs || allowedTabs.includes(it.id))
     }))
     .filter((g) => g.items.length > 0);
-  const flatVisibleItems = visibleGroups.flatMap((g) => g.items);
+  const flatVisibleItems = visibleGroups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.title })));
   const mobileQuickItems = flatVisibleItems.slice(0, 4);
   const activeItemObj = flatVisibleItems.find((i) => i.id === activeTab);
 
@@ -260,25 +327,40 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-68 shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl">
-        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
-            <Truck className="h-6 w-6" />
+    <div data-density={density} className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
+      {/* Desktop Collapsible Sidebar (Atlassian / Linear Standard) */}
+      <aside className={`hidden md:flex shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl transition-all duration-200 ${sidebarCollapsed ? 'md:w-[74px]' : 'md:w-68'}`}>
+        <div className={`flex items-center border-b border-slate-800/80 py-4 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
+              <Truck className="h-6 w-6" />
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <h1 className="text-base font-extrabold tracking-tight text-white truncate">Truck TMS</h1>
+                <p className="text-[11px] font-medium text-emerald-400">● Cloud Enterprise</p>
+              </div>
+            )}
           </div>
-          <div>
-            <h1 className="text-base font-extrabold tracking-tight text-white">Truck TMS</h1>
-            <p className="text-[11px] font-medium text-emerald-400">● Cloud Enterprise</p>
-          </div>
+          {!sidebarCollapsed && (
+            <button
+              onClick={toggleSidebar}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              title="พับแถบเมนูด้านข้าง (กด [)"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+        <nav className="flex-1 overflow-y-auto p-2.5 space-y-4">
           {visibleGroups.map((group) => (
             <div key={group.title} className="space-y-1">
-              <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                {group.title}
-              </div>
+              {!sidebarCollapsed && (
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {group.title}
+                </div>
+              )}
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -286,14 +368,17 @@ export default function App() {
                   <button
                     key={item.id}
                     onClick={() => selectTab(item.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold transition-all duration-150 ${
+                      sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'
+                    } ${
                       active
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
                         : 'text-slate-300 hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
               })}
@@ -301,9 +386,21 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="border-t border-slate-800 p-4 text-xs text-slate-400">
-          <div>ฐานข้อมูล: <span className="text-emerald-400">SQLite (ปลอดภัย 100%)</span></div>
-          <div className="mt-0.5">รองรับ: มือถือ iOS/Android & คอม</div>
+        <div className="border-t border-slate-800 p-3 text-xs text-slate-400">
+          {sidebarCollapsed ? (
+            <button
+              onClick={toggleSidebar}
+              className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              title="ขยายแถบเมนูด้านข้าง (กด [)"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          ) : (
+            <>
+              <div>ฐานข้อมูล: <span className="text-emerald-400">SQLite (ปลอดภัย 100%)</span></div>
+              <div className="mt-0.5 text-[11px] text-slate-500">คีย์ลัด: <kbd className="rounded bg-slate-800 px-1 text-slate-300">⌘K</kbd> ค้นหา • <kbd className="rounded bg-slate-800 px-1 text-slate-300">[</kbd> พับเมนู</div>
+            </>
+          )}
         </div>
       </aside>
 
@@ -359,9 +456,9 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 sm:px-6 py-2.5 backdrop-blur-xs">
-          <div className="flex items-center gap-2.5">
+        {/* Top Bar (Linear ⌘K + Atlassian Breadcrumbs + Carbon Density + Samsara Network Health) */}
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/90 bg-white/95 px-4 sm:px-6 py-2.5 backdrop-blur-md">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
               className="md:hidden rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 hover:bg-slate-100"
@@ -369,18 +466,61 @@ export default function App() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="text-sm font-extrabold text-slate-800 truncate">
-              {activeItemObj?.label || 'Truck TMS'}
+            <div className="min-w-0">
+              <div className="hidden sm:flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+                <span>{activeItemObj?.group || 'Truck TMS'}</span>
+                <ChevronRight className="h-3 w-3" />
+                <span className="text-blue-600">{activeItemObj?.short || activeTab}</span>
+              </div>
+              <div className="text-sm font-extrabold text-slate-900 truncate">
+                {activeItemObj?.label || 'Truck TMS'}
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Global ⌘K Command Palette Trigger */}
+            <button
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition"
+              title="ค้นหาด่วนทั้งระบบ (กด ⌘K หรือ Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5 text-blue-600" />
+              <span className="hidden sm:inline">ค้นหาด่วน...</span>
+              <kbd className="hidden lg:inline rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">⌘K</kbd>
+            </button>
+
+            {/* IBM Carbon Density Toggle */}
+            <button
+              onClick={toggleDensity}
+              className={`hidden sm:inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                density === 'compact'
+                  ? 'border-blue-300 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+              title="สลับความหนาแน่นแถวตาราง (มาตรฐาน IBM Carbon)"
+            >
+              <Rows3 className="h-3.5 w-3.5" />
+              <span>{density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}</span>
+            </button>
+
+            {/* Network Resilience Indicator */}
+            <span
+              className={`hidden xl:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bg-rose-50 text-rose-700 border border-rose-200 animate-pulse'
+              }`}
+              title={isOnline ? 'เชื่อมต่อ Cloud Online ปกติ' : 'อินเทอร์เน็ตขาดการเชื่อมต่อ'}
+            >
+              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+              {isOnline ? 'Online' : 'Offline'}
+            </span>
+
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs">
               {role === 'admin' ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 text-blue-600" />}
               <span className="font-bold text-slate-800">{currentUser.full_name}</span>
               <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-700 border border-blue-200">
                 {currentUser.staff_code}
               </span>
-              <span className="text-[11px] text-slate-500">({activeRoleCfg.label})</span>
+              <span className="hidden lg:inline text-[11px] text-slate-500">({activeRoleCfg.label})</span>
             </div>
             {(role === 'admin' || role === 'it') && (
               <button
@@ -552,6 +692,27 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* Global ⌘K Command Palette (Linear / Vercel / Stripe Standard) */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        navItems={flatVisibleItems}
+        jobs={jobs}
+        trucks={trucks}
+        drivers={drivers}
+        onSelectTab={(id) => {
+          selectTab(id);
+          const found = flatVisibleItems.find((x) => x.id === id);
+          if (found) pushToast(`เปิดหน้า: ${found.label}`, 'info');
+        }}
+        onToggleDensity={toggleDensity}
+        onToggleSidebar={toggleSidebar}
+        density={density}
+      />
+
+      {/* Non-Blocking Toast Notifications (Sonner Standard) */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* Automatic Smart Alert Popup */}
       <AlertPopupModal
