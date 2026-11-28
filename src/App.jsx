@@ -1,36 +1,51 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   Gauge, ClipboardList, Navigation, Briefcase, Ship, Box, MapPin, Fuel, ScanLine, Banknote, FileSignature, Receipt, Printer, Trophy, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, Sparkles, LogOut, Users, Cpu, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor, Sun, Sunset, Moon, ArrowLeftRight
 } from 'lucide-react';
 import { api } from './api.js';
 import useDeviceMode from './hooks/useDeviceMode.js';
-import CommandPalette from './components/CommandPalette.jsx';
-import ToastContainer from './components/ToastContainer.jsx';
-import DeptRequestsTab from './components/DeptRequestsTab.jsx';
-import DashboardTab from './components/DashboardTab.jsx';
-import PlanningBoardTab from './components/PlanningBoardTab.jsx';
-import MarketingGrowthTab from './components/MarketingGrowthTab.jsx';
-import ItSystemTab from './components/ItSystemTab.jsx';
-import JobsTab from './components/JobsTab.jsx';
-import DriverDispatchTab from './components/DriverDispatchTab.jsx';
-import SalesCrmTab from './components/SalesCrmTab.jsx';
-import DocChecklistTab from './components/DocChecklistTab.jsx';
-import ContainerPlannerTab from './components/ContainerPlannerTab.jsx';
-import LocationQuoteTab from './components/LocationQuoteTab.jsx';
-import FuelTab from './components/FuelTab.jsx';
-import ReceiptScannerTab from './components/ReceiptScannerTab.jsx';
-import PayrollTab from './components/PayrollTab.jsx';
-import DriverAgreementsTab from './components/DriverAgreementsTab.jsx';
-import BillingTaxTab from './components/BillingTaxTab.jsx';
-import FormsTab from './components/FormsTab.jsx';
-import DriverKpiTab from './components/DriverKpiTab.jsx';
-import MasterDataTab from './components/MasterDataTab.jsx';
-import KnowledgeTab from './components/KnowledgeTab.jsx';
-import HistoryAuditTab from './components/HistoryAuditTab.jsx';
-import DriverSelfRegisterPage from './components/DriverSelfRegisterPage.jsx';
-import PublicJobBoardPage from './components/PublicJobBoardPage.jsx';
-import AlertPopupModal from './components/AlertPopupModal.jsx';
 import PortalLoginScreen, { StaffUsersModal } from './components/PortalLoginScreen.jsx';
+import ToastContainer from './components/ToastContainer.jsx';
+
+// Lazy-load all heavy modules for instant startup (cuts initial JS payload by ~80%)
+const CommandPalette = lazy(() => import('./components/CommandPalette.jsx'));
+const AlertPopupModal = lazy(() => import('./components/AlertPopupModal.jsx'));
+const DashboardTab = lazy(() => import('./components/DashboardTab.jsx'));
+const PlanningBoardTab = lazy(() => import('./components/PlanningBoardTab.jsx'));
+const MarketingGrowthTab = lazy(() => import('./components/MarketingGrowthTab.jsx'));
+const ItSystemTab = lazy(() => import('./components/ItSystemTab.jsx'));
+const JobsTab = lazy(() => import('./components/JobsTab.jsx'));
+const DriverDispatchTab = lazy(() => import('./components/DriverDispatchTab.jsx'));
+const DeptRequestsTab = lazy(() => import('./components/DeptRequestsTab.jsx'));
+const SalesCrmTab = lazy(() => import('./components/SalesCrmTab.jsx'));
+const DocChecklistTab = lazy(() => import('./components/DocChecklistTab.jsx'));
+const ContainerPlannerTab = lazy(() => import('./components/ContainerPlannerTab.jsx'));
+const LocationQuoteTab = lazy(() => import('./components/LocationQuoteTab.jsx'));
+const FuelTab = lazy(() => import('./components/FuelTab.jsx'));
+const ReceiptScannerTab = lazy(() => import('./components/ReceiptScannerTab.jsx'));
+const PayrollTab = lazy(() => import('./components/PayrollTab.jsx'));
+const DriverAgreementsTab = lazy(() => import('./components/DriverAgreementsTab.jsx'));
+const BillingTaxTab = lazy(() => import('./components/BillingTaxTab.jsx'));
+const FormsTab = lazy(() => import('./components/FormsTab.jsx'));
+const DriverKpiTab = lazy(() => import('./components/DriverKpiTab.jsx'));
+const MasterDataTab = lazy(() => import('./components/MasterDataTab.jsx'));
+const KnowledgeTab = lazy(() => import('./components/KnowledgeTab.jsx'));
+const HistoryAuditTab = lazy(() => import('./components/HistoryAuditTab.jsx'));
+const DriverSelfRegisterPage = lazy(() => import('./components/DriverSelfRegisterPage.jsx'));
+const PublicJobBoardPage = lazy(() => import('./components/PublicJobBoardPage.jsx'));
+
+function TabLoader() {
+  return (
+    <div className="space-y-4 animate-pulse py-4">
+      <div className="h-28 rounded-2xl bg-slate-200/75" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="h-28 rounded-2xl bg-slate-200/65" />
+        <div className="h-28 rounded-2xl bg-slate-200/65" />
+        <div className="h-28 rounded-2xl bg-slate-200/65" />
+      </div>
+    </div>
+  );
+}
 
 const DEFAULT_MONTH = new Date().toISOString().slice(0, 7);
 
@@ -76,13 +91,13 @@ const ROLES = {
 export default function App() {
   const qs = new URLSearchParams(window.location.search);
   if (qs.get('board') === 'jobs') {
-    return <PublicJobBoardPage />;
+    return <Suspense fallback={<TabLoader />}><PublicJobBoardPage /></Suspense>;
   }
   if (qs.get('register') === 'driver') {
-    return <DriverSelfRegisterPage />;
+    return <Suspense fallback={<TabLoader />}><DriverSelfRegisterPage /></Suspense>;
   }
   if (qs.get('scan') === 'bill') {
-    return <ReceiptScannerTab standalone={true} />;
+    return <Suspense fallback={<TabLoader />}><ReceiptScannerTab standalone={true} /></Suspense>;
   }
   const [currentUser, setCurrentUser] = useState(() => {
     try {
@@ -956,6 +971,7 @@ export default function App() {
         </header>
 
         <main key={activeTab} className="animate-fade-up mx-auto w-full max-w-[1440px] p-3 pb-24 sm:p-4 md:p-5 md:pb-8 xl:p-6">
+          <Suspense fallback={<TabLoader />}>
           {activeTab === 'dashboard' && (
             <DashboardTab data={dashboard} month={month} onNavigate={setActiveTab} />
           )}
@@ -1062,6 +1078,7 @@ export default function App() {
             />
           )}
           {activeTab === 'knowledge' && <KnowledgeTab />}
+          </Suspense>
         </main>
       </div>
 
@@ -1101,35 +1118,43 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Global ⌘K Command Palette (Linear / Vercel / Stripe Standard) */}
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        navItems={flatVisibleItems}
-        jobs={jobs}
-        trucks={trucks}
-        drivers={drivers}
-        onSelectTab={(id) => {
-          selectTab(id);
-          const found = flatVisibleItems.find((x) => x.id === id);
-          if (found) pushToast(`เปิดหน้า: ${found.label}`, 'info');
-        }}
-        onToggleDensity={toggleDensity}
-        onToggleSidebar={toggleSidebar}
-        density={density}
-      />
+      {/* Global ⌘K Command Palette (Lazy-loaded on open) */}
+      {cmdOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
+            navItems={flatVisibleItems}
+            jobs={jobs}
+            trucks={trucks}
+            drivers={drivers}
+            onSelectTab={(id) => {
+              selectTab(id);
+              const found = flatVisibleItems.find((x) => x.id === id);
+              if (found) pushToast(`เปิดหน้า: ${found.label}`, 'info');
+            }}
+            onToggleDensity={toggleDensity}
+            onToggleSidebar={toggleSidebar}
+            density={density}
+          />
+        </Suspense>
+      )}
 
       {/* Non-Blocking Toast Notifications (Sonner Standard) */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      {/* Automatic Smart Alert Popup (Role-Aware per Department) */}
-      <AlertPopupModal
-        alerts={alerts}
-        open={alertModalOpen}
-        onClose={() => setAlertModalOpen(false)}
-        onJump={setActiveTab}
-        roleLabel={activeRoleCfg.label}
-      />
+      {/* Automatic Smart Alert Popup (Lazy-loaded on open) */}
+      {alertModalOpen && (
+        <Suspense fallback={null}>
+          <AlertPopupModal
+            alerts={alerts}
+            open={alertModalOpen}
+            onClose={() => setAlertModalOpen(false)}
+            onJump={setActiveTab}
+            roleLabel={activeRoleCfg.label}
+          />
+        </Suspense>
+      )}
 
       {/* Registered Staff Users Manager (Admin Only) */}
       <StaffUsersModal

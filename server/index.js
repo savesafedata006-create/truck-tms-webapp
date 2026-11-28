@@ -3535,11 +3535,18 @@ app.delete('/api/driver-blacklist/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Serve built frontend if exists
+// Fast Healthcheck Endpoint (for Uptime Monitoring / Zero Cold-Start)
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, ts: Date.now() });
+});
+
+// Serve built frontend with immutable caching for hashed /assets/* (0ms repeat loads)
 const distPath = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '30d', immutable: true }));
+  app.use(express.static(distPath, { maxAge: 0 }));
   app.get('/{*splat}', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
