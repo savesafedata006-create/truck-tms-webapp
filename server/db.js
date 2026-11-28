@@ -606,14 +606,14 @@ export function initDatabase() {
     );
   }
 
-  if (db.prepare('SELECT COUNT(*) as c FROM staff_users').get().c === 0) {
-    const insUser = db.prepare('INSERT INTO staff_users (staff_code, full_name, role, password_pin) VALUES (?, ?, ?, ?)');
-    insUser.run('ADM01', 'เจ้าของกิจการ (Admin)', 'admin', '1234');
-    insUser.run('DSP01', 'เจ้าหน้าที่จัดรถ (กะเช้า)', 'dispatcher', '1111');
-    insUser.run('FUEL01', 'เจ้าหน้าที่คุมน้ำมัน', 'fuel', '4444');
-    insUser.run('ACC01', 'ฝ่ายบัญชีและการเงิน', 'accounting', '2222');
-    insUser.run('SLS01', 'ฝ่ายขายและการตลาด', 'sales', '3333');
-  }
+  // Ensure all 6 default department logins ALWAYS exist (even on fresh Cloud deploy after IT01 seed)
+  const insUser = db.prepare('INSERT OR IGNORE INTO staff_users (staff_code, full_name, role, password_pin) VALUES (?, ?, ?, ?)');
+  insUser.run('ADM01', 'เจ้าของกิจการ (Admin)', 'admin', '1234');
+  insUser.run('DSP01', 'เจ้าหน้าที่จัดรถ (กะเช้า)', 'dispatcher', '1111');
+  insUser.run('FUEL01', 'เจ้าหน้าที่คุมน้ำมัน', 'fuel', '4444');
+  insUser.run('ACC01', 'ฝ่ายบัญชีและการเงิน', 'accounting', '2222');
+  insUser.run('SLS01', 'ฝ่ายขายและการตลาด', 'sales', '3333');
+  insUser.run('IT01', 'ฝ่ายไอที / ผู้ดูแลระบบ (IT)', 'it', '9999');
 
   if (db.prepare('SELECT COUNT(*) as c FROM audit_logs').get().c === 0) {
     const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
