@@ -557,50 +557,102 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Slide-out Menu Drawer */}
+      {/* Mobile Native Bottom-Sheet App Launcher (Grab / K PLUS / iOS Sheet Style) */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden bg-slate-950/70 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)}>
-          <div className="w-72 max-w-[85vw] bg-slate-900 text-slate-200 h-full flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-4">
+        <div className="fixed inset-0 z-50 flex items-end md:hidden bg-slate-950/65 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)}>
+          <div
+            className="animate-fade-up w-full max-h-[86vh] rounded-t-3xl bg-slate-900 text-slate-100 flex flex-col shadow-2xl border-t border-slate-700/80 safe-bottom"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drag Handle */}
+            <div className="flex justify-center pt-2.5 pb-1">
+              <div className="h-1.5 w-12 rounded-full bg-slate-700" />
+            </div>
+
+            {/* Sheet Header + Quick Search */}
+            <div className="flex items-center justify-between px-4 pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md">
                   <Truck className="h-5 w-5" />
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-white">Truck TMS</div>
-                  <div className="text-[11px] text-emerald-400">{activeRoleCfg.label}</div>
+                  <div className="text-sm font-extrabold text-white">เมนูทั้งหมด ({flatVisibleItems.length} โมดูล)</div>
+                  <div className="text-[11px] text-emerald-400">{currentUser.full_name} • {activeRoleCfg.label}</div>
                 </div>
               </div>
-              <button onClick={() => setMobileMenuOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800">
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+                aria-label="ปิดเมนู"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+
+            {/* Instant Search Trigger inside Mobile Sheet */}
+            <div className="px-4 pt-3 pb-1">
+              <button
+                onClick={() => { setMobileMenuOpen(false); setCmdOpen(true); }}
+                className="flex w-full items-center gap-2.5 rounded-2xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-xs font-semibold text-slate-300"
+              >
+                <Search className="h-4 w-4 text-blue-400" />
+                <span>ค้นหาด่วน: ทะเบียนรถ, ชื่อ พขร., ใบงาน, เมนู...</span>
+              </button>
+            </div>
+
+            {/* 3-Column Thumb-Friendly App Icon Grid */}
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
               {visibleGroups.map((group) => (
-                <div key={group.title} className="space-y-1">
-                  <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">{group.title}</div>
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => selectTab(item.id)}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                          active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    );
-                  })}
+                <div key={`mob-grp-${group.title}`} className="space-y-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                    {group.title}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = activeTab === item.id;
+                      const badge = menuBadges[item.id];
+                      return (
+                        <button
+                          key={`mob-card-${item.id}`}
+                          onClick={() => selectTab(item.id)}
+                          className={`relative flex flex-col items-center justify-center gap-1.5 rounded-2xl p-3 text-center min-h-[78px] border transition ${
+                            active
+                              ? 'bg-gradient-to-br from-blue-600 to-indigo-600 border-blue-400/50 text-white shadow-lg shadow-blue-600/30'
+                              : 'bg-slate-800/80 border-slate-700/70 text-slate-200 hover:bg-slate-800'
+                          }`}
+                        >
+                          {badge && (
+                            <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950">
+                              {badge.text}
+                            </span>
+                          )}
+                          <div className={`rounded-xl p-2 ${active ? 'bg-white/20' : 'bg-slate-900/70 text-blue-400'}`}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <span className="text-[11px] font-bold leading-tight line-clamp-2">{item.short}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ))}
-            </nav>
-            <div className="border-t border-slate-800 p-3">
-              <button onClick={handleLogout} className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white">
-                <LogOut className="h-4 w-4" /> เปลี่ยนฝ่าย / ออกจากระบบ
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-800 px-4 pt-3 pb-2">
+              <button
+                onClick={() => { toggleDensity(); setMobileMenuOpen(false); }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-slate-200"
+              >
+                <Rows3 className="h-4 w-4 text-blue-400" />
+                ตาราง: {density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}
+              </button>
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white"
+              >
+                <LogOut className="h-4 w-4" /> เปลี่ยนฝ่าย / ออก
               </button>
             </div>
           </div>
@@ -859,30 +911,37 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom App Navigation Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-slate-200 bg-white/95 backdrop-blur-xs px-1 py-1.5 shadow-lg">
+      {/* Native Mobile Bottom App Navigation Bar (Apple HIG / Material 3 Safe-Area) */}
+      <nav className="no-print fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-slate-200/90 bg-white/95 backdrop-blur-md px-2 pt-1.5 safe-bottom shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)]">
         <div className="grid grid-cols-5 gap-1">
           {mobileQuickItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
+            const badge = menuBadges[item.id];
             return (
               <button
                 key={`mob-${item.id}`}
                 onClick={() => selectTab(item.id)}
-                className={`flex flex-col items-center justify-center rounded-xl py-1 text-[10px] font-bold transition ${
-                  active ? 'text-blue-600 bg-blue-50' : 'text-slate-500'
+                className={`relative flex flex-col items-center justify-center rounded-2xl py-1.5 text-[10px] font-bold transition ${
+                  active ? 'text-blue-600 bg-blue-50/90' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <Icon className="h-4 w-4 mb-0.5" />
-                <span className="truncate max-w-[60px]">{item.short}</span>
+                {active && <span className="absolute top-0 h-0.5 w-6 rounded-full bg-blue-600" />}
+                <div className="relative">
+                  <Icon className="h-5 w-5 mb-0.5" />
+                  {badge && (
+                    <span className="absolute -right-2 -top-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                  )}
+                </div>
+                <span className="truncate max-w-[64px]">{item.short}</span>
               </button>
             );
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center rounded-xl py-1 text-[10px] font-bold text-slate-600"
+            className="flex flex-col items-center justify-center rounded-2xl py-1.5 text-[10px] font-bold text-slate-700 bg-slate-100/80"
           >
-            <Menu className="h-4 w-4 mb-0.5" />
+            <Menu className="h-5 w-5 mb-0.5 text-blue-600" />
             <span>เมนูทั้งหมด</span>
           </button>
         </div>

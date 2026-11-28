@@ -71,6 +71,43 @@
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.12);
 }
 
+/* Native Mobile UX Polish (Apple HIG + Material Design 3) */
+@media (max-width: 768px) {
+  html, body {
+    overscroll-behavior-y: contain;
+  }
+  /* Prevent iOS Safari auto-zoom when tapping form inputs */
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="email"],
+  input[type="date"],
+  input[type="month"],
+  input[type="time"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* Smooth native horizontal glide for wide data tables */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 .portal-mesh {
   background-color: #060d1f;
   background-image:
