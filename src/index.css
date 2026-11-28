@@ -77,6 +77,82 @@
   padding-right: 0.75rem;
 }
 
+/* =========================================================
+   3-MODE CIRCADIAN EYE-COMFORT ENGINE (UX Psychology)
+   1. light (Daylight Crisp)
+   2. warm  (Warm Paper — Zero Blue-Light Eye Fatigue)
+   3. dark  (Night Shift 24/7 — Low-Glare Deep Slate)
+   ========================================================= */
+[data-theme="warm"] {
+  background-color: #f6f2ea !important;
+  color: #1c1917;
+}
+[data-theme="warm"] header,
+[data-theme="warm"] nav.fixed {
+  background-color: rgba(253, 251, 247, 0.94) !important;
+  border-color: #e7dfd3 !important;
+}
+[data-theme="warm"] .bento-card,
+[data-theme="warm"] main .bg-white {
+  background-color: #fdfbf7 !important;
+  border-color: #e7dfd3 !important;
+}
+[data-theme="warm"] main .bg-slate-50 {
+  background-color: #f5f0e6 !important;
+}
+
+/* Night Shift Dark Comfort Mode */
+[data-theme="dark"] {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] header,
+[data-theme="dark"] nav.fixed {
+  background-color: rgba(15, 23, 42, 0.94) !important;
+  border-color: rgba(51, 65, 85, 0.8) !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .bento-card,
+[data-theme="dark"] main .bg-white {
+  background-color: #111827 !important;
+  border-color: #1f2937 !important;
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] main .bg-slate-50,
+[data-theme="dark"] main .bg-slate-100 {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] main .text-slate-900,
+[data-theme="dark"] main .text-slate-800,
+[data-theme="dark"] header .text-slate-900,
+[data-theme="dark"] header .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] main .text-slate-700,
+[data-theme="dark"] main .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] main .text-slate-500,
+[data-theme="dark"] main .text-slate-400 {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] main .border-slate-200,
+[data-theme="dark"] main .border-slate-100,
+[data-theme="dark"] main .divide-slate-100 > * {
+  border-color: #1f2937 !important;
+}
+[data-theme="dark"] main input,
+[data-theme="dark"] main select,
+[data-theme="dark"] main textarea {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+[data-theme="dark"] main tr:hover {
+  background-color: rgba(30, 41, 59, 0.7) !important;
+}
+
 /* Tablet / iPad Touch Ergonomics (768px - 1279px) */
 [data-device="tablet"] button {
   min-height: 36px;

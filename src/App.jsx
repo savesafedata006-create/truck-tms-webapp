@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor
+  Gauge, ClipboardList, Navigation, Briefcase, Ship, Box, MapPin, Fuel, ScanLine, Banknote, FileSignature, Receipt, Printer, Trophy, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, Sparkles, LogOut, Users, Cpu, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor, Sun, Sunset, Moon
 } from 'lucide-react';
 import { api } from './api.js';
 import useDeviceMode from './hooks/useDeviceMode.js';
@@ -96,6 +96,7 @@ export default function App() {
   const [sidebarOverride, setSidebarOverride] = useState(null); // null = auto-adapt by device (iPad Rail / Desktop Full)
   const sidebarCollapsed = sidebarOverride !== null ? sidebarOverride : device.mode === 'tablet';
   const [density, setDensity] = useState(() => localStorage.getItem('tms_density') || 'standard');
+  const [theme, setTheme] = useState(() => localStorage.getItem('tms_theme') || 'light'); // 'light' | 'warm' | 'dark'
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -135,6 +136,36 @@ export default function App() {
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const cycleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const order = ['light', 'warm', 'dark'];
+      const next = order[(order.indexOf(prev) + 1) % order.length];
+      localStorage.setItem('tms_theme', next);
+      const label = next === 'light'
+        ? '☀️ โหมดสว่างใส (Daylight Crisp)'
+        : next === 'warm'
+          ? '🌅 โหมดถนอมสายตา (Warm Paper — ลดแสงสีฟ้า)'
+          : '🌙 โหมดกะดึก (Night Shift — สบายตาทั้งคืน)';
+      pushToast(label, 'info');
+      return next;
+    });
+  }, [pushToast]);
+
+  const themeMeta = theme === 'warm'
+    ? { label: 'ถนอมสายตา', Icon: Sunset, pill: 'border-amber-300 bg-amber-50 text-amber-800' }
+    : theme === 'dark'
+      ? { label: 'กะดึก', Icon: Moon, pill: 'border-indigo-500/50 bg-indigo-950 text-indigo-200' }
+      : { label: 'สว่างใส', Icon: Sun, pill: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' };
+  const ThemeIcon = themeMeta.Icon;
+
+  const shiftGreeting = (() => {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 12) return '☀️ กะเช้า • สดใสพร้อมลุย';
+    if (h >= 12 && h < 17) return '🌤️ ช่วงบ่าย • คุมงานแม่นยำ';
+    if (h >= 17 && h < 21) return '🌇 ช่วงเย็น • สรุปยอดปิดรอบ';
+    return '🌙 กะดึก 24 ชม. • ถนอมสายตา';
+  })();
 
   const toggleDensity = useCallback(() => {
     setDensity((prev) => {
@@ -308,42 +339,46 @@ export default function App() {
   const navGroups = [
     {
       title: 'งานประจำวัน (Operations)',
+      accent: 'text-sky-400',
       items: [
-        { id: 'dashboard', label: 'ภาพรวม & กำไร', short: 'ภาพรวม', icon: LayoutDashboard },
-        { id: 'planning', label: 'วางแผนงาน & เปลี่ยนกะ (24 ชม.)', short: 'วางแผน', icon: CalendarClock },
-        { id: 'jobs', label: 'รับงาน & จัดรถ', short: 'ใบงาน', icon: ClipboardList },
-        { id: 'dispatch', label: 'แจ้งงานคนขับ & คิวรถ', short: 'คิวรถ', icon: Send },
-        { id: 'scanner', label: 'สแกนบิล & ค่าใช้จ่าย', short: 'สแกนบิล', icon: ScanLine }
+        { id: 'dashboard', label: 'ภาพรวม & กำไร', short: 'ภาพรวม', icon: Gauge, tone: 'bg-sky-500/15 text-sky-400' },
+        { id: 'planning', label: 'วางแผนงาน & เปลี่ยนกะ (24 ชม.)', short: 'วางแผน', icon: CalendarClock, tone: 'bg-blue-500/15 text-blue-400' },
+        { id: 'jobs', label: 'รับงาน & จัดรถ', short: 'ใบงาน', icon: ClipboardList, tone: 'bg-indigo-500/15 text-indigo-400' },
+        { id: 'dispatch', label: 'แจ้งงานคนขับ & คิวรถ', short: 'คิวรถ', icon: Navigation, tone: 'bg-cyan-500/15 text-cyan-400' },
+        { id: 'scanner', label: 'สแกนบิล & ค่าใช้จ่าย', short: 'สแกนบิล', icon: ScanLine, tone: 'bg-sky-500/15 text-sky-300' }
       ]
     },
     {
       title: 'การเงิน • บิล • เงินเดือน',
+      accent: 'text-emerald-400',
       items: [
-        { id: 'billing', label: 'วางบิล • ใบเสร็จ • ภาษี', short: 'วางบิล', icon: Receipt },
-        { id: 'payroll', label: 'ค่าเที่ยว & เงินเดือน', short: 'เงินเดือน', icon: Wallet },
-        { id: 'agreements', label: 'สัญญา & หักเงิน พขร.', short: 'สัญญา', icon: FileSignature },
-        { id: 'forms', label: 'ศูนย์พิมพ์เอกสาร (ฟอร์ม A4)', short: 'ฟอร์ม A4', icon: Printer }
+        { id: 'billing', label: 'วางบิล • ใบเสร็จ • ภาษี', short: 'วางบิล', icon: Receipt, tone: 'bg-emerald-500/15 text-emerald-400' },
+        { id: 'payroll', label: 'ค่าเที่ยว & เงินเดือน', short: 'เงินเดือน', icon: Banknote, tone: 'bg-teal-500/15 text-teal-400' },
+        { id: 'agreements', label: 'สัญญา & หักเงิน พขร.', short: 'สัญญา', icon: FileSignature, tone: 'bg-green-500/15 text-green-400' },
+        { id: 'forms', label: 'ศูนย์พิมพ์เอกสาร (ฟอร์ม A4)', short: 'ฟอร์ม A4', icon: Printer, tone: 'bg-emerald-500/15 text-emerald-300' }
       ]
     },
     {
       title: 'คลังรถ • พขร. • น้ำมัน',
+      accent: 'text-amber-400',
       items: [
-        { id: 'master', label: 'ฐานข้อมูลรถ/หาง/คนขับ/QR', short: 'คลังรถ', icon: Database },
-        { id: 'fuel', label: 'เรทน้ำมัน & คำนวณ', short: 'น้ำมัน', icon: Fuel },
-        { id: 'kpi', label: 'สถิติ KPI & ใบเตือน A4', short: 'KPI/เตือน', icon: Award },
-        { id: 'doccheck', label: 'เช็กลิสต์เอกสาร & จองเรือ', short: 'ท่าเรือ', icon: FolderCheck },
-        { id: 'planner', label: 'ออกแบบจัดวางของในตู้', short: 'จัดตู้', icon: Box }
+        { id: 'master', label: 'ฐานข้อมูลรถ/หาง/คนขับ/QR', short: 'คลังรถ', icon: Database, tone: 'bg-amber-500/15 text-amber-400' },
+        { id: 'fuel', label: 'เรทน้ำมัน & คำนวณ', short: 'น้ำมัน', icon: Fuel, tone: 'bg-orange-500/15 text-orange-400' },
+        { id: 'kpi', label: 'สถิติ KPI & ใบเตือน A4', short: 'KPI/เตือน', icon: Trophy, tone: 'bg-yellow-500/15 text-yellow-400' },
+        { id: 'doccheck', label: 'เช็กลิสต์เอกสาร & จองเรือ', short: 'ท่าเรือ', icon: Ship, tone: 'bg-amber-500/15 text-amber-300' },
+        { id: 'planner', label: 'ออกแบบจัดวางของในตู้', short: 'จัดตู้', icon: Box, tone: 'bg-orange-500/15 text-orange-300' }
       ]
     },
     {
       title: 'ขาย • ประวัติ • ไอที',
+      accent: 'text-violet-400',
       items: [
-        { id: 'sales', label: 'เซลล์หางาน & ประสานลูกค้า', short: 'เซลล์', icon: Briefcase },
-        { id: 'marketing', label: 'การตลาด B2B & โอกาสทำกำไร', short: 'การตลาด', icon: TrendingUp },
-        { id: 'quote', label: 'เช็กระยะทาง & เสนอราคา', short: 'เสนอราคา', icon: MapPin },
-        { id: 'history', label: 'ประวัติ & เช็กย้อนหลัง (IP)', short: 'ประวัติ', icon: History },
-        { id: 'it', label: 'ระบบไอที & เซิร์ฟเวอร์ (IT)', short: 'ไอที', icon: Server },
-        { id: 'knowledge', label: 'คลังความรู้ & อ่านใบงานท่า', short: 'คู่มือ', icon: BookOpen }
+        { id: 'sales', label: 'เซลล์หางาน & ประสานลูกค้า', short: 'เซลล์', icon: Briefcase, tone: 'bg-violet-500/15 text-violet-400' },
+        { id: 'marketing', label: 'การตลาด B2B & โอกาสทำกำไร', short: 'การตลาด', icon: Sparkles, tone: 'bg-fuchsia-500/15 text-fuchsia-400' },
+        { id: 'quote', label: 'เช็กระยะทาง & เสนอราคา', short: 'เสนอราคา', icon: MapPin, tone: 'bg-purple-500/15 text-purple-400' },
+        { id: 'history', label: 'ประวัติ & เช็กย้อนหลัง (IP)', short: 'ประวัติ', icon: History, tone: 'bg-rose-500/15 text-rose-400' },
+        { id: 'it', label: 'ระบบไอที & เซิร์ฟเวอร์ (IT)', short: 'ไอที', icon: Cpu, tone: 'bg-indigo-500/15 text-indigo-300' },
+        { id: 'knowledge', label: 'คลังความรู้ & อ่านใบงานท่า', short: 'คู่มือ', icon: BookOpen, tone: 'bg-violet-500/15 text-violet-300' }
       ]
     }
   ];
@@ -389,7 +424,7 @@ export default function App() {
   };
 
   return (
-    <div data-density={density} data-device={device.mode} className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
+    <div data-density={density} data-device={device.mode} data-theme={theme} className="flex min-h-screen flex-col bg-slate-50 md:flex-row transition-colors duration-200">
       {/* Desktop Collapsible Sidebar (Notion Pinned + Accordion Groups + Quick Filter) */}
       <aside className={`hidden md:flex shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl transition-all duration-200 ${sidebarCollapsed ? 'md:w-[74px]' : 'md:w-72'}`}>
         <div className={`flex items-center border-b border-slate-800/80 py-4 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
@@ -504,15 +539,19 @@ export default function App() {
                       <button
                         onClick={() => selectTab(item.id)}
                         title={sidebarCollapsed ? item.label : undefined}
-                        className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold ${
-                          sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3 pr-7'
+                        className={`flex w-full items-center rounded-xl py-1.5 text-xs font-semibold ${
+                          sidebarCollapsed ? 'justify-center px-1.5' : 'gap-2.5 px-2.5 pr-7'
                         } ${
                           active
                             ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
                             : 'text-slate-300 hover:bg-white/5 hover:text-white'
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                          active ? 'bg-white/20 text-white' : (item.tone || 'bg-slate-800 text-slate-300')
+                        }`}>
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
                         {!sidebarCollapsed && (
                           <>
                             <span className="truncate flex-1 text-left">{item.label}</span>
@@ -641,7 +680,7 @@ export default function App() {
                               {badge.text}
                             </span>
                           )}
-                          <div className={`rounded-xl p-2 ${active ? 'bg-white/20' : 'bg-slate-900/70 text-blue-400'}`}>
+                          <div className={`rounded-xl p-2 ${active ? 'bg-white/20 text-white' : (item.tone || 'bg-slate-900/70 text-blue-400')}`}>
                             <Icon className="h-5 w-5" />
                           </div>
                           <span className="text-[11px] font-bold leading-tight line-clamp-2">{item.short}</span>
@@ -654,19 +693,26 @@ export default function App() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-800 px-4 pt-3 pb-2">
+            <div className="grid grid-cols-3 gap-2 border-t border-slate-800 px-4 pt-3 pb-2">
+              <button
+                onClick={cycleTheme}
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-[11px] font-bold text-amber-300"
+              >
+                <ThemeIcon className="h-3.5 w-3.5" />
+                {themeMeta.label}
+              </button>
               <button
                 onClick={() => { toggleDensity(); setMobileMenuOpen(false); }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-slate-200"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-[11px] font-bold text-slate-200"
               >
-                <Rows3 className="h-4 w-4 text-blue-400" />
-                ตาราง: {density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}
+                <Rows3 className="h-3.5 w-3.5 text-blue-400" />
+                {density === 'compact' ? 'กะทัดรัด' : 'ปกติ'}
               </button>
               <button
                 onClick={handleLogout}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white"
+                className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-600 py-2.5 text-[11px] font-bold text-white"
               >
-                <LogOut className="h-4 w-4" /> เปลี่ยนฝ่าย / ออก
+                <LogOut className="h-3.5 w-3.5" /> ออกระบบ
               </button>
             </div>
           </div>
@@ -718,6 +764,16 @@ export default function App() {
               <Search className="h-3.5 w-3.5 text-blue-600" />
               <span className="hidden md:inline">ค้นหาด่วน...</span>
               <kbd className="hidden lg:inline rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">⌘K</kbd>
+            </button>
+
+            {/* 3-Mode Eye-Comfort Theme Switcher (Daylight / Warm Paper / Night Shift) */}
+            <button
+              onClick={cycleTheme}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${themeMeta.pill}`}
+              title="สลับโหมดถนอมสายตา: สว่างใส → ถนอมสายตา (Warm) → กะดึก (Dark)"
+            >
+              <ThemeIcon className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">{themeMeta.label}</span>
             </button>
 
             {/* Month Picker Pill */}
@@ -772,6 +828,7 @@ export default function App() {
                         <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-700">{currentUser.staff_code}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">{activeRoleCfg.label}</div>
+                      <div className="text-[10px] font-semibold text-amber-600 mt-0.5">{shiftGreeting}</div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                           {isOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
