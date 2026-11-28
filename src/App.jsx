@@ -115,6 +115,17 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('tms_theme') || 'light'); // 'light' | 'warm' | 'dark'
   const [fontScale, setFontScale] = useState(() => localStorage.getItem('tms_font_scale') || 'normal'); // 'normal' | 'large' | 'xlarge'
   const [workspaceMode, setWorkspaceMode] = useState(() => localStorage.getItem('tms_workspace_mode') || 'startup'); // 'startup' (10 essential) | 'enterprise' (all 21)
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [toasts, setToasts] = useState([]);
+  const [activeTab, setActiveTab] = useState('dashboard');
+
+  const pushToast = useCallback((message, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
 
   useEffect(() => {
     const scaleVal = fontScale === 'xlarge' ? '1.14' : fontScale === 'large' ? '1.07' : '1';
@@ -131,9 +142,6 @@ export default function App() {
       return next;
     });
   }, [pushToast]);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const [toasts, setToasts] = useState([]);
-  const [activeTab, setActiveTab] = useState('dashboard');
   const [pinnedTabs, setPinnedTabs] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('tms_pinned_tabs') || '[]');
@@ -158,14 +166,6 @@ export default function App() {
   const toggleGroup = (title) => {
     setCollapsedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
   };
-
-  const pushToast = useCallback((message, type = 'success') => {
-    const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
-  }, []);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
