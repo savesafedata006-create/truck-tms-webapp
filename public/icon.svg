@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
+  <rect x="76" y="156" width="240" height="160" rx="20" fill="#2563eb"/>
+  <path d="M316 206h74l46 58v52H316V206z" fill="#38bdf8"/>
+  <circle cx="152" cy="340" r="38" fill="#f8fafc"/>
+  <circle cx="152" cy="340" r="18" fill="#0f172a"/>
+  <circle cx="364" cy="340" r="38" fill="#f8fafc"/>
+  <circle cx="364" cy="340" r="18" fill="#0f172a"/>
+  <text x="196" y="255" text-anchor="middle" font-family="sans-serif" font-size="64" font-weight="bold" fill="#ffffff">TMS</text>
+</svg>

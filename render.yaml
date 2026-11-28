@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: truck-tms-webapp
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PORT
+        value: 3456
+      - key: DATA_DIR
+        value: /app/data

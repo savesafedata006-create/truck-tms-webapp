@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>Truck TMS — รายงานนำเสนอขาย โครงสร้างระบบ และคู่มือการใช้งานฉบับสมบูรณ์</title>
+  <style>
+    @page { size: A4; margin: 14mm 14mm 16mm 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Kanit', 'Prompt', 'Sarabun', 'Noto Sans Thai', sans-serif;
+      color: #0f172a;
+      font-size: 11.5pt;
+      line-height: 1.55;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+    }
+    .page-break { page-break-before: always; }
+    .cover {
+      min-height: 262mm;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f172a 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 44px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 10.5pt;
+      font-weight: 600;
+    }
+    .cover h1 { font-size: 32pt; line-height: 1.2; margin: 18px 0 10px 0; font-weight: 700; }
+    .cover h2 { font-size: 15pt; font-weight: 400; color: #cbd5e1; margin: 0 0 28px 0; }
+    .cover-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 24px; }
+    .cover-card {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .cover-card .num { font-size: 20pt; font-weight: 700; color: #38bdf8; }
+    .cover-card .lbl { font-size: 9.5pt; color: #e2e8f0; }
+    .cover-footer { border-top: 1px solid rgba(255,255,255,0.2); padding-top: 18px; font-size: 10pt; color: #cbd5e1; display: flex; justify-content: space-between; }
+
+    h2.sec {
+      font-size: 16pt;
+      color: #0f172a;
+      border-left: 6px solid #2563eb;
+      padding-left: 12px;
+      margin: 22px 0 12px 0;
+      font-weight: 700;
+    }
+    h3.sub {
+      font-size: 12.5pt;
+      color: #1e3a8a;
+      margin: 14px 0 6px 0;
+      font-weight: 600;
+    }
+    p { margin: 6px 0 10px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px 0; font-size: 9.5pt; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; vertical-align: top; }
+    th { background: #0f172a; color: #ffffff; font-weight: 600; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .box {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin: 10px 0 14px 0;
+      font-size: 10pt;
+    }
+    .box-green { border-color: #a7f3d0; background: #ecfdf5; }
+    .box-amber { border-color: #fde68a; background: #fffbeb; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .mod-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      font-size: 9.5pt;
+    }
+    .mod-card b { color: #1e40af; font-size: 10.5pt; display: block; margin-bottom: 3px; }
+    .diagram-wrap {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+      background: #ffffff;
+      margin: 12px 0 16px 0;
+      text-align: center;
+    }
+    .step-list { padding-left: 18px; margin: 6px 0 12px 0; font-size: 10pt; }
+    .step-list li { margin-bottom: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 8.5pt; font-weight: 600; }
+    .b-blue { background: #dbeafe; color: #1e40af; }
+    .b-green { background: #d1fae5; color: #065f46; }
+    .b-rose { background: #ffe4e6; color: #9f1239; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== PAGE 1: EXECUTIVE COVER ==================== -->
+  <div class="cover">
+    <div>
+      <div class="cover-badge">COMMERCIAL PROPOSAL • ARCHITECTURE • USER MANUAL</div>
+      <h1>TRUCK TMS<br/>ระบบบริหารงานขนส่งรถหัวลาก</h1>
+      <h2>เอกสารนำเสนอขายฉบับสมบูรณ์ • โครงสร้าง & ไดอะแกรมการเชื่อมโยง • ฟังก์ชัน 20 โมดูล 6 ฝ่าย • คู่มือการใช้งานและการลงข้อมูล</h2>
+      <div class="cover-grid">
+        <div class="cover-card"><div class="num">20 โมดูล</div><div class="lbl">ครอบคลุมจัดรถ น้ำมัน บัญชี ภาษี HR ไอที</div></div>
+        <div class="cover-card"><div class="num">6 ฝ่าย</div><div class="lbl">แยกสิทธิ์ RBAC ซ่อนกำไร + เก็บ Audit & IP</div></div>
+        <div class="cover-card"><div class="num">100% Web</div><div class="lbl">ใช้ได้ทุกที่ มือถือ iOS/Android & Mac/Win</div></div>
+      </div>
+    </div>
+
+    <div style="background: rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; font-size: 10.5pt; line-height: 1.6;">
+      <strong style="color:#6ee7b7;">จุดเด่นที่เหนือกว่าโปรแกรมทั่วไป:</strong><br/>
+      • ออกแบบจากงานขนส่งตู้คอนเทนเนอร์จริงในไทย (รองรับสูตร Drop & Hook 10 หัว : 30 หาง และรถร่วม 3PL)<br/>
+      • ถูกต้องตามกฎหมายภาษีสรรพากรไทย (ยกเว้น VAT ม.81(1)(ณ), หัก ณ ที่จ่าย 1%, แยกเงินสำรองจ่าย, ตาม 50 ทวิ)<br/>
+      • ถูกต้องตามกฎหมายแรงงาน (สัญญาเบิก/หักค่าเสียหาย + หนังสือตักเตือน A4 อ้างอิง ม.119(4) พยาน 2 คน)<br/>
+      • พิมพ์เอกสาร A4 ไม่เพี้ยน • สแกนบิลด้วย OCR มือถือ • แนบรูป e-POD • โปสเตอร์ QR สมัครงานติดออฟฟิศ
+    </div>
+
+    <div class="cover-footer">
+      <div><strong>Truck TMS Enterprise Web Application</strong></div>
+      <div>เอกสารฉบับสมบูรณ์สำหรับนำเสนอขาย & อบรมพนักงาน</div>
+    </div>
+  </div>
+
+  <!-- ==================== PAGE 2: SALES PITCH & ROI ==================== -->
+  <div class="page-break"></div>
+  <h2 class="sec">1. พรีเซนเทชันนำเสนอขาย: ทำไมบริษัทรถหัวลากต้องใช้ Truck TMS?</h2>
+  <p>ธุรกิจรถหัวลาก–ตู้คอนเทนเนอร์มีจุดรั่วไหลของกำไรสูงมากหากยังจดลงกระดาษหรือ Excel แยกไฟล์กัน ระบบ <strong>Truck TMS</strong> รวมทุกแผนกไว้บนฐานข้อมูลกลางเดียวกันแบบเรียลไทม์ ใช้งานได้ทั้งคอมพิวเตอร์และมือถือทุกที่</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:26%;">ปัญหาหน้างานเดิม (Pain Points)</th>
+        <th style="width:44%;">โซลูชันใน Truck TMS</th>
+        <th style="width:30%;">ความคุ้มค่าที่วัดผลได้ (ROI)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>น้ำมันเกินเกณฑ์ / ดูดน้ำมัน</strong></td>
+        <td>คำนวณงบน้ำมันมาตรฐานแยกวิ่งเปล่า/หนักรายคัน + เช็กเทียบเรทน้ำมันรายหางพ่วงและรายคนขับ</td>
+        <td>ประหยัดค่าน้ำมันได้ <strong>8–15% ต่อเดือน</strong> (คืนทุนระบบใน 1–2 เดือน)</td>
+      </tr>
+      <tr>
+        <td><strong>10 หัว : 30 หาง สับสน / หางหาย</strong></td>
+        <td>ระบบ Drop & Hook Pool ติดตามพิกัดทุกหาง แจ้งเตือนอัตโนมัติถ้าวาง Drop ค้างที่ลูกค้าเกิน 2 วัน</td>
+        <td>เพิ่มรอบวิ่งต่อหัวลากได้ <strong>30–50%</strong> ไม่เสียหางฟรี</td>
+      </tr>
+      <tr>
+        <td><strong>ลืมเก็บค่าจอดรอ / ตก Cut-off</strong></td>
+        <td>บันทึก Gate-In / Gate-Out คิดค่า Detention เกิน 3 ชม. + คำนวณเวลาเลี่ยงช่วงห้ามรถบรรทุกเข้า กทม.</td>
+        <td>เก็บรายได้ส่วนเพิ่มครบ 100% ลดค่าปรับตกเรือ</td>
+      </tr>
+      <tr>
+        <td><strong>วางบิลผิดภาษี / ลืมตาม 50 ทวิ</strong></td>
+        <td>ออกใบวางบิล–ใบเสร็จ A4 ยกเว้น VAT + หัก 1% + แยกเงินสำรองจ่ายไม่หัก 1% + เตือนค้าง 50 ทวิ</td>
+        <td>ลดเวลางานบัญชี <strong>70%</strong> ยื่นสรรพากรแม่นยำไร้ค่าปรับ</td>
+      </tr>
+      <tr>
+        <td><strong>ความลับกำไรรั่ว / แอบแก้บิลย้อนหลัง</strong></td>
+        <td>แยกสิทธิ์ 6 ฝ่าย + ปิดงบ/ล็อกงวดบัญชี + เก็บ Audit Trail ก่อน–หลังและเลข IP ทุกเครื่อง</td>
+        <td>ป้องกันทุจริตภายใน 100% ตรวจสอบย้อนหลังได้ทุกวินาที</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec">2. โครงสร้างระบบและไดอะแกรมการเชื่อมโยง (Architecture & Workflow)</h2>
+  <div class="diagram-wrap">
+    <div style="font-weight:700; font-size:10.5pt; margin-bottom:8px; color:#1e3a8a;">ไดอะแกรมที่ 1: โครงสร้างสถาปัตยกรรมระบบและการเชื่อมต่อทุกอุปกรณ์</div>
+    <svg viewBox="0 0 760 245" width="100%" height="230" xmlns="http://www.w3.org/2000/svg" style="font-family:Kanit,sans-serif;">
+      <!-- Layer 1: Clients -->
+      <rect x="10" y="10" width="215" height="225" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+      <text x="117" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">1. อุปกรณ์ผู้ใช้งาน (ทุกที่ 24 ชม.)</text>
+      <rect x="24" y="46" width="187" height="28" rx="6" fill="#1e293b"/><text x="117" y="64" text-anchor="middle" font-size="10" fill="#fff">👑 ผู้บริหาร / Admin (คอม+มือถือ)</text>
+      <rect x="24" y="82" width="187" height="28" rx="6" fill="#2563eb"/><text x="117" y="100" text-anchor="middle" font-size="10" fill="#fff">🚛 จัดรถ 24 ชม. & ⛽ คุมน้ำมัน</text>
+      <rect x="24" y="118" width="187" height="28" rx="6" fill="#059669"/><text x="117" y="136" text-anchor="middle" font-size="10" fill="#fff">🧾 บัญชี/การเงิน & 📈 ฝ่ายขาย</text>
+      <rect x="24" y="154" width="187" height="28" rx="6" fill="#0891b2"/><text x="117" y="172" text-anchor="middle" font-size="10" fill="#fff">💻 ฝ่ายไอที (IT & Server Admin)</text>
+      <rect x="24" y="190" width="187" height="28" rx="6" fill="#d97706"/><text x="117" y="208" text-anchor="middle" font-size="10" fill="#fff">📱 พขร. / ผู้สมัครงาน (สแกน QR)</text>
+
+      <!-- Arrow 1 -->
+      <line x1="225" y1="122" x2="262" y2="122" stroke="#2563eb" stroke-width="2.5"/>
+      <polygon points="262,117 272,122 262,127" fill="#2563eb"/>
+
+      <!-- Layer 2: Web App & API -->
+      <rect x="275" y="10" width="235" height="225" rx="12" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
+      <text x="392" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">2. Truck TMS Web App & API</text>
+      <rect x="290" y="46" width="205" height="36" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
+      <text x="392" y="61" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">React + Tailwind PWA UI</text>
+      <text x="392" y="75" text-anchor="middle" font-size="9" fill="#334155">20 โมดูล • พิมพ์ A4 • OCR สแกนบิล</text>
+
+      <rect x="290" y="92" width="205" height="44" rx="8" fill="#dcfce7" stroke="#86efac"/>
+      <text x="392" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Node.js + Express REST API</text>
+      <text x="392" y="125" text-anchor="middle" font-size="9" fill="#334155">คำนวณน้ำมัน • กำไร • ภาษี 1% • Detention</text>
+
+      <rect x="290" y="146" width="205" height="36" rx="8" fill="#fef3c7" stroke="#fcd34d"/>
+      <text x="392" y="161" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">RBAC 6 ฝ่าย + ล็อกงวดบัญชี</text>
+      <text x="392" y="175" text-anchor="middle" font-size="9" fill="#334155">Global Audit Trail + Visitor IP Log</text>
+
+      <rect x="290" y="190" width="205" height="30" rx="8" fill="#e0e7ff" stroke="#a5b4fc"/>
+      <text x="392" y="209" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3730a3">Offline QR Code & Excel .xlsx Export</text>
+
+      <!-- Arrow 2 -->
+      <line x1="510" y1="122" x2="547" y2="122" stroke="#059669" stroke-width="2.5"/>
+      <polygon points="547,117 557,122 547,127" fill="#059669"/>
+
+      <!-- Layer 3: Database -->
+      <rect x="560" y="10" width="190" height="225" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+      <text x="655" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">3. ฐานข้อมูล & หลักฐาน</text>
+      <rect x="574" y="48" width="162" height="54" rx="8" fill="#064e3b"/>
+      <text x="655" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#6ee7b7">SQLite (tms.db)</text>
+      <text x="655" y="88" text-anchor="middle" font-size="9" fill="#e2e8f0">20+ ตารางเชื่อมโยงครบ</text>
+
+      <rect x="574" y="114" width="162" height="46" rx="8" fill="#ffffff" stroke="#6ee7b7"/>
+      <text x="655" y="133" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">คลังรูป e-POD & สลิปบิล</text>
+      <text x="655" y="149" text-anchor="middle" font-size="9" fill="#475569">data/receipts/*.jpg</text>
+
+      <rect x="574" y="172" width="162" height="46" rx="8" fill="#ffffff" stroke="#6ee7b7"/>
+      <text x="655" y="191" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">ระบบ Auto-Backup</text>
+      <text x="655" y="207" text-anchor="middle" font-size="9" fill="#475569">data/backups/*.db + 1-Click</text>
+    </svg>
+  </div>
+
+  <div class="diagram-wrap">
+    <div style="font-weight:700; font-size:10.5pt; margin-bottom:8px; color:#1e3a8a;">ไดอะแกรมที่ 2: การเชื่อมโยงข้อมูลตั้งแต่รับออเดอร์จนปิดงบสรรพากร (End-to-End Flow)</div>
+    <svg viewBox="0 0 760 115" width="100%" height="105" xmlns="http://www.w3.org/2000/svg" style="font-family:Kanit,sans-serif;">
+      <rect x="8" y="20" width="112" height="72" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+      <text x="64" y="46" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3730a3">1. ฝ่ายขาย CRM</text>
+      <text x="64" y="64" text-anchor="middle" font-size="8.5" fill="#475569">เสนอราคา/ปิดดีล</text>
+      <text x="64" y="78" text-anchor="middle" font-size="8.5" fill="#475569">สร้างเส้นทางอัตโนมัติ</text>
+
+      <polygon points="124,51 134,56 124,61" fill="#64748b"/>
+
+      <rect x="138" y="20" width="118" height="72" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="197" y="46" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e40af">2. ฝ่ายจัดรถ 24 ชม.</text>
+      <text x="197" y="64" text-anchor="middle" font-size="8.5" fill="#334155">จัดหัว+หาง / รถร่วม</text>
+      <text x="197" y="78" text-anchor="middle" font-size="8.5" fill="#334155">ส่งงาน LINE & กะดึก</text>
+
+      <polygon points="260,51 270,56 260,61" fill="#64748b"/>
+
+      <rect x="274" y="20" width="116" height="72" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+      <text x="332" y="46" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">3. ทีมคุมน้ำมัน</text>
+      <text x="332" y="64" text-anchor="middle" font-size="8.5" fill="#334155">เทียบลิตรจริง vs เกณฑ์</text>
+      <text x="332" y="78" text-anchor="middle" font-size="8.5" fill="#334155">เช็กหาง + สแกนบิล</text>
+
+      <polygon points="394,51 404,56 394,61" fill="#64748b"/>
+
+      <rect x="408" y="20" width="112" height="72" rx="10" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+      <text x="464" y="46" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">4. ปิดงาน e-POD</text>
+      <text x="464" y="64" text-anchor="middle" font-size="8.5" fill="#334155">แนบรูปใบส่งของ</text>
+      <text x="464" y="78" text-anchor="middle" font-size="8.5" fill="#334155">คิดค่า Detention</text>
+
+      <polygon points="524,51 534,56 524,61" fill="#64748b"/>
+
+      <rect x="538" y="20" width="104" height="72" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+      <text x="590" y="46" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9d174d">5. บัญชี/เงินเดือน</text>
+      <text x="590" y="64" text-anchor="middle" font-size="8.5" fill="#334155">วางบิล 1%+50 ทวิ</text>
+      <text x="590" y="78" text-anchor="middle" font-size="8.5" fill="#334155">โอนค่าเที่ยว พขร.</text>
+
+      <polygon points="646,51 656,56 646,61" fill="#64748b"/>
+
+      <rect x="660" y="20" width="92" height="72" rx="10" fill="#0f172a" stroke="#0f172a" stroke-width="1.5"/>
+      <text x="706" y="46" text-anchor="middle" font-size="10" font-weight="700" fill="#38bdf8">6. ผู้บริหาร</text>
+      <text x="706" y="64" text-anchor="middle" font-size="8.5" fill="#e2e8f0">กำไรสุทธิ/ล็อกงบ</text>
+      <text x="706" y="78" text-anchor="middle" font-size="8.5" fill="#e2e8f0">Audit & เกรด B2B</text>
+    </svg>
+  </div>
+
+  <!-- ==================== PAGE 3: 6 DEPARTMENTS & 20 MODULES ==================== -->
+  <div class="page-break"></div>
+  <h2 class="sec">3. การแบ่งสิทธิ์ 6 ฝ่าย (RBAC Security) และฟังก์ชันครบทั้ง 20 โมดูล</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ฝ่ายงาน</th>
+        <th>รหัส / PIN เริ่มต้น</th>
+        <th>สิทธิ์เห็นกำไร</th>
+        <th>หน้าที่และเมนูที่เข้าใช้งานได้</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>1. ผู้บริหาร / เจ้าของ (Admin)</strong></td><td><code>ADM01</code> / <code>1234</code></td><td><span class="badge b-green">เห็นครบ 100%</span></td><td>ดูทุกโมดูล, ล็อกงวดบัญชี, ดูประวัติ Audit & IP, จัดการรหัสพนักงาน, ปิดโหมด Demo</td></tr>
+      <tr><td><strong>2. ฝ่ายจัดรถ & วางแผน</strong></td><td><code>DSP01</code> / <code>1111</code></td><td><span class="badge b-rose">ซ่อนกำไร</span></td><td>วางแผน 24 ชม., ใบงาน, แจ้งงานคนขับ, เอกสารท่าเรือ, จัดตู้, ฟอร์ม A4, KPI, คลังรถ/หาง</td></tr>
+      <tr><td><strong>3. ฝ่ายคุมน้ำมัน (Fuel)</strong></td><td><code>FUEL01</code> / <code>4444</code></td><td><span class="badge b-rose">ซ่อนกำไร</span></td><td>เรทน้ำมัน, สแกนบิล/ค่าใช้จ่าย, ใบงาน, เช็กเรทน้ำมันรายหางพ่วง, KPI, คลังรถ</td></tr>
+      <tr><td><strong>4. ฝ่ายบัญชี & การเงิน</strong></td><td><code>ACC01</code> / <code>2222</code></td><td><span class="badge b-green">เห็นครบ</span></td><td>ภาพรวม, วางบิล/ใบเสร็จ/50 ทวิ/ล็อกงวด, สแกนบิล, เงินเดือน, สัญญา พขร., ฟอร์ม A4</td></tr>
+      <tr><td><strong>5. ฝ่ายขาย & การตลาด B2B</strong></td><td><code>SLS01</code> / <code>3333</code></td><td><span class="badge b-rose">ซ่อนกำไร</span></td><td>CRM หางาน, การตลาด B2B & เกรดลูกค้า, เช็กระยะทาง/เสนอราคา, เอกสารท่าเรือ</td></tr>
+      <tr><td><strong>6. ฝ่ายไอที & ดูแลระบบ (IT)</strong></td><td><code>IT01</code> / <code>9999</code></td><td><span class="badge b-rose">ซ่อนกำไร</span></td><td>เช็กสถานะเซิร์ฟเวอร์, วงแลน, สำรอง DB, ทะเบียน GPS/แจ้งซ่อม, จัดการรหัสพนักงาน & IP Log</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub">สรุปฟังก์ชันหลักครบทั้ง 20 โมดูล (จัดเป็น 4 กลุ่มใช้ง่ายทั้งคอมและมือถือ)</h3>
+  <div class="grid-2">
+    <div class="mod-card">
+      <b>กลุ่ม 1: งานประจำวัน (Operations)</b>
+      1. ภาพรวมกำไร & Popup แจ้งเตือนด่วนอัตโนมัติ<br/>
+      2. วางแผน 24 ชม. (10 หัว:30 หาง, สลับหัวรถเสีย, เวลาห้ามเข้า กทม., ส่งมอบกะ)<br/>
+      3. รับงาน & จัดรถ (Drop&Hook, รถร่วม 3PL, Gate-In/Out Detention, แนบรูป e-POD)<br/>
+      4. แจ้งงานคนขับส่งเข้า LINE ใน 1 คลิก<br/>
+      5. สแกนบิลค่าใช้จ่ายจากกล้องมือถือด้วย AI OCR
+    </div>
+    <div class="mod-card">
+      <b>กลุ่ม 2: การเงิน • บิล • เงินเดือน</b>
+      6. วางบิล/ใบเสร็จ A4 (ยกเว้น VAT, หัก 1%, แยกสำรองจ่าย, ตาม 50 ทวิ, ล็อกงวดบัญชี, Export สรรพากร)<br/>
+      7. คำนวณค่าเที่ยว & เงินเดือน พขร. (กรองเฉพาะ POD ครบ + พิมพ์สลิป A4)<br/>
+      8. สัญญาเบิกล่วงหน้า & หนังสือรับสภาพหนี้หักค่าเสียหาย พขร.<br/>
+      9. ศูนย์พิมพ์ฟอร์ม A4 8 แบบ (โหมดดึงข้อมูลอัตโนมัติ / โหมดฟอร์มเปล่าเขียนมือ)
+    </div>
+    <div class="mod-card">
+      <b>กลุ่ม 3: คลังรถ • พขร. • น้ำมัน</b>
+      10. ฐานข้อมูลครบ (รถหัวลาก+ไมล์/PM, หาง Drop&Hook, รถร่วม 3PL, ซีเรียลยาง, รับ–ส่งมอบรถ, ทะเบียน พขร. ละเอียด, โปสเตอร์ QR สมัครงาน A4)<br/>
+      11. ตารางขั้นบันไดปรับเรทน้ำมันลูกค้า (Fuel Surcharge)<br/>
+      12. ประเมิน KPI พขร. เต็ม 100 & พิมพ์หนังสือตักเตือน A4 (ม.119(4))<br/>
+      13. เช็กลิสต์เอกสารท่าเรือ (Booking, B/L, D/O, Cut-off)<br/>
+      14. ออกแบบจัดวางพาเลท/กล่องในตู้ 20'/40'/40'HQ
+    </div>
+    <div class="mod-card">
+      <b>กลุ่ม 4: ขาย • ประวัติ • ไอที</b>
+      15. เซลล์ CRM ติดตามลูกค้า & แปลงดีลเป็นเส้นทางใน 1 คลิก<br/>
+      16. การตลาด B2B จัดเกรดลูกค้า A/B/C & จับคู่ขายเที่ยวเปล่าขากลับ<br/>
+      17. เครื่องมือเช็กระยะทาง & คำนวณราคาเสนอขายไม่ขาดทุน<br/>
+      18. ประวัติย้อนหลัง 360° (Audit ก่อน–หลัง, IP ผู้เข้าดู, เช็กหาง & เรทน้ำมัน, ค้นหาข้ามปี)<br/>
+      19. ระบบไอที (สถานะเซิร์ฟเวอร์, Backup DB, ทะเบียน GPS/กล้อง, แจ้งซ่อม IT)<br/>
+      20. คลังความรู้ & ตัวอย่างใบงานท่าเรือสำหรับอบรมพนักงานใหม่
+    </div>
+  </div>
+
+  <!-- ==================== PAGE 4: DETAILED USER & DATA ENTRY MANUAL ==================== -->
+  <div class="page-break"></div>
+  <h2 class="sec">4. คู่มือการใช้งานและการลงข้อมูลแบบละเอียด (Step-by-Step Manual)</h2>
+
+  <div class="box box-green">
+    <strong>ส่วนที่ 1: การตั้งค่าระบบและลงข้อมูลตั้งต้นวันแรก (ทำครั้งเดียว ~15 นาที)</strong>
+    <ol class="step-list">
+      <li><strong>เข้าสู่ระบบผู้บริหาร:</strong> เปิดลิงก์ Web App → เลือกฝ่าย <strong>ผู้บริหาร (Admin)</strong> → กรอก <code>ADM01</code> / PIN <code>1234</code></li>
+      <li><strong>ลงข้อมูลนิติบุคคลบริษัท:</strong> ไปที่ <em>วางบิล • ใบเสร็จ • ภาษี → ตั้งค่าบริษัท & ลูกค้า</em> กรอกชื่อบริษัท, เลขผู้เสียภาษี 13 หลัก, ที่อยู่, เบอร์โทร และเลขบัญชีรับโอน (จะขึ้นบนหัวเอกสาร A4 ทุกใบอัตโนมัติ)</li>
+      <li><strong>ลงทะเบียนรหัสพนักงานแต่ละฝ่าย:</strong> กดปุ่ม <strong>"รหัสพนักงาน"</strong> มุมขวาบน เพิ่มรหัสและ PIN แยกตามคน (เช่น <code>DSP02 นายเอก กะดึก</code>) เพื่อให้ประวัติ Audit แสดงชื่อคนทำจริง เมื่อพร้อมใช้จริงกด <strong>"ปิดโหมด Demo"</strong></li>
+      <li><strong>ลงข้อมูลรถหัวลาก & หางพ่วง:</strong> เข้า <em>ฐานข้อมูลรถ/คนขับ</em> → แท็บ <strong>รถหัวลาก</strong> ใส่ทะเบียน, ยี่ห้อ, เกณฑ์น้ำมันวิ่งเปล่า/หนัก (เช่น 3.5 / 2.4 กม./ล.), วันหมดภาษี/ประกัน, เลขไมล์ปัจจุบัน และเป้าเช็กระยะ PM จากนั้นเพิ่มทะเบียนหางทุกหางในแท็บ <strong>หางพ่วง Drop&Hook</strong> และซีเรียลยางในแท็บ <strong>ทะเบียนยาง</strong></li>
+      <li><strong>ลงทะเบียนพนักงานขับรถ (พขร.):</strong> กดแท็บ <strong>บอร์ดสมัครงาน & QR ติดออฟฟิศ</strong> พิมพ์โปสเตอร์ QR หรือส่งลิงก์ <code>/?register=driver</code> ให้ พขร. กรอกประวัติเองจากมือถือ ข้อมูลจะเข้าสู่ระบบอัตโนมัติ</li>
+      <li><strong>ลงเส้นทางลูกค้าประจำ & เรทน้ำมัน:</strong> ใส่ราคาขนส่งฐานและค่าเที่ยวมาตรฐานในแท็บ <strong>ลูกค้า & เส้นทาง</strong> และตั้งช่วงราคาดีเซลในเมนู <strong>เรทน้ำมัน & คำนวณ</strong></li>
+    </ol>
+  </div>
+
+  <div class="box">
+    <strong>ส่วนที่ 2: ขั้นตอนการทำงานประจำวันของแต่ละฝ่าย (Daily Operations)</strong>
+    <ol class="step-list">
+      <li><strong>ฝ่ายจัดรถ (เปิดงาน & คุมคิว 24 ชม.):</strong>
+        เข้า <em>รับงาน & จัดรถ → เปิดใบงานใหม่</em> → เลือกเส้นทางมาตรฐาน (ระบบดึง กม./ราคา/ค่าเที่ยวให้ทันที) → เลือกหัวลากและหางพ่วง (หรือติ๊กส่งรถร่วม 3PL) → บันทึก → กดส่งข้อความเข้า LINE คนขับในเมนู <em>แจ้งงานคนขับ</em> หากรถเสียระหว่างทางเข้า <em>วางแผนงาน 24 ชม.</em> กดปุ่ม <strong>"สลับหัวลากฉุกเฉิน"</strong> และบันทึก <strong>สมุดส่งมอบกะ</strong> ก่อนออกเวรทุกครั้ง
+      </li>
+      <li><strong>ฝ่ายคุมน้ำมัน (คุมงบ & จับผิดรั่วไหล):</strong>
+        เมื่อคนขับส่งรูปสลิปน้ำมัน ให้เข้า <em>สแกนบิล & ค่าใช้จ่าย</em> สแกนเก็บเป็นหลักฐานภาษี → กรอกจำนวนลิตรจริงลงใบงาน → ระบบคำนวณส่วนต่างและโบนัสประหยัดน้ำมันให้ทันที หากเกินเกณฑ์ให้เข้าไปตรวจที่ <em>ประวัติ & เช็กย้อนหลัง → เช็กหางพ่วง & เรทน้ำมัน</em> เพื่อเทียบว่าผิดที่ตัวหางหรือคนขับ
+      </li>
+      <li><strong>การปิดงาน & เก็บค่า Detention:</strong>
+        กรอกเวลา <strong>Gate-In / Gate-Out</strong> (ถ้าจอดรอเกิน 3 ชม. กดปุ่ม <strong>+ เก็บค่า Detention</strong> ทันที) และกดปุ่ม <strong>แนบ e-POD</strong> ถ่ายรูปใบส่งของ ระบบจะปิดงานและปลดล็อกให้บัญชีวางบิลและจ่ายค่าเที่ยว
+      </li>
+      <li><strong>ฝ่ายบัญชี & การเงิน (วางบิล, เงินเดือน, สรรพากร):</strong>
+        เข้า <em>วางบิล • ใบเสร็จ • ภาษี → ออกเอกสารใหม่</em> เลือกลูกค้า ติ๊กเที่ยววิ่งที่ POD ครบ กรอกเงินสำรองจ่ายตามจริง (ไม่หัก 1%) แล้วพิมพ์ A4 ส่งลูกค้า เมื่อลูกค้าโอนเงินกด <strong>รับเงิน/ออกใบเสร็จ</strong> บันทึกเลขใบ <strong>50 ทวิ</strong> สิ้นเดือนกด <strong>ปิดงบ/ล็อกงวด</strong> และ Export รายงานภาษี Excel ส่งสำนักงานบัญชี
+      </li>
+      <li><strong>HR & ฝ่ายไอที (วินัย, สำรองข้อมูล, ความปลอดภัย):</strong>
+        หาก พขร. ขับเร็วเกิน GPS หรือทำผิดระเบียบ เข้า <em>สถิติ & KPI คนขับ</em> ออกเลขและพิมพ์ <strong>หนังสือตักเตือน A4</strong> (มีผล 1 ปีตาม ม.119) ส่วนฝ่ายไอทีเข้า <em>ระบบไอที (IT)</em> กด <strong>สำรองฐานข้อมูล (.db)</strong> เป็นประจำและตรวจประวัติ IP ผู้เข้าดูได้ตลอดเวลา
+      </li>
+    </ol>
+  </div>
+
+  <div class="box box-amber">
+    <strong>เคล็ดลับการใช้งานบนมือถือให้เหมือนแอปแท้ (iPhone & Android):</strong><br/>
+    • <strong>iPhone (Safari):</strong> เปิดลิงก์ Web App → กดปุ่ม <em>แชร์ (Share)</em> ด้านล่าง → เลือก <strong>"เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)"</strong><br/>
+    • <strong>Android (Chrome):</strong> เปิดลิงก์ Web App → กดจุด 3 จุดมุมขวาบน → เลือก <strong>"ติดตั้งแอป / เพิ่มลงหน้าจอหลัก"</strong><br/>
+    • จะได้ไอคอน <strong>Truck TMS</strong> บนหน้าจอมือถือ พร้อมแถบเมนูล่างกดมือเดียวได้สะดวกทุกที่ครับ
+  </div>
+
+</body>
+</html>

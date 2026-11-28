@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truck TMS — ใช้ง่าย ครบจบทุกฝ่าย (Google Sheets Cloud)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Kanit', sans-serif; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 12mm; background: white; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+  <div id="toast-root" class="no-print fixed top-4 right-4 z-50 space-y-2 max-w-sm"></div>
+  <div id="app"></div>
+  <div id="print-modal-root"></div>
+
+  <script>
+    const INITIAL_MODE = "<?= initialMode ?>";
+    const WEB_APP_URL = "<?= webAppUrl ?>" || "https://script.google.com/macros/s/AKfycbyRhhYTktG339H01RTj-V1i-wsGfRmyCdnPAzXKXQCnNr6gTpAW_yJVbYrl8sNpWlUjKw/exec";
+
+    const DEPTS = [
+      { role: 'admin', icon: '👑', title: 'ผู้บริหาร / เจ้าของ', sub: 'ดูครบทุกฝ่าย & กำไรสุทธิ', color: 'from-slate-800 to-slate-950', code: 'ADM01', pin: '1234', profit: true, tabs: ['dashboard','jobs','trailers','payroll','billing','expenses','warnings','shift','marketing','board','master','audit','staff'] },
+      { role: 'dispatcher', icon: '🚛', title: 'ฝ่ายจัดรถ & วางแผน', sub: 'เปิดใบงาน • หางพ่วง • ส่งกะ', color: 'from-blue-600 to-blue-800', code: 'DSP01', pin: '1111', profit: false, tabs: ['jobs','trailers','shift','warnings','expenses','master','audit'] },
+      { role: 'fuel', icon: '⛽', title: 'ฝ่ายคุมน้ำมัน', sub: 'เช็กเรทน้ำมัน • บิลปั๊ม • หางพ่วง', color: 'from-amber-500 to-orange-600', code: 'FUEL01', pin: '4444', profit: false, tabs: ['jobs','trailers','expenses','audit'] },
+      { role: 'accounting', icon: '🧾', title: 'ฝ่ายบัญชี & การเงิน', sub: 'วางบิล A4 • 50 ทวิ • เงินเดือน', color: 'from-emerald-600 to-teal-700', code: 'ACC01', pin: '2222', profit: true, tabs: ['dashboard','billing','payroll','expenses','master','audit'] },
+      { role: 'sales', icon: '📈', title: 'ฝ่ายขาย & การตลาด', sub: 'เกรดลูกค้า A/B/C • บอร์ดสมัครงาน', color: 'from-indigo-600 to-purple-700', code: 'SLS01', pin: '3333', profit: false, tabs: ['marketing','jobs','board'] },
+      { role: 'it', icon: '💻', title: 'ฝ่ายไอที / ดูแลระบบ', sub: 'รหัสพนักงาน • ประวัติ Audit', color: 'from-cyan-600 to-sky-800', code: 'IT01', pin: '9999', profit: false, tabs: ['audit','staff','board','master'] }
+    ];
+
+    const TAB_LABELS = {
+      dashboard: '📊 ภาพรวม & ทางลัด',
+      jobs: '🚛 รับงาน & จัดรถ',
+      trailers: '🔗 หางพ่วง & เรทน้ำมัน',
+      payroll: '💰 ค่าเที่ยว & เงินเดือน',
+      billing: '🧾 วางบิล • ใบเสร็จ A4',
+      expenses: '⛽ บิลน้ำมัน/ค่าใช้จ่าย',
+      warnings: '⚠️ พฤติกรรม & ใบเตือน A4',
+      shift: '🔄 ส่งมอบกะ 24 ชม.',
+      marketing: '📈 การตลาด B2B',
+      board: '📢 บอร์ดสมัครงาน & QR',
+      master: '🗂️ รถ / พขร. / บริษัท',
+      audit: '📜 ประวัติย้อนหลัง',
+      staff: '🔑 รหัสพนักงาน'
+    };
+
+    let state = {
+      user: null,
+      selectedDept: null,
+      activeTab: 'dashboard',
+      month: new Date().toISOString().slice(0, 7),
+      data: null,
+      publicData: null,
+      loading: false,
+      saving: false,
+      error: '',
+      searchJob: '',
+      showJobForm: false,
+      onlyPodPayroll: true,
+      selectedTrailerFuel: '',
+      masterSub: 'trucks',
+      publicView: INITIAL_MODE === 'board' || INITIAL_MODE === 'register' ? INITIAL_MODE : null
+    };
+
+    const fmt = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+    function qrImg(url) {
+      return "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(url);
+    }
+
+    function showToast(msg, type = 'ok') {
+      const box = document.getElementById('toast-root');
+      if (!box) return;
+      const el = document.createElement('div');
+      const cls = type === 'err' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white';
+      el.className = cls + ' px-4 py-3 rounded-xl shadow-lg text-sm font-semibold transition-all';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function runGS(fnName, ...args) {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler((err) => reject(new Error(err.message || String(err))))
+          [fnName](...args);
+      });
+    }
+
+    async function loadPublicBoard() {
+      try { state.publicData = await runGS('apiGetPublicBoard'); render(); } catch {}
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) { state.loading = true; render(); }
+      try {
+        state.data = await runGS('apiLoadAll', state.month);
+        if (!state.selectedTrailerFuel && state.data.trailers.length) {
+          state.selectedTrailerFuel = state.data.trailers[0].plate_tail;
+        }
+      } catch (e) {
+        showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'err');
+      } finally {
+        state.loading = false; state.saving = false; render();
+      }
+    }
+
+    async function doLogin(role, code, pin) {
+      state.loading = true; state.error = ''; render();
+      try {
+        const res = await runGS('apiLogin', role, code, pin);
+        if (!res.ok) { state.error = res.error; state.loading = false; render(); return; }
+        state.user = res.user;
+        const dept = DEPTS.find((d) => d.role === role);
+        state.activeTab = dept ? dept.tabs[0] : 'dashboard';
+        showToast('ยินดีต้อนรับ ' + res.user.full_name);
+        await loadData();
+      } catch (e) {
+        state.error = e.message; state.loading = false; render();
+      }
+    }
+
+    function logout() { state.user = null; state.selectedDept = null; state.publicView = null; render(); }
+
+    function openPrintModal(title, innerHtml) {
+      document.getElementById('print-modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3 sm:p-4" onclick="closePrintModal()">
+          <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="no-print flex justify-between items-center px-5 py-3.5 bg-slate-50 border-b">
+              <div class="font-bold text-sm sm:text-base text-slate-800">${title}</div>
+              <div class="flex gap-2">
+                <button onclick="window.print()" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs sm:text-sm font-bold">🖨️ พิมพ์ A4 / เซฟ PDF</button>
+                <button onclick="closePrintModal()" class="rounded-xl bg-slate-200 hover:bg-slate-300 px-3.5 py-2 text-xs sm:text-sm font-bold">ปิด</button>
+              </div>
+            </div>
+            <div id="print-area" class="flex-1 overflow-y-auto p-6 sm:p-8 bg-white text-slate-900">${innerHtml}</div>
+          </div>
+        </div>`;
+    }
+    window.closePrintModal = () => { document.getElementById('print-modal-root').innerHTML = ''; };
+
+    function render() {
+      const root = document.getElementById('app');
+      if (state.publicView === 'board' || state.publicView === 'register') {
+        root.innerHTML = renderPublicPage();
+        return;
+      }
+      if (!state.user) {
+        root.innerHTML = renderLoginPortal();
+        return;
+      }
+      root.innerHTML = renderMainApp();
+    }
+
+    function renderPublicPage() {
+      if (state.publicView === 'register') {
+        return `
+          <div class="min-h-screen bg-slate-100 p-4 flex items-center justify-center">
+            <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl space-y-4">
+              <div class="flex justify-between items-center border-b pb-3">
+                <h1 class="text-lg font-extrabold text-slate-900">📝 กรอกใบสมัครงาน พขร.</h1>
+                <button onclick="state.publicView=null;render()" class="text-xs font-bold text-blue-600 underline">กลับหน้าแรก</button>
+              </div>
+              <form onsubmit="submitDriverApply(event)" class="space-y-3 text-sm">
+                <div><label class="text-xs font-bold text-slate-500">ชื่อ-นามสกุล *</label><input required id="ap_name" placeholder="เช่น นายสมชาย ใจดี" class="w-full border rounded-xl px-3.5 py-2.5 mt-0.5" /></div>
+                <div><label class="text-xs font-bold text-slate-500">เบอร์โทรศัพท์ *</label><input required id="ap_phone" placeholder="08x-xxx-xxxx" class="w-full border rounded-xl px-3.5 py-2.5 mt-0.5" /></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div><label class="text-xs font-bold text-slate-500">ประเภทใบขับขี่</label><select id="ap_lic" class="w-full border rounded-xl px-3 py-2.5 mt-0.5"><option>ท.3</option><option>ท.4</option><option>ท.2</option><option>อื่นๆ</option></select></div>
+                  <div><label class="text-xs font-bold text-slate-500">วันหมดอายุใบขับขี่</label><input type="date" id="ap_exp" class="w-full border rounded-xl px-3 py-2.5 mt-0.5" /></div>
+                </div>
+                <div><label class="text-xs font-bold text-slate-500">เลขบัตรประชาชน 13 หลัก</label><input id="ap_idcard" placeholder="1-xxxx-xxxxx-xx-x" class="w-full border rounded-xl px-3.5 py-2.5 mt-0.5" /></div>
+                <div><label class="text-xs font-bold text-slate-500">ตำแหน่งที่สมัคร</label><input id="ap_pos" value="พขร. หัวลาก 18 ล้อ" class="w-full border rounded-xl px-3.5 py-2.5 mt-0.5" /></div>
+                <div><label class="text-xs font-bold text-slate-500">ประสบการณ์ / เส้นทางที่ถนัด</label><textarea id="ap_notes" rows="2" placeholder="เช่น เคยวิ่งตู้แหลมฉบัง-ลาดกระบัง 3 ปี" class="w-full border rounded-xl px-3.5 py-2 mt-0.5"></textarea></div>
+                <input type="hidden" id="ap_bank" value="" />
+                <button type="submit" class="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow-md">ส่งใบสมัครทันที ✓</button>
+              </form>
+            </div>
+          </div>`;
+      }
+      const pd = state.publicData || { company: {}, postings: [] };
+      const openPosts = (pd.postings || []).filter((p) => p.status === 'เปิดรับสมัคร');
+      return `
+        <div class="min-h-screen bg-slate-100 p-4">
+          <div class="max-w-2xl mx-auto space-y-4">
+            <div class="rounded-3xl bg-slate-900 text-white p-6 space-y-3 shadow-lg">
+              <div class="flex justify-between items-center">
+                <span class="text-xs bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full font-bold">📢 บอร์ดรับสมัครงาน</span>
+                <button onclick="state.publicView=null;render()" class="text-xs text-slate-300 underline">เข้าสู่ระบบพนักงาน</button>
+              </div>
+              <h1 class="text-2xl font-extrabold">${pd.company?.company_name || 'บริษัท ทรัค ทีเอ็มเอส โลจิสติกส์ จำกัด'}</h1>
+              <div class="text-xs text-slate-300">${pd.company?.address || ''} • โทร ${pd.company?.phone || ''}</div>
+              <button onclick="state.publicView='register';render()" class="w-full sm:w-auto rounded-2xl bg-emerald-500 hover:bg-emerald-400 px-6 py-3 text-sm font-extrabold text-slate-950">📝 กรอกใบสมัครออนไลน์ทันที</button>
+            </div>
+            ${openPosts.map((p) => `
+              <div class="rounded-2xl bg-white p-5 border shadow-xs space-y-2.5 text-sm">
+                <div class="flex justify-between items-start gap-2">
+                  <div class="font-extrabold text-blue-900 text-base">${p.title}</div>
+                  ${Number(p.vacancies) > 0 ? `<span class="rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-extrabold shrink-0">รับ ${p.vacancies} อัตรา</span>` : ''}
+                </div>
+                ${p.salary_range ? `<div class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800">💰 ${p.salary_range}</div>` : ''}
+                ${p.requirements ? `<div class="text-xs text-slate-700"><b>คุณสมบัติ:</b> ${p.requirements}</div>` : ''}
+                ${p.benefits ? `<div class="text-xs text-emerald-700"><b>สวัสดิการ:</b> ${p.benefits}</div>` : ''}
+                <button onclick="state.publicView='register';render()" class="w-full sm:w-auto rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-xs font-bold text-white">สมัครตำแหน่งนี้ →</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderLoginPortal() {
+      if (!state.selectedDept) {
+        return `
+          <div class="min-h-screen bg-slate-950 text-white p-4 sm:p-8">
+            <div class="max-w-5xl mx-auto space-y-6">
+              <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-5">
+                <div>
+                  <h1 class="text-2xl sm:text-3xl font-extrabold">🚛 Truck TMS — ระบบรถหัวลาก (ใช้ง่าย • ฟรี 0 บาท)</h1>
+                  <p class="text-xs sm:text-sm text-slate-400 mt-1">ออนไลน์ 24 ชม. บน Google Cloud • เลือกฝ่ายที่ต้องการใช้งานด้านล่างได้เลยครับ</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="state.publicView='board';loadPublicBoard();render()" class="rounded-xl bg-amber-500/20 border border-amber-400/40 px-4 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30">📢 บอร์ดสมัครงาน</button>
+                  <button onclick="state.publicView='register';render()" class="rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30">📝 พขร. สมัครเอง</button>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-3">
+                <div class="text-sm font-extrabold text-amber-300">⚡ กดปุ่มเดียวเข้าทดลองใช้งานทันที (ไม่ต้องพิมพ์รหัส)</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${DEPTS.map((d) => `
+                    <button onclick="doLogin('${d.role}','${d.code}','${d.pin}')" class="rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 shadow-sm text-left">
+                      ${d.icon} ${d.title}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="text-center text-sm text-slate-400">หรือคลิกการ์ดแผนกด้านล่างเพื่อล็อกอินด้วยรหัสพนักงาน</div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${DEPTS.map((d) => `
+                  <button onclick="selectDept('${d.role}')" class="text-left rounded-2xl bg-gradient-to-br ${d.color} p-5 shadow-xl border border-white/10 hover:scale-[1.02] transition space-y-2">
+                    <div class="text-2xl">${d.icon}</div>
+                    <div class="text-lg font-extrabold text-white">${d.title}</div>
+                    <div class="text-xs text-white/80">${d.sub}</div>
+                    <div class="pt-1 inline-block rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-mono">รหัส: ${d.code} • PIN: ${d.pin}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const d = state.selectedDept;
+      return `
+        <div class="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+          <div class="w-full max-w-md rounded-3xl bg-white text-slate-900 shadow-2xl overflow-hidden">
+            <div class="bg-gradient-to-r ${d.color} p-6 text-white">
+              <button onclick="state.selectedDept=null;state.error='';render()" class="text-xs text-white/80 underline mb-2">← กลับไปเลือกฝ่ายอื่น</button>
+              <h2 class="text-xl font-extrabold">${d.icon} ${d.title}</h2>
+              <div class="text-xs text-white/80">${d.sub}</div>
+            </div>
+            <form onsubmit="submitLogin(event)" class="p-6 space-y-4">
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">รหัสพนักงาน (เว้นว่างได้)</label><input id="lg_code" placeholder="เช่น ${d.code}" class="w-full border rounded-xl px-3.5 py-3 text-sm uppercase font-bold" /></div>
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">รหัสผ่าน / PIN *</label><input id="lg_pin" type="password" required autofocus placeholder="กรอก PIN" class="w-full border rounded-xl px-3.5 py-3 text-lg font-bold tracking-widest" /></div>
+              ${state.error ? `<div class="rounded-xl bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold">⚠️ ${state.error}</div>` : ''}
+              <button type="submit" ${state.loading ? 'disabled' : ''} class="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 py-3.5 text-base font-extrabold text-white">${state.loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}</button>
+            </form>
+          </div>
+        </div>`;
+    }
+
+    function renderMainApp() {
+      const dept = DEPTS.find((d) => d.role === state.user.role) || DEPTS[0];
+      const d = state.data || { company: {}, jobs: [], allJobs: [], trucks: [], trailers: [], drivers: [], subcontractors: [], documents: [], expenses: [], incidents: [], shiftHandovers: [], auditLogs: [], staffUsers: [], jobPostings: [] };
+
+      return `
+        <div class="min-h-screen flex flex-col md:flex-row">
+          <aside class="no-print w-full md:w-64 bg-slate-900 text-slate-200 shrink-0 p-3.5 sm:p-4 space-y-3">
+            <div class="flex md:block items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <div class="text-lg font-extrabold text-white">🚛 Truck TMS</div>
+                <div class="text-[11px] text-emerald-400">${dept.icon} ${dept.title}</div>
+              </div>
+              <button onclick="logout()" class="md:hidden rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white">เปลี่ยนฝ่าย</button>
+            </div>
+            <nav class="flex md:flex-col gap-1.5 overflow-x-auto pb-1">
+              ${dept.tabs.map((t) => `
+                <button onclick="state.activeTab='${t}';render()" class="shrink-0 text-left rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition ${state.activeTab === t ? 'bg-blue-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'}">
+                  ${TAB_LABELS[t]}
+                </button>
+              `).join('')}
+            </nav>
+            <div class="hidden md:block pt-3 border-t border-slate-800 text-xs space-y-2">
+              <div class="text-slate-400">ผู้ใช้: <b class="text-white">${state.user.full_name}</b></div>
+              ${d.sheetUrl ? `<a href="${d.sheetUrl}" target="_blank" class="block text-emerald-400 underline">เปิดดู Google Sheet ฐานข้อมูล ↗</a>` : ''}
+              <button onclick="logout()" class="w-full rounded-xl bg-slate-800 hover:bg-rose-700 py-2 text-xs font-bold text-white">เปลี่ยนฝ่าย / ออกจากระบบ</button>
+            </div>
+          </aside>
+
+          <main class="flex-1 p-3.5 sm:p-6 max-w-7xl mx-auto w-full space-y-5">
+            <div class="no-print flex flex-wrap justify-between items-center gap-2 bg-white rounded-2xl border px-4 py-3 shadow-2xs">
+              <div class="font-extrabold text-slate-800 text-base">${TAB_LABELS[state.activeTab]}</div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-500">เดือน:</span>
+                <input type="month" value="${state.month}" onchange="state.month=this.value;loadData()" class="border rounded-xl px-2.5 py-1.5 font-bold bg-slate-50" />
+                <button onclick="loadData()" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 font-bold">🔄 รีเฟรช</button>
+              </div>
+            </div>
+            ${state.loading ? '<div class="rounded-2xl bg-white p-12 text-center text-slate-500 font-semibold">⏳ กำลังโหลดข้อมูลจาก Google Sheets...</div>' : renderTabContent(dept, d)}
+          </main>
+        </div>`;
+    }
+
+    function renderTabContent(dept, d) {
+      const t = state.activeTab;
+
+      if (t === 'dashboard') {
+        const rev = d.jobs.reduce((s, j) => s + Number(j.total_revenue || 0), 0);
+        const prof = d.jobs.reduce((s, j) => s + Number(j.net_profit || 0), 0);
+        const fuel = d.jobs.reduce((s, j) => s + Number(j.actual_fuel_cost || 0), 0);
+        const pendingPod = d.jobs.filter((j) => Number(j.pod_received) === 0).length;
+        const dropCount = d.trailers.filter((tr) => String(tr.status).includes('Drop')).length;
+        return `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button onclick="state.activeTab='jobs';state.showJobForm=true;render()" class="rounded-2xl bg-blue-600 hover:bg-blue-700 text-white p-4 text-left shadow-md transition">
+              <div class="text-2xl">➕</div><div class="font-extrabold text-sm mt-1">เปิดใบงานใหม่</div><div class="text-[11px] text-blue-100">จัดหัวลาก + หางพ่วง</div>
+            </button>
+            <button onclick="state.activeTab='trailers';render()" class="rounded-2xl bg-amber-500 hover:bg-amber-600 text-white p-4 text-left shadow-md transition">
+              <div class="text-2xl">🔗</div><div class="font-extrabold text-sm mt-1">เช็กหาง Drop & Hook</div><div class="text-[11px] text-amber-100">วางจอดอยู่ ${dropCount} หาง</div>
+            </button>
+            <button onclick="state.activeTab='billing';render()" class="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white p-4 text-left shadow-md transition">
+              <div class="text-2xl">🧾</div><div class="font-extrabold text-sm mt-1">ออกใบวางบิล A4</div><div class="text-[11px] text-emerald-100">หัก 1% + สำรองจ่าย</div>
+            </button>
+            <button onclick="state.activeTab='expenses';render()" class="rounded-2xl bg-slate-800 hover:bg-slate-900 text-white p-4 text-left shadow-md transition">
+              <div class="text-2xl">⛽</div><div class="font-extrabold text-sm mt-1">จดบิลน้ำมัน/ซ่อม</div><div class="text-[11px] text-slate-300">บันทึกลง Sheet ทันที</div>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border p-4"><div class="text-xs text-slate-500">รายรับรวม (${d.jobs.length} เที่ยว)</div><div class="text-2xl font-extrabold text-blue-700 mt-1">฿${fmt(rev)}</div></div>
+            <div class="bg-emerald-50 rounded-2xl border border-emerald-200 p-4"><div class="text-xs text-emerald-700">กำไรสุทธิเดือนนี้</div><div class="text-2xl font-extrabold text-emerald-800 mt-1">฿${fmt(prof)}</div></div>
+            <div class="bg-amber-50 rounded-2xl border border-amber-200 p-4"><div class="text-xs text-amber-700">ค่าน้ำมันจริง</div><div class="text-2xl font-extrabold text-amber-900 mt-1">฿${fmt(fuel)}</div></div>
+            <div class="bg-rose-50 rounded-2xl border border-rose-200 p-4"><div class="text-xs text-rose-700">เที่ยวค้างเอกสาร POD</div><div class="text-2xl font-extrabold text-rose-700 mt-1">${pendingPod} เที่ยว</div></div>
+          </div>`;
+      }
+
+      if (t === 'jobs') {
+        const q = (state.searchJob || '').toLowerCase();
+        const filtered = d.jobs.filter((j) => !q || JSON.stringify(j).toLowerCase().includes(q));
+        return `
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <input value="${state.searchJob}" oninput="state.searchJob=this.value;render()" placeholder="🔍 ค้นหาใบงาน, ลูกค้า, ทะเบียนรถ, หาง, คนขับ..." class="flex-1 min-w-[220px] rounded-xl border bg-white px-4 py-2.5 text-sm" />
+            <button onclick="state.showJobForm=!state.showJobForm;render()" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 text-sm font-extrabold shadow-sm">
+              ${state.showJobForm ? '✕ ซ่อนฟอร์มเปิดงาน' : '➕ เปิดใบงานใหม่'}
+            </button>
+          </div>
+
+          ${state.showJobForm ? `
+          <form onsubmit="submitJob(event)" class="bg-white rounded-2xl border-2 border-blue-200 p-5 space-y-4 shadow-md text-sm">
+            <div class="font-extrabold text-blue-900 text-base">📝 เปิดใบสั่งงานใหม่ (คำนวณเรทน้ำมัน & กำไรอัตโนมัติ)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl">
+              <div><label class="text-xs font-bold text-slate-600">วันที่วิ่งงาน</label><input type="date" id="j_date" value="${new Date().toISOString().slice(0,10)}" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">ชื่อลูกค้า *</label><input required id="j_cust" placeholder="เช่น บจก. สยามออโต้พาร์ท" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">เส้นทางวิ่งงาน</label><input id="j_route" placeholder="เช่น แหลมฉบัง - ลาดกระบัง" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">หัวลาก</label><select id="j_truck" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5">${d.trucks.map((x) => `<option>${x.plate_head}</option>`).join('')}</select></div>
+              <div><label class="text-xs font-bold text-blue-700">หางพ่วง (Drop & Hook)</label><select id="j_tail" class="w-full border border-blue-300 rounded-xl px-3 py-2 bg-white mt-0.5"><option value="">-- ไม่ระบุ --</option>${d.trailers.map((x) => `<option>${x.plate_tail}</option>`).join('')}</select></div>
+              <div><label class="text-xs font-bold text-slate-600">พนักงานขับรถ (พขร.)</label><select id="j_drv" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5">${d.drivers.map((x) => `<option>${x.name}</option>`).join('')}</select></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-50/60 p-4 rounded-xl border border-amber-200">
+              <div><label class="text-xs font-bold text-slate-600">ค่าขนส่งฐาน (฿) *</label><input type="number" required id="j_freight" value="7500" class="w-full border rounded-xl px-3 py-2 bg-white font-bold mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">ค่ารอ/Extra (฿)</label><input type="number" id="j_extra" value="0" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">กม.วิ่งเปล่า / วิ่งหนัก</label><div class="flex gap-1 mt-0.5"><input type="number" id="j_ekm" value="80" class="w-1/2 border rounded-xl px-2 py-2 bg-white" /><input type="number" id="j_lkm" value="80" class="w-1/2 border rounded-xl px-2 py-2 bg-white" /></div></div>
+              <div><label class="text-xs font-bold text-amber-800">เติมน้ำมันจริง (ลิตร)</label><input type="number" step="0.1" id="j_fuel" value="55" class="w-full border border-amber-400 rounded-xl px-3 py-2 bg-white font-bold mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">ค่าเที่ยวคนขับ (฿)</label><input type="number" id="j_trip" value="1000" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div><label class="text-xs font-bold text-slate-600">ทางด่วน/ผ่านท่า (฿)</label><input type="number" id="j_toll" value="300" class="w-full border rounded-xl px-3 py-2 bg-white mt-0.5" /></div>
+              <div class="col-span-2 flex items-end">
+                <button type="submit" ${state.saving?'disabled':''} class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-sm font-extrabold text-white shadow-md">
+                  ${state.saving ? '⏳ กำลังบันทึกลง Google Sheet...' : '✓ บันทึกใบงานทันที'}
+                </button>
+              </div>
+            </div>
+          </form>` : ''}
+
+          <div class="bg-white rounded-2xl border overflow-x-auto shadow-xs">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b text-slate-600">
+                <tr><th class="p-3">ใบงาน / วันที่</th><th class="p-3">ลูกค้า & เส้นทาง</th><th class="p-3">หัว / หาง / พขร.</th><th class="p-3 text-right">รายรับรวม</th><th class="p-3 text-right">น้ำมัน (จริง/เกณฑ์)</th>${dept.profit ? '<th class="p-3 text-right">กำไรสุทธิ</th>' : ''}<th class="p-3 text-center">POD & ส่ง LINE</th></tr>
+              </thead>
+              <tbody class="divide-y">
+                ${filtered.length === 0 ? '<tr><td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีใบงานในเดือนนี้ — กดปุ่ม "➕ เปิดใบงานใหม่" ด้านบนได้เลยครับ</td></tr>' : filtered.map((j) => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold">${j.job_no}<div class="text-xs font-normal text-slate-400">${j.job_date}</div></td>
+                    <td class="p-3"><b>${j.customer_name}</b><div class="text-xs text-slate-500">${j.route_name}</div></td>
+                    <td class="p-3">${j.truck_plate||'-'} <span class="text-blue-600 font-semibold">${j.trailer_plate ? '+ '+j.trailer_plate : ''}</span><div class="text-xs text-slate-500">${j.driver_name||'-'}</div></td>
+                    <td class="p-3 text-right font-bold">฿${fmt(j.total_revenue)}</td>
+                    <td class="p-3 text-right">${j.actual_fuel}/${j.std_fuel} ล.<div class="text-xs font-bold ${Number(j.fuel_diff)>=0?'text-emerald-600':'text-rose-600'}">${Number(j.fuel_diff)>=0?'+':''}${j.fuel_diff} ล.</div></td>
+                    ${dept.profit ? `<td class="p-3 text-right font-extrabold ${Number(j.net_profit)>=0?'text-emerald-700':'text-rose-600'}">฿${fmt(j.net_profit)}</td>` : ''}
+                    <td class="p-3 text-center space-y-1">
+                      <button onclick="togglePod(${j.id})" class="block w-full rounded-full px-2.5 py-1 text-xs font-bold ${Number(j.pod_received)?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${Number(j.pod_received)?'✓ POD ครบแล้ว':'⏳ ค้าง POD'}</button>
+                      <button onclick="copyLineJob(${j.id})" class="block w-full rounded-full bg-[#06C755]/15 hover:bg-[#06C755]/25 text-[#059640] px-2.5 py-1 text-[11px] font-bold">📋 ก๊อปส่ง LINE พขร.</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'trailers') {
+        const trJobs = (d.allJobs || []).filter((j) => j.trailer_plate === state.selectedTrailerFuel);
+        const byDrv = {};
+        trJobs.forEach((j) => {
+          const k = j.driver_name || 'ไม่ระบุ';
+          if (!byDrv[k]) byDrv[k] = { name: k, trips: 0, std: 0, act: 0, diff: 0 };
+          byDrv[k].trips++; byDrv[k].std += Number(j.std_fuel||0); byDrv[k].act += Number(j.actual_fuel||0); byDrv[k].diff += Number(j.fuel_diff||0);
+        });
+        return `
+          <form onsubmit="submitTrailer(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-5 gap-2.5 text-sm items-end">
+            <input required id="tr_plate" placeholder="ทะเบียนหาง *" class="border rounded-xl px-3 py-2" />
+            <input id="tr_type" value="หางก้าง 40 ฟุต (3 เพลา)" class="border rounded-xl px-3 py-2" />
+            <select id="tr_status" class="border rounded-xl px-3 py-2"><option>ว่างที่ลาน</option><option>พ่วงกับหัวลาก</option><option>วางจอดที่โรงงานลูกค้า (Drop)</option><option>ซ่อมบำรุง</option></select>
+            <input id="tr_loc" placeholder="พิกัดที่วางหาง" value="ลานจอดบริษัท" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 font-bold text-white">+ เพิ่มหางพ่วง</button>
+          </form>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${d.trailers.map((tr) => `
+              <div class="bg-white rounded-2xl border p-4 text-sm space-y-2 shadow-2xs">
+                <div class="font-extrabold text-slate-800">${tr.plate_tail} <span class="text-xs text-slate-400 font-normal">(${tr.trailer_type})</span></div>
+                <select onchange="updateTrailer(${tr.id}, this.value, '${tr.current_location}')" class="w-full border rounded-xl px-3 py-2 text-xs font-bold ${String(tr.status).includes('Drop')?'bg-amber-50 border-amber-300 text-amber-900':tr.status==='ว่างที่ลาน'?'bg-emerald-50 border-emerald-300 text-emerald-900':'bg-blue-50 border-blue-300 text-blue-900'}">
+                  ${['ว่างที่ลาน','พ่วงกับหัวลาก','วางจอดที่โรงงานลูกค้า (Drop)','ซ่อมบำรุง'].map((st) => `<option ${tr.status===st?'selected':''}>${st}</option>`).join('')}
+                </select>
+                <input value="${tr.current_location}" onblur="updateTrailer(${tr.id}, '${tr.status}', this.value)" class="w-full border rounded-xl px-3 py-1.5 text-xs" placeholder="พิกัดปัจจุบัน..." />
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold text-sm text-blue-900">⛽ เช็กเรทน้ำมันรายหางพ่วง (เทียบคนขับแต่ละคนที่ลากหางเดียวกัน)</div>
+              <select onchange="state.selectedTrailerFuel=this.value;render()" class="border border-blue-300 rounded-xl px-3 py-2 text-xs font-bold bg-blue-50">
+                ${d.trailers.map((tr) => `<option value="${tr.plate_tail}" ${state.selectedTrailerFuel===tr.plate_tail?'selected':''}>หาง ${tr.plate_tail}</option>`).join('')}
+              </select>
+            </div>
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-2.5">คนขับ พขร.</th><th class="p-2.5 text-right">เที่ยว</th><th class="p-2.5 text-right">เกณฑ์ (ล.)</th><th class="p-2.5 text-right">เติมจริง (ล.)</th><th class="p-2.5 text-right">ส่วนต่าง (ล.)</th></tr></thead>
+              <tbody class="divide-y">
+                ${Object.values(byDrv).length === 0 ? '<tr><td colspan="5" class="p-5 text-center text-slate-400">ยังไม่มีเที่ยววิ่งที่เลือกหางนี้</td></tr>' : Object.values(byDrv).map((r) => `
+                  <tr><td class="p-2.5 font-bold">${r.name}</td><td class="p-2.5 text-right">${r.trips}</td><td class="p-2.5 text-right">${r.std.toFixed(1)}</td><td class="p-2.5 text-right">${r.act.toFixed(1)}</td><td class="p-2.5 text-right font-bold ${r.diff>=0?'text-emerald-600':'text-rose-600'}">${r.diff.toFixed(1)}</td></tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'payroll') {
+        const payRows = d.drivers.map((drv) => {
+          const dJobs = d.jobs.filter((j) => j.driver_name === drv.name && (!state.onlyPodPayroll || Number(j.pod_received) === 1));
+          const tripSum = dJobs.reduce((s, j) => s + Number(j.trip_fee || 0), 0);
+          const bonusSum = dJobs.reduce((s, j) => s + Number(j.fuel_bonus || 0), 0);
+          const base = Number(drv.base_salary || 0);
+          const sso = 750;
+          const net = base + tripSum + bonusSum - sso;
+          return { drv, trips: dJobs.length, base, tripSum, bonusSum, sso, net };
+        });
+        return `
+          <div class="bg-white rounded-2xl border p-4 flex flex-wrap justify-between items-center gap-2 text-sm">
+            <div class="font-bold text-slate-800">สรุปเงินเดือน & ค่าเที่ยว พขร. งวด ${state.month}</div>
+            <label class="flex items-center gap-2 text-xs font-bold cursor-pointer bg-blue-50 text-blue-900 px-3 py-1.5 rounded-xl">
+              <input type="checkbox" ${state.onlyPodPayroll?'checked':''} onchange="state.onlyPodPayroll=this.checked;render()" />
+              คิดเงินเฉพาะเที่ยวที่ส่ง POD ครบแล้ว
+            </label>
+          </div>
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-3">ชื่อ พขร. / บัญชี</th><th class="p-3 text-right">เที่ยว</th><th class="p-3 text-right">ฐาน</th><th class="p-3 text-right">ค่าเที่ยว</th><th class="p-3 text-right">โบนัสน้ำมัน</th><th class="p-3 text-right">ปกส.</th><th class="p-3 text-right">โอนสุทธิ</th></tr></thead>
+              <tbody class="divide-y">
+                ${payRows.map((p) => `
+                  <tr>
+                    <td class="p-3 font-bold">${p.drv.name}<div class="text-xs font-normal text-slate-400">${p.drv.bank_account||'-'}</div></td>
+                    <td class="p-3 text-right">${p.trips}</td>
+                    <td class="p-3 text-right">฿${fmt(p.base)}</td>
+                    <td class="p-3 text-right text-blue-700 font-bold">฿${fmt(p.tripSum)}</td>
+                    <td class="p-3 text-right text-emerald-600">+฿${fmt(p.bonusSum)}</td>
+                    <td class="p-3 text-right text-rose-600">-฿${fmt(p.sso)}</td>
+                    <td class="p-3 text-right font-extrabold text-emerald-700">฿${fmt(p.net)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'billing') {
+        return `
+          <form onsubmit="submitDoc(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-sm items-end">
+            <select id="d_type" class="border rounded-xl px-3 py-2 font-bold"><option value="BN">ใบวางบิล (BN)</option><option value="RC">ใบเสร็จ (RC)</option></select>
+            <input required id="d_cust" placeholder="ชื่อลูกค้า *" class="border rounded-xl px-3 py-2" />
+            <input type="number" required id="d_sub" placeholder="ยอดค่าขนส่ง (฿) *" class="border rounded-xl px-3 py-2 font-bold" />
+            <input type="number" id="d_reimb" value="0" placeholder="สำรองจ่ายไม่หัก 1%" class="border rounded-xl px-3 py-2" />
+            <input id="d_note" placeholder="รายละเอียดสำรองจ่าย" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 py-2.5 font-extrabold text-white">+ ออกเอกสาร</button>
+          </form>
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-3">เลขที่</th><th class="p-3">ลูกค้า</th><th class="p-3 text-right">ก่อนภาษี</th><th class="p-3 text-right">หัก 1%</th><th class="p-3 text-right">สำรองจ่าย</th><th class="p-3 text-right">รับสุทธิ</th><th class="p-3 text-center">จัดการ</th></tr></thead>
+              <tbody class="divide-y">
+                ${d.documents.map((doc) => `
+                  <tr>
+                    <td class="p-3 font-bold">${doc.doc_no}<div class="text-xs text-slate-400 font-normal">${doc.issue_date} • ${doc.status}</div></td>
+                    <td class="p-3 font-semibold">${doc.customer_name}</td>
+                    <td class="p-3 text-right">฿${fmt(doc.subtotal)}</td>
+                    <td class="p-3 text-right text-rose-600">-฿${fmt(doc.wht_amount)}</td>
+                    <td class="p-3 text-right text-blue-600">+฿${fmt(doc.reimbursable_amount)}</td>
+                    <td class="p-3 text-right font-extrabold text-emerald-700">฿${fmt(doc.net_receivable)}</td>
+                    <td class="p-3 text-center space-x-1">
+                      <button onclick="printDocA4(${doc.id})" class="rounded-lg bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-1.5 text-xs font-bold hover:bg-blue-100">🖨️ A4</button>
+                      ${doc.status !== 'รับเงินแล้ว' ? `<button onclick="markDocPaid(${doc.id})" class="rounded-lg bg-emerald-600 text-white px-2.5 py-1.5 text-xs font-bold hover:bg-emerald-700">✓ รับเงินแล้ว</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'warnings') {
+        return `
+          <form onsubmit="submitIncident(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-sm items-end">
+            <select id="w_drv" class="border rounded-xl px-3 py-2 font-bold">${d.drivers.map((x) => `<option>${x.name}</option>`).join('')}</select>
+            <select id="w_lvl" class="border border-rose-300 bg-rose-50 rounded-xl px-3 py-2 font-bold">
+              <option>หนังสือตักเตือนครั้งที่ 1 (มีผล 1 ปี)</option>
+              <option>หนังสือตักเตือนครั้งที่ 2 (พักงาน)</option>
+              <option>ตักเตือนด้วยวาจา</option>
+              <option>บันทึกชมเชย (+5 คะแนน)</option>
+            </select>
+            <input required id="w_cat" placeholder="พฤติกรรม เช่น ขับเร็ว GPS >80 *" class="border rounded-xl px-3 py-2" />
+            <input id="w_loc" placeholder="สถานที่เกิดเหตุ" class="border rounded-xl px-3 py-2" />
+            <input id="w_desc" placeholder="รายละเอียดข้อเท็จจริง" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 font-extrabold text-white">+ ออกใบเตือน</button>
+          </form>
+          <div class="bg-white rounded-2xl border divide-y text-sm">
+            ${d.incidents.length === 0 ? '<div class="p-8 text-center text-slate-400">ยังไม่มีประวัติใบเตือน</div>' : d.incidents.map((w) => `
+              <div class="p-4 flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <div class="font-bold text-slate-800">${w.driver_name} • ${w.incident_date} ${w.warning_doc_no ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-mono text-xs">${w.warning_doc_no}</span>` : ''}</div>
+                  <div class="text-xs text-slate-600 mt-0.5">${w.warning_level} — ${w.category} (${w.description||'-'})</div>
+                </div>
+                <button onclick="printWarningA4(${w.id})" class="rounded-xl bg-blue-50 border border-blue-200 text-blue-700 px-3.5 py-2 text-xs font-bold">🖨️ พิมพ์หนังสือตักเตือน A4</button>
+              </div>
+            `).join('')}
+          </div>`;
+      }
+
+      if (t === 'marketing') {
+        const custMap = {};
+        (d.allJobs || []).forEach((j) => {
+          const c = j.customer_name || 'ไม่ระบุ';
+          if (!custMap[c]) custMap[c] = { name: c, trips: 0, rev: 0, prof: 0 };
+          custMap[c].trips++; custMap[c].rev += Number(j.total_revenue||0); custMap[c].prof += Number(j.net_profit||0);
+        });
+        const grades = Object.values(custMap).map((c) => {
+          const margin = c.rev > 0 ? Math.round((c.prof / c.rev) * 1000) / 10 : 0;
+          return { ...c, margin, grade: margin >= 25 ? 'A' : margin >= 15 ? 'B' : 'C' };
+        }).sort((a,b) => b.prof - a.prof);
+        const pitch = "🚛 ข้อเสนอบริการขนส่งตู้คอนเทนเนอร์ — " + (d.company?.company_name || 'บริษัทเรา') + "\n✅ กองรถพร้อมให้บริการ: หัวลาก " + d.trucks.length + " คัน + หาง Drop&Hook " + d.trailers.length + " หาง\n✅ ระบบ Cloud TMS ออกบิล/ใบเสร็จ/50 ทวิ ชัดเจน ตรวจสอบย้อนหลังได้ทุกใบงาน\n📞 ติดต่อ: " + (d.company?.phone || '-');
+        return `
+          <div class="rounded-2xl bg-slate-900 text-white p-5 space-y-3 text-sm">
+            <div class="font-bold text-emerald-400">✨ ข้อความเสนอขาย (ส่ง LINE/Email ปิดดีลโรงงาน)</div>
+            <pre class="whitespace-pre-wrap font-sans text-xs bg-white/10 p-3.5 rounded-xl">${pitch}</pre>
+            <button onclick="copyPitch()" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2.5 text-xs font-extrabold">📋 คัดลอกข้อความเสนอขาย</button>
+          </div>
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-3 text-center">เกรด</th><th class="p-3">ลูกค้า</th><th class="p-3 text-right">เที่ยว</th><th class="p-3 text-right">รายรับรวม</th><th class="p-3 text-right">กำไรสุทธิ</th><th class="p-3 text-right">Margin %</th></tr></thead>
+              <tbody class="divide-y">
+                ${grades.map((c) => `<tr><td class="p-3 text-center"><span class="px-2.5 py-0.5 rounded-full font-extrabold text-white ${c.grade==='A'?'bg-emerald-600':c.grade==='B'?'bg-blue-600':'bg-rose-600'}">${c.grade}</span></td><td class="p-3 font-bold">${c.name}</td><td class="p-3 text-right">${c.trips}</td><td class="p-3 text-right">฿${fmt(c.rev)}</td><td class="p-3 text-right font-bold text-emerald-700">฿${fmt(c.prof)}</td><td class="p-3 text-right font-bold">${c.margin}%</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'board') {
+        const boardUrl = WEB_APP_URL + "?mode=board";
+        const regUrl = WEB_APP_URL + "?mode=register";
+        return `
+          <div class="rounded-2xl bg-slate-900 text-white p-5 flex flex-wrap justify-between items-center gap-3 text-sm">
+            <div>
+              <div class="font-extrabold text-emerald-400">📢 บอร์ดรับสมัครงาน & โปสเตอร์ QR Code ถาวร (เข้าได้ทุกที่ 4G/5G)</div>
+              <div class="text-xs text-slate-300 mt-1">ผู้สมัครงานสแกน QR ได้จากทุกเครือข่าย ไม่ต้องต่อ Wi-Fi ออฟฟิศ!</div>
+            </div>
+            <button onclick="printQrPosterA4()" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2.5 text-xs font-extrabold">🖨️ พิมพ์โปสเตอร์ QR ติดหน้าออฟฟิศ (A4)</button>
+          </div>
+          <form onsubmit="submitPosting(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-5 gap-2.5 text-sm items-end">
+            <input required id="p_title" placeholder="ชื่อตำแหน่ง / ประกาศ *" class="md:col-span-2 border rounded-xl px-3 py-2" />
+            <input type="number" id="p_vac" value="2" placeholder="อัตรา" class="border rounded-xl px-3 py-2" />
+            <input id="p_sal" placeholder="รายได้/สวัสดิการ" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 font-extrabold text-white">+ ลงประกาศ</button>
+          </form>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border p-5 text-center space-y-2 text-xs">
+              <div class="font-extrabold text-blue-800 text-sm">1. QR บอร์ดตำแหน่งว่าง & ประกาศ</div>
+              <img src="${qrImg(boardUrl)}" class="mx-auto h-48 w-48" />
+            </div>
+            <div class="bg-white rounded-2xl border p-5 text-center space-y-2 text-xs">
+              <div class="font-extrabold text-emerald-800 text-sm">2. QR พขร. กรอกใบสมัครทันที</div>
+              <img src="${qrImg(regUrl)}" class="mx-auto h-48 w-48" />
+            </div>
+          </div>`;
+      }
+
+      if (t === 'master') {
+        const c = d.company || {};
+        const tires = d.tires || [];
+        const maint = d.maintenance || [];
+        const ms = state.masterSub || 'trucks';
+        const subBtn = (id, label) => `<button onclick="state.masterSub='${id}';render()" class="rounded-xl px-3.5 py-2 text-xs font-bold transition ${ms===id?'bg-blue-600 text-white shadow-sm':'bg-white border text-slate-600 hover:bg-slate-100'}">${label}</button>`;
+
+        // Tire stats per truck
+        const tireStats = {};
+        tires.forEach((ti) => {
+          const k = ti.truck_plate || 'ไม่ระบุ';
+          if (!tireStats[k]) tireStats[k] = { plate: k, count: 0, active: 0, totalCost: 0 };
+          tireStats[k].count++;
+          if (ti.status === 'ใช้งานอยู่') tireStats[k].active++;
+          tireStats[k].totalCost += Number(ti.price || 0);
+        });
+
+        let body = '';
+        if (ms === 'trucks') {
+          body = `
+            <form onsubmit="submitTruck(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs items-end">
+              <div><label class="text-slate-500">ทะเบียนหัว *</label><input required id="tk_head" placeholder="70-xxxx ชบ" class="w-full border rounded-xl px-2.5 py-2 font-bold" /></div>
+              <div><label class="text-slate-500">ยี่ห้อ/รุ่น</label><input id="tk_brand" placeholder="Hino 700" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">เลขไมล์ปัจจุบัน</label><input type="number" id="tk_km" value="0" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">เป้าเช็กระยะ PM (กม.)</label><input type="number" id="tk_pm" value="250000" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">วันหมดภาษี / พรบ.</label><input type="date" id="tk_tax" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">วันหมดประกันภัย</label><input type="date" id="tk_ins" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">เกณฑ์เปล่า (กม./ล.)</label><input type="number" step="0.1" id="tk_ek" value="3.5" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">เกณฑ์หนัก (กม./ล.)</label><input type="number" step="0.1" id="tk_lk" value="2.4" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div class="col-span-2"><button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 font-extrabold">+ เพิ่มรถหัวลากใหม่</button></div>
+            </form>
+            <div class="bg-white rounded-2xl border overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 border-b text-slate-600"><tr><th class="p-3">ทะเบียน / รุ่น</th><th class="p-3">เลขไมล์ปัจจุบัน (แก้ได้ทันที)</th><th class="p-3">เป้าเช็กระยะ PM</th><th class="p-3">วันหมดภาษี / ประกัน</th><th class="p-3 text-center">เกณฑ์น้ำมัน</th></tr></thead>
+                <tbody class="divide-y">
+                  ${d.trucks.map((x) => {
+                    const pmDue = Number(x.next_pm_mileage||0) > 0 && Number(x.current_mileage||0) >= Number(x.next_pm_mileage||0) - 1000;
+                    return `<tr>
+                      <td class="p-3"><div class="font-extrabold text-slate-900">${x.plate_head}</div><div class="text-slate-500">${x.brand||'-'}</div></td>
+                      <td class="p-3"><input type="number" value="${x.current_mileage||0}" onblur="updateTruckStat(${x.id}, 'current_mileage', this.value)" class="w-28 border rounded-lg px-2 py-1 font-bold text-right" /> กม.</td>
+                      <td class="p-3"><input type="number" value="${x.next_pm_mileage||0}" onblur="updateTruckStat(${x.id}, 'next_pm_mileage', this.value)" class="w-28 border rounded-lg px-2 py-1 text-right ${pmDue?'border-rose-400 bg-rose-50 font-bold text-rose-700':''}" /> ${pmDue?'<span class="text-[10px] text-rose-600 font-bold block">⚠️ ถึงรอบ PM!</span>':''}</td>
+                      <td class="p-3 space-y-1">
+                        <div>ภาษี: <input type="date" value="${x.tax_expiry||''}" onchange="updateTruckStat(${x.id}, 'tax_expiry', this.value)" class="border rounded px-1.5 py-0.5 text-[11px]" /></div>
+                        <div>ประกัน: <input type="date" value="${x.insurance_expiry||''}" onchange="updateTruckStat(${x.id}, 'insurance_expiry', this.value)" class="border rounded px-1.5 py-0.5 text-[11px]" /></div>
+                      </td>
+                      <td class="p-3 text-center font-bold text-amber-700">${x.empty_km_l}/${x.loaded_km_l} กม./ล.</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>`;
+        } else if (ms === 'tires') {
+          body = `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              ${Object.values(tireStats).length === 0 ? '<div class="col-span-3 bg-white rounded-xl border p-4 text-center text-xs text-slate-400">ยังไม่มีสถิติการเปลี่ยนยาง — บันทึกซีเรียลยางด้านล่างได้เลยครับ</div>' : Object.values(tireStats).map((s) => `
+                <div class="bg-white rounded-2xl border p-4 text-xs space-y-1">
+                  <div class="font-extrabold text-sm text-blue-900">🚛 ${s.plate}</div>
+                  <div>ประวัติเปลี่ยนยางสะสม: <b>${s.count} เส้น</b> (ใช้งานอยู่ ${s.active} เส้น)</div>
+                  <div>ยอดค่ายางสะสม: <b class="text-rose-700">฿${fmt(s.totalCost)}</b></div>
+                </div>
+              `).join('')}
+            </div>
+            <form onsubmit="submitTire(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-7 gap-2 text-xs items-end">
+              <div><label class="text-slate-500">รถหัวลาก</label><select id="ti_truck" class="w-full border rounded-xl px-2 py-2 font-bold">${d.trucks.map((x) => `<option>${x.plate_head}</option>`).join('')}</select></div>
+              <div><label class="text-slate-500">ตำแหน่งล้อ</label><select id="ti_pos" class="w-full border rounded-xl px-2 py-2"><option>ล้อหน้าซ้าย (1L)</option><option>ล้อหน้าขวา (1R)</option><option>เพลาขับซ้ายนอก</option><option>เพลาขับซ้ายใน</option><option>เพลาขับขวานอก</option><option>เพลาขับขวาใน</option><option>ยางอะไหล่</option></select></div>
+              <div><label class="text-slate-500">เลขซีเรียลยาง *</label><input required id="ti_sn" placeholder="BS-2026-001" class="w-full border rounded-xl px-2.5 py-2 font-mono font-bold" /></div>
+              <div><label class="text-slate-500">ยี่ห้อ/รุ่น</label><input id="ti_brand" value="Bridgestone" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">ไมล์ตอนใส่</label><input type="number" id="ti_km" value="245000" class="w-full border rounded-xl px-2 py-2" /></div>
+              <div><label class="text-slate-500">ราคา/เส้น (฿)</label><input type="number" id="ti_price" value="12500" class="w-full border rounded-xl px-2 py-2" /></div>
+              <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 font-extrabold">+ บันทึกยาง</button>
+            </form>
+            <div class="bg-white rounded-2xl border overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 border-b"><tr><th class="p-3">รถ / ตำแหน่ง</th><th class="p-3">เลขซีเรียลยาง</th><th class="p-3">ยี่ห้อ / วันที่ใส่</th><th class="p-3 text-right">ไมล์ตอนใส่</th><th class="p-3 text-right">วิ่งแล้ว</th><th class="p-3 text-right">ราคา</th><th class="p-3 text-center">สถานะ</th></tr></thead>
+                <tbody class="divide-y">
+                  ${tires.map((ti) => {
+                    const trk = d.trucks.find((x) => x.plate_head === ti.truck_plate);
+                    const ran = trk ? Math.max(0, Number(trk.current_mileage||0) - Number(ti.install_mileage||0)) : 0;
+                    return `<tr>
+                      <td class="p-3"><b>${ti.truck_plate}</b><div class="text-slate-500">${ti.position}</div></td>
+                      <td class="p-3 font-mono font-bold text-blue-700">${ti.serial_no}</td>
+                      <td class="p-3">${ti.brand}<div class="text-slate-400">${ti.install_date}</div></td>
+                      <td class="p-3 text-right">${fmt(ti.install_mileage)} กม.</td>
+                      <td class="p-3 text-right font-bold text-emerald-700">${fmt(ran)} กม.</td>
+                      <td class="p-3 text-right">฿${fmt(ti.price)}</td>
+                      <td class="p-3 text-center">
+                        <select onchange="toggleTireStatus(${ti.id}, this.value)" class="border rounded-lg px-2 py-1 text-[11px] font-bold ${ti.status==='ใช้งานอยู่'?'bg-emerald-50 text-emerald-800':'bg-slate-100 text-slate-600'}">
+                          <option ${ti.status==='ใช้งานอยู่'?'selected':''}>ใช้งานอยู่</option>
+                          <option ${ti.status==='ถอดเปลี่ยนแล้ว'?'selected':''}>ถอดเปลี่ยนแล้ว</option>
+                        </select>
+                      </td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>`;
+        } else if (ms === 'maint') {
+          body = `
+            <form onsubmit="submitMaint(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-6 gap-2.5 text-xs items-end">
+              <div><label class="text-slate-500">รถที่ยื่นซ่อม</label><select id="m_truck" class="w-full border rounded-xl px-2 py-2 font-bold">${d.trucks.map((x) => `<option>${x.plate_head}</option>`).join('')}</select></div>
+              <div><label class="text-slate-500">หมวดงานซ่อม</label><select id="m_cat" class="w-full border rounded-xl px-2 py-2"><option>ถ่ายน้ำมันเครื่อง / เช็กระยะ PM</option><option>เปลี่ยนยาง / ปะยาง</option><option>ระบบเบรค / ลม</option><option>เครื่องยนต์ / เกียร์ / คลัช</option><option>ระบบไฟ / แอร์</option><option>ซ่อมหาง / Twist Lock</option></select></div>
+              <div><label class="text-slate-500">เลขไมล์ตอนซ่อม</label><input type="number" id="m_km" value="0" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">อู่ / ศูนย์บริการ</label><input id="m_garage" placeholder="ชื่ออู่ซ่อม" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="text-slate-500">ค่าซ่อมประมาณ (฿)</label><input type="number" id="m_cost" value="0" class="w-full border rounded-xl px-2.5 py-2 font-bold" /></div>
+              <div class="col-span-2 md:col-span-4"><label class="text-slate-500">อาการเสีย / รายการที่ขออนุมัติซ่อม *</label><input required id="m_detail" placeholder="เช่น ผ้าเบรคล้อหลังหมด + เปลี่ยนกรองโซล่า" class="w-full border rounded-xl px-3 py-2" /></div>
+              <div class="col-span-2"><button type="submit" class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2.5 font-extrabold">🔧 ส่งใบยื่นซ่อมรถ</button></div>
+            </form>
+            <div class="bg-white rounded-2xl border divide-y text-xs">
+              ${maint.length === 0 ? '<div class="p-8 text-center text-slate-400">ยังไม่มีใบยื่นซ่อมรถ</div>' : maint.map((m) => `
+                <div class="p-4 flex flex-wrap justify-between items-center gap-3">
+                  <div class="space-y-0.5">
+                    <div class="font-extrabold text-slate-900"><span class="font-mono text-rose-700 mr-1.5">${m.req_no}</span> ${m.truck_plate} — ${m.category}</div>
+                    <div class="text-slate-600">${m.detail} (อู่: ${m.garage_name||'-'} • ไมล์ ${fmt(m.mileage)} กม.)</div>
+                    <div class="text-[11px] text-slate-400">วันที่ยื่น: ${m.req_date} • ผู้แจ้ง: ${m.requester_name} • ค่าซ่อม: <b class="text-rose-700">฿${fmt(m.cost)}</b></div>
+                  </div>
+                  <select onchange="updateMaintStatus(${m.id}, this.value)" class="rounded-xl border px-3 py-1.5 font-bold ${m.status==='ซ่อมเสร็จแล้ว'?'bg-emerald-100 text-emerald-800 border-emerald-300':m.status==='กำลังซ่อมที่อู่'?'bg-amber-100 text-amber-800 border-amber-300':'bg-rose-100 text-rose-800 border-rose-300'}">
+                    <option ${m.status==='รออนุมัติซ่อม'?'selected':''}>รออนุมัติซ่อม</option>
+                    <option ${m.status==='กำลังซ่อมที่อู่'?'selected':''}>กำลังซ่อมที่อู่</option>
+                    <option ${m.status==='ซ่อมเสร็จแล้ว'?'selected':''}>ซ่อมเสร็จแล้ว</option>
+                  </select>
+                </div>
+              `).join('')}
+            </div>`;
+        } else if (ms === 'drivers') {
+          body = `
+            <form onsubmit="submitDriverFull(event)" class="bg-white rounded-2xl border p-4 space-y-3 text-xs">
+              <div class="font-extrabold text-sm text-slate-800">👤 บันทึกประวัติพนักงานขับรถ (พขร.) แบบละเอียดครบถ้วน</div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                <div><label class="text-slate-500">ชื่อ-นามสกุล *</label><input required id="dr_name" class="w-full border rounded-xl px-2.5 py-2 font-bold" /></div>
+                <div><label class="text-slate-500">ชื่อเล่น</label><input id="dr_nick" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">เบอร์โทร *</label><input required id="dr_phone" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">LINE ID</label><input id="dr_line" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">เลขบัตร ปชช. 13 หลัก</label><input id="dr_id" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">วันหมดอายุบัตร ปชช.</label><input type="date" id="dr_idexp" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">ใบขับขี่ (ท.3/ท.4) + เลขที่</label><div class="flex gap-1"><select id="dr_lic" class="border rounded-xl px-1.5 py-2"><option>ท.3</option><option>ท.4</option><option>ท.2</option></select><input id="dr_licno" placeholder="เลขที่" class="w-full border rounded-xl px-2 py-2" /></div></div>
+                <div><label class="text-slate-500">วันหมดอายุใบขับขี่</label><input type="date" id="dr_licexp" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">เลขบัตรผ่านท่า (Port Pass)</label><input id="dr_port" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">วันหมดอายุบัตรผ่านท่า</label><input type="date" id="dr_portexp" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">เงินเดือนฐาน (฿)</label><input type="number" id="dr_sal" value="13000" class="w-full border rounded-xl px-2.5 py-2 font-bold" /></div>
+                <div><label class="text-slate-500">เลขบัญชีรับเงินเดือน</label><input id="dr_bank" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">ชื่อผู้ค้ำประกัน</label><input id="dr_gname" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div><label class="text-slate-500">เบอร์ผู้ค้ำ / ติดต่อฉุกเฉิน</label><input id="dr_gphone" class="w-full border rounded-xl px-2.5 py-2" /></div>
+                <div class="col-span-2"><label class="text-slate-500">ที่อยู่ปัจจุบัน</label><input id="dr_addr" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              </div>
+              <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 font-extrabold">+ บันทึกทะเบียน พขร.</button>
+            </form>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${d.drivers.map((dr) => `
+                <div class="bg-white rounded-2xl border p-4 text-xs space-y-1.5 shadow-2xs">
+                  <div class="flex justify-between items-start">
+                    <div class="font-extrabold text-sm text-slate-900">${dr.name} ${dr.nickname?'('+dr.nickname+')':''} <span class="font-mono text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">${dr.doc_no||''}</span></div>
+                    <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold">${dr.status||'พร้อมใช้งาน'}</span>
+                  </div>
+                  <div class="text-slate-600">📞 ${dr.phone||'-'} • บัตร ปชช.: <b>${dr.id_card_no||'-'}</b> ${dr.id_card_expiry?'(หมด '+dr.id_card_expiry+')':''}</div>
+                  <div class="text-slate-600">🪪 ใบขับขี่ <b>${dr.license_type||'-'}</b> ${dr.license_no||''} (หมดอายุ: <b class="text-rose-700">${dr.license_expiry||'-'}</b>)</div>
+                  <div class="text-slate-600">🚢 บัตรผ่านท่า: ${dr.port_pass_no||'-'} ${dr.port_pass_expiry?'(หมด '+dr.port_pass_expiry+')':''} • ฐาน <b>฿${fmt(dr.base_salary)}</b></div>
+                  <div class="text-slate-500">🏦 ${dr.bank_account||'-'} • ผู้ค้ำ: ${dr.guarantor_name||'-'} ${dr.guarantor_phone||''}</div>
+                </div>
+              `).join('')}
+            </div>`;
+        } else {
+          body = `
+            <form onsubmit="submitCompany(event)" class="bg-white rounded-2xl border p-5 space-y-3 text-sm max-w-2xl">
+              <div class="font-extrabold text-slate-800">🏢 ข้อมูลนิติบุคคลบริษัท (แสดงบนหัวใบวางบิล/ใบเตือน A4)</div>
+              <input required id="c_name" value="${c.company_name||''}" placeholder="ชื่อบริษัท *" class="w-full border rounded-xl px-3 py-2 font-bold" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="c_tax" value="${c.tax_id||''}" placeholder="เลขผู้เสียภาษี 13 หลัก" class="border rounded-xl px-3 py-2" />
+                <input id="c_phone" value="${c.phone||''}" placeholder="เบอร์โทร" class="border rounded-xl px-3 py-2" />
+              </div>
+              <input id="c_addr" value="${c.address||''}" placeholder="ที่อยู่บริษัท" class="w-full border rounded-xl px-3 py-2" />
+              <input id="c_bank" value="${c.bank_info||''}" placeholder="เลขบัญชีรับโอนเงิน" class="w-full border rounded-xl px-3 py-2" />
+              <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 font-bold">✓ บันทึกข้อมูลบริษัท</button>
+            </form>`;
+        }
+
+        return `
+          <div class="flex flex-wrap gap-2">
+            ${subBtn('trucks', '🚛 รถหัวลาก / เลขไมล์ / วันหมดอายุ (' + d.trucks.length + ')')}
+            ${subBtn('tires', '🛞 ทะเบียนยาง & สถิติเปลี่ยนยาง (' + tires.length + ')')}
+            ${subBtn('maint', '🔧 ใบยื่นซ่อมรถ (' + maint.length + ')')}
+            ${subBtn('drivers', '👤 ทะเบียน พขร. ละเอียด (' + d.drivers.length + ')')}
+            ${subBtn('company', '🏢 ข้อมูลบริษัท')}
+          </div>
+          ${body}`;
+      }
+
+      if (t === 'expenses') {
+        return `
+          <form onsubmit="submitExpense(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-6 gap-2.5 text-sm items-end">
+            <select id="e_cat" class="border rounded-xl px-2.5 py-2"><option>ค่าน้ำมัน</option><option>ค่าซ่อมบำรุง/ยาง</option><option>ค่าทางด่วน/ผ่านท่า</option><option>ค่าใช้จ่ายอื่นๆ</option></select>
+            <input required id="e_vendor" placeholder="ปั๊ม / อู่ / ร้านค้า *" class="border rounded-xl px-3 py-2" />
+            <input type="number" required id="e_amt" placeholder="ยอดเงิน (฿) *" class="border rounded-xl px-3 py-2 font-bold" />
+            <input type="number" step="0.1" id="e_lit" value="0" placeholder="ลิตร" class="border rounded-xl px-3 py-2" />
+            <input id="e_truck" placeholder="ทะเบียนรถ" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 font-extrabold text-white">+ บันทึกบิล</button>
+          </form>
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-3">วันที่</th><th class="p-3">หมวด</th><th class="p-3">ร้านค้า/ปั๊ม</th><th class="p-3">ทะเบียน</th><th class="p-3 text-right">ลิตร</th><th class="p-3 text-right">ยอดเงิน</th></tr></thead>
+              <tbody class="divide-y">${d.expenses.map((ex) => `<tr><td class="p-3">${ex.expense_date}</td><td class="p-3 font-bold">${ex.category}</td><td class="p-3">${ex.vendor_name}</td><td class="p-3">${ex.truck_plate||'-'}</td><td class="p-3 text-right">${ex.liters||0}</td><td class="p-3 text-right font-bold text-rose-700">฿${fmt(ex.amount)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+      }
+
+      if (t === 'shift') {
+        return `
+          <form onsubmit="submitShift(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-sm items-end">
+            <select id="sh_name" class="border rounded-xl px-3 py-2"><option>กะเช้า (08:00-17:00) → กะดึก</option><option>กะดึก (17:00-02:00) → กะเช้า</option></select>
+            <input id="sh_to" placeholder="ส่งต่อให้ (ชื่อกะเข้า)" class="border rounded-xl px-3 py-2" />
+            <input required id="sh_urg" placeholder="งานด่วน / Cut-off / หาง Drop ค้าง *" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 font-extrabold text-white">บันทึกส่งมอบกะ</button>
+          </form>
+          <div class="space-y-2.5">
+            ${d.shiftHandovers.map((s) => `
+              <div class="bg-white rounded-2xl border p-4 text-sm flex flex-wrap justify-between items-center gap-2">
+                <div><div class="font-bold">${s.shift_date} • ${s.shift_name} (${s.from_staff} → ${s.to_staff||'-'})</div><div class="text-xs text-rose-700 mt-0.5">${s.urgent_notes}</div></div>
+                ${s.ack_by ? `<span class="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-bold">✓ รับกะแล้ว (${s.ack_by})</span>` : `<button onclick="ackShift(${s.id})" class="rounded-xl bg-emerald-600 text-white px-4 py-2 text-xs font-bold">ยืนยันรับกะ</button>`}
+              </div>
+            `).join('')}
+          </div>`;
+      }
+
+      if (t === 'audit') {
+        return `<div class="bg-white rounded-2xl border divide-y text-xs sm:text-sm">${d.auditLogs.map((l) => `<div class="p-3.5"><span class="font-mono text-slate-400 mr-2">${l.created_at}</span> <span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold mr-1 text-xs">${l.action}</span> <b>${l.actor}</b> — ${l.summary}</div>`).join('')}</div>`;
+      }
+
+      if (t === 'staff') {
+        return `
+          <form onsubmit="submitStaff(event)" class="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-5 gap-2.5 text-sm items-end">
+            <input required id="st_code" placeholder="รหัส (เช่น DSP02)" class="border rounded-xl px-3 py-2 uppercase font-bold" />
+            <input required id="st_name" placeholder="ชื่อ-นามสกุล *" class="border rounded-xl px-3 py-2" />
+            <select id="st_role" class="border rounded-xl px-2.5 py-2">${DEPTS.map((x) => `<option value="${x.role}">${x.title}</option>`).join('')}</select>
+            <input required id="st_pin" placeholder="PIN / รหัสผ่าน *" class="border rounded-xl px-3 py-2 font-mono font-bold" />
+            <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 py-2.5 font-extrabold text-white">+ เพิ่มพนักงาน</button>
+          </form>
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 border-b"><tr><th class="p-3">รหัส</th><th class="p-3">ชื่อ</th><th class="p-3">ฝ่าย</th><th class="p-3">PIN</th></tr></thead>
+              <tbody class="divide-y">${d.staffUsers.map((u) => `<tr><td class="p-3 font-mono font-bold text-blue-700">${u.staff_code}</td><td class="p-3 font-bold">${u.full_name}</td><td class="p-3">${u.role}</td><td class="p-3 font-mono">${u.password_pin}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+      }
+      return '';
+    }
+
+    // ==================== PRINT A4 & COPY HELPERS ====================
+    window.copyLineJob = (jobId) => {
+      const j = (state.data.jobs || []).find((x) => String(x.id) === String(jobId));
+      if (!j) return;
+      const msg = "🚛 แจ้งงานวิ่งรถ " + j.job_no + "\n📅 วันที่: " + j.job_date + "\n🏢 ลูกค้า: " + j.customer_name + "\n📍 เส้นทาง: " + (j.route_name||'-') + "\n🚚 หัวลาก: " + (j.truck_plate||'-') + (j.trailer_plate ? " | หาง: " + j.trailer_plate : "") + "\n👤 พขร.: " + (j.driver_name||'-') + "\n⛽ งบน้ำมันมาตรฐาน: " + j.std_fuel + " ลิตร";
+      navigator.clipboard.writeText(msg).then(() => showToast('📋 คัดลอกใบสั่งงานแล้ว! กดวางใน LINE คนขับได้เลย'));
+    };
+
+    window.copyPitch = () => {
+      const d = state.data || {};
+      const pitch = "🚛 ข้อเสนอบริการขนส่งตู้คอนเทนเนอร์ — " + (d.company?.company_name || 'บริษัทเรา') + "\n✅ กองรถพร้อมให้บริการ: หัวลาก " + (d.trucks||[]).length + " คัน + หาง Drop&Hook " + (d.trailers||[]).length + " หาง\n✅ ระบบ Cloud TMS ออกบิล/ใบเสร็จ/50 ทวิ ชัดเจน ตรวจสอบย้อนหลังได้ทุกใบงาน\n📞 ติดต่อ: " + (d.company?.phone || '-');
+      navigator.clipboard.writeText(pitch).then(() => showToast('📋 คัดลอกข้อความเสนอขายแล้ว!'));
+    };
+
+    window.printDocA4 = (docId) => {
+      const doc = (state.data.documents || []).find((x) => String(x.id) === String(docId));
+      const c = state.data.company || {};
+      if (!doc) return;
+      openPrintModal('พิมพ์ ' + doc.doc_no, `
+        <div class="space-y-5 text-sm">
+          <div class="flex justify-between border-b-2 border-slate-900 pb-3">
+            <div><h2 class="text-lg font-extrabold">${c.company_name||''}</h2><div class="text-xs">${c.address||''}</div><div class="text-xs">เลขผู้เสียภาษี: ${c.tax_id||'-'} | โทร: ${c.phone||'-'}</div></div>
+            <div class="text-right"><div class="text-xl font-extrabold text-blue-900">${doc.doc_type==='RC'?'ใบเสร็จรับเงิน':'ใบวางบิล / ใบแจ้งหนี้'}</div><div class="text-xs">เลขที่: <b>${doc.doc_no}</b> | วันที่: ${doc.issue_date}</div></div>
+          </div>
+          <div class="border rounded-lg p-3 text-xs"><b>ลูกค้า:</b> ${doc.customer_name}</div>
+          <table class="w-full border-collapse border border-slate-400 text-xs">
+            <thead class="bg-slate-100"><tr><th class="border border-slate-400 p-2 text-left">รายการ</th><th class="border border-slate-400 p-2 text-right w-32">จำนวนเงิน (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-400 p-2">ค่าขนส่งสินค้าในประเทศ (${doc.notes||'-'})</td><td class="border border-slate-400 p-2 text-right font-bold">${fmt(doc.subtotal)}</td></tr>
+              ${Number(doc.reimbursable_amount)>0 ? `<tr><td class="border border-slate-400 p-2">เงินสำรองจ่ายตามจริง (ไม่คิด VAT / ไม่หัก ณ ที่จ่าย 1%): ${doc.reimbursable_note||'-'}</td><td class="border border-slate-400 p-2 text-right">${fmt(doc.reimbursable_amount)}</td></tr>`:''}
+            </tbody>
+          </table>
+          <div class="flex justify-end"><div class="w-72 border rounded-lg p-3 text-xs space-y-1">
+            <div class="flex justify-between"><span>รวมค่าขนส่ง (ยกเว้น VAT)</span><span>฿${fmt(doc.subtotal)}</span></div>
+            <div class="flex justify-between text-rose-700"><span>หัก ณ ที่จ่าย (${doc.wht_rate}%)</span><span>-฿${fmt(doc.wht_amount)}</span></div>
+            ${Number(doc.reimbursable_amount)>0 ? `<div class="flex justify-between text-blue-700"><span>บวก เงินสำรองจ่ายตามจริง</span><span>+฿${fmt(doc.reimbursable_amount)}</span></div>`:''}
+            <div class="flex justify-between border-t-2 border-slate-900 pt-1.5 font-extrabold text-sm"><span>ยอดชำระสุทธิ</span><span>฿${fmt(doc.net_receivable)}</span></div>
+          </div></div>
+          <div class="text-xs"><b>บัญชีรับโอนเงิน:</b> ${c.bank_info||'-'}</div>
+          <div class="grid grid-cols-2 gap-8 pt-10 text-center text-xs">
+            <div>___________________________<br/>ผู้รับวางบิล / ผู้ชำระเงิน</div>
+            <div>___________________________<br/>ผู้มีอำนาจลงนาม (${c.company_name||''})</div>
+          </div>
+        </div>`);
+    };
+
+    window.printWarningA4 = (incId) => {
+      const w = (state.data.incidents || []).find((x) => String(x.id) === String(incId));
+      const c = state.data.company || {};
+      if (!w) return;
+      openPrintModal('หนังสือตักเตือน ' + (w.warning_doc_no||w.id), `
+        <div class="space-y-4 text-sm leading-relaxed">
+          <div class="flex justify-between border-b-2 border-slate-900 pb-3">
+            <div><h2 class="text-lg font-extrabold">${c.company_name||''}</h2><div class="text-xs">${c.address||''}</div></div>
+            <div class="text-right text-xs"><div class="text-lg font-extrabold text-rose-800">หนังสือตักเตือน</div><div>เลขที่: <b>${w.warning_doc_no||'WRN-'+w.id}</b> | วันที่: ${w.incident_date}</div></div>
+          </div>
+          <p><b>เรื่อง:</b> ${w.warning_level}<br/><b>เรียน:</b> ${w.driver_name} (พนักงานขับรถหัวลาก)</p>
+          <div class="border rounded-lg bg-slate-50 p-3 text-xs space-y-1">
+            <div><b>วันที่เกิดเหตุ:</b> ${w.incident_date} | <b>สถานที่:</b> ${w.location||'-'}</div>
+            <div><b>พฤติกรรมที่กระทำผิด:</b> ${w.category}</div>
+            <div><b>รายละเอียดข้อเท็จจริง:</b> ${w.description||'-'}</div>
+          </div>
+          <p class="text-xs font-bold text-rose-900">หนังสือตักเตือนฉบับนี้มีผลบังคับใช้ 1 ปี นับแต่วันที่กระทำความผิด ตาม พ.ร.บ. คุ้มครองแรงงาน พ.ศ. 2541 มาตรา 119 (4) หากกระทำผิดซ้ำอีกภายในกำหนด บริษัทฯ มีสิทธิพิจารณาเลิกจ้างได้ทันทีโดยไม่จ่ายค่าชดเชย</p>
+          <div class="grid grid-cols-2 gap-8 pt-8 text-center text-xs">
+            <div>_______________________<br/>(${w.driver_name}) ผู้รับทราบ<br/><br/>_______________________<br/>พยานคนที่ 1</div>
+            <div>_______________________<br/>ผู้ออกคำสั่ง / ผู้จัดการ<br/><br/>_______________________<br/>พยานคนที่ 2 (กรณีไม่ยอมเซ็น)</div>
+          </div>
+        </div>`);
+    };
+
+    window.printQrPosterA4 = () => {
+      const c = state.data.company || {};
+      const boardUrl = WEB_APP_URL + "?mode=board";
+      const regUrl = WEB_APP_URL + "?mode=register";
+      openPrintModal('โปสเตอร์ QR Code รับสมัครงาน A4', `
+        <div class="text-center space-y-6">
+          <div class="border-b-4 border-slate-900 pb-3">
+            <div class="text-xs font-bold text-blue-700">WE ARE HIRING • เปิดรับสมัครงาน</div>
+            <h1 class="text-2xl font-extrabold mt-1">${c.company_name||'บริษัท ทรัค ทีเอ็มเอส โลจิสติกส์ จำกัด'}</h1>
+            <div class="text-xs text-slate-600">สแกน QR Code จากมือถือได้ทันทีทุกเครือข่าย 4G/5G/Wi-Fi</div>
+          </div>
+          <div class="grid grid-cols-2 gap-6">
+            <div class="border-2 border-blue-600 rounded-2xl p-5 space-y-2"><div class="bg-blue-600 text-white py-1.5 rounded-lg font-bold text-sm">1. สแกนดูบอร์ดตำแหน่งว่าง</div><img src="${qrImg(boardUrl)}" class="mx-auto h-52 w-52" /></div>
+            <div class="border-2 border-emerald-600 rounded-2xl p-5 space-y-2"><div class="bg-emerald-600 text-white py-1.5 rounded-lg font-bold text-sm">2. สแกนกรอกใบสมัคร พขร.</div><img src="${qrImg(regUrl)}" class="mx-auto h-52 w-52" /></div>
+          </div>
+          <div class="text-xs font-bold text-blue-900">สอบถามฝ่ายบุคคล โทร: ${c.phone||'-'}</div>
+        </div>`);
+    };
+
+    // ==================== ACTION HANDLERS WITH TOAST FEEDBACK ====================
+    window.selectDept = (role) => { state.selectedDept = DEPTS.find((d) => d.role === role); state.error = ''; render(); };
+    window.submitLogin = (e) => { e.preventDefault(); doLogin(state.selectedDept.role, document.getElementById('lg_code').value, document.getElementById('lg_pin').value); };
+    const actorName = () => state.user.full_name + " [" + state.user.staff_code + "]";
+
+    window.submitJob = async (e) => {
+      e.preventDefault(); state.saving = true; render();
+      showToast('⏳ กำลังบันทึกใบงานลง Google Sheet...', 'info');
+      const res = await runGS('apiSaveJob', { job_date: j_date.value, customer_name: j_cust.value, route_name: j_route.value, truck_plate: j_truck.value, trailer_plate: j_tail.value, driver_name: j_drv.value, empty_km: j_ekm.value, loaded_km: j_lkm.value, base_freight: j_freight.value, extra_charge: j_extra.value, actual_fuel: j_fuel.value, trip_fee: j_trip.value, toll_fee: j_toll.value }, actorName());
+      state.showJobForm = false;
+      showToast('✅ บันทึกใบงาน ' + (res.job?.job_no || '') + ' เรียบร้อยแล้ว!');
+      loadData(true);
+    };
+    window.togglePod = async (id) => { showToast('⏳ อัปเดตสถานะ POD...', 'info'); await runGS('apiTogglePod', id, actorName()); showToast('✅ อัปเดตเอกสาร POD เรียบร้อยแล้ว!'); loadData(true); };
+    window.submitTrailer = async (e) => { e.preventDefault(); await runGS('apiAddTrailer', { plate_tail: tr_plate.value, trailer_type: tr_type.value, status: tr_status.value, current_location: tr_loc.value }, actorName()); showToast('✅ เพิ่มหางพ่วงเรียบร้อยแล้ว!'); loadData(true); };
+    window.updateTrailer = async (id, st, loc) => { await runGS('apiUpdateTrailer', id, st, loc, actorName()); showToast('✅ อัปเดตพิกัด/สถานะหางพ่วงแล้ว!'); loadData(true); };
+    window.submitDoc = async (e) => { e.preventDefault(); const res = await runGS('apiCreateDocument', { doc_type: d_type.value, customer_name: d_cust.value, subtotal: d_sub.value, reimbursable_amount: d_reimb.value, reimbursable_note: d_note.value }, actorName()); showToast('✅ ออกเอกสาร ' + res.doc_no + ' เรียบร้อยแล้ว!'); loadData(true); };
+    window.markDocPaid = async (id) => { await runGS('apiMarkDocPaid', id, actorName()); showToast('✅ บันทึกการรับเงินเรียบร้อยแล้ว!'); loadData(true); };
+    window.submitIncident = async (e) => { e.preventDefault(); await runGS('apiAddIncident', { driver_name: w_drv.value, warning_level: w_lvl.value, category: w_cat.value, location: w_loc.value, description: w_desc.value }, actorName()); showToast('✅ บันทึกใบเตือนเรียบร้อยแล้ว!'); loadData(true); };
+    window.submitExpense = async (e) => { e.preventDefault(); await runGS('apiAddExpense', { category: e_cat.value, vendor_name: e_vendor.value, amount: e_amt.value, liters: e_lit.value, truck_plate: e_truck.value }, actorName()); showToast('✅ บันทึกบิลค่าใช้จ่ายเรียบร้อยแล้ว!'); loadData(true); };
+    window.submitShift = async (e) => { e.preventDefault(); await runGS('apiAddShiftHandover', { shift_name: sh_name.value, to_staff: sh_to.value, urgent_notes: sh_urg.value }, actorName()); showToast('✅ บันทึกส่งมอบกะแล้ว!'); loadData(true); };
+    window.ackShift = async (id) => { await runGS('apiAckShift', id, actorName()); showToast('✅ ยืนยันรับมอบกะเรียบร้อยแล้ว!'); loadData(true); };
+    window.submitPosting = async (e) => { e.preventDefault(); await runGS('apiAddJobPosting', { title: p_title.value, vacancies: p_vac.value, salary_range: p_sal.value }, actorName()); showToast('✅ ลงประกาศขึ้นบอร์ดแล้ว!'); loadData(true); };
+    window.submitCompany = async (e) => { e.preventDefault(); await runGS('apiSaveCompany', { company_name: c_name.value, tax_id: c_tax.value, phone: c_phone.value, address: c_addr.value, bank_info: c_bank.value }, actorName()); showToast('✅ บันทึกข้อมูลบริษัทแล้ว!'); loadData(true); };
+    window.submitTruck = async (e) => { e.preventDefault(); await runGS('apiAddTruck', { plate_head: tk_head.value, brand: tk_brand.value, current_mileage: tk_km.value, next_pm_mileage: tk_pm.value, tax_expiry: tk_tax.value, insurance_expiry: tk_ins.value, empty_km_l: tk_ek.value, loaded_km_l: tk_lk.value }, actorName()); showToast('✅ เพิ่มรถหัวลากแล้ว!'); loadData(true); };
+    window.updateTruckStat = async (id, field, val) => { const p = {}; p[field] = val; await runGS('apiUpdateTruckStats', id, p, actorName()); showToast('✅ อัปเดตข้อมูลรถลง Sheet แล้ว!'); loadData(true); };
+    window.submitTire = async (e) => { e.preventDefault(); await runGS('apiAddTire', { truck_plate: ti_truck.value, position: ti_pos.value, serial_no: ti_sn.value, brand: ti_brand.value, install_mileage: ti_km.value, price: ti_price.value }, actorName()); showToast('✅ บันทึกซีเรียลยางเรียบร้อย!'); loadData(true); };
+    window.toggleTireStatus = async (id, st) => { await runGS('apiToggleTireStatus', id, st, actorName()); showToast('✅ อัปเดตสถานะยางแล้ว!'); loadData(true); };
+    window.submitMaint = async (e) => { e.preventDefault(); const res = await runGS('apiAddMaintenance', { truck_plate: m_truck.value, category: m_cat.value, mileage: m_km.value, garage_name: m_garage.value, cost: m_cost.value, detail: m_detail.value }, actorName()); showToast('✅ ส่งใบยื่นซ่อม ' + res.req_no + ' แล้ว!'); loadData(true); };
+    window.updateMaintStatus = async (id, st) => { await runGS('apiUpdateMaintenanceStatus', id, st, '', actorName()); showToast('✅ อัปเดตสถานะซ่อมแล้ว!'); loadData(true); };
+    window.submitDriverFull = async (e) => { e.preventDefault(); const res = await runGS('apiAddDriverFull', { name: dr_name.value, nickname: dr_nick.value, phone: dr_phone.value, line_id: dr_line.value, id_card_no: dr_id.value, id_card_expiry: dr_idexp.value, license_type: dr_lic.value, license_no: dr_licno.value, license_expiry: dr_licexp.value, port_pass_no: dr_port.value, port_pass_expiry: dr_portexp.value, base_salary: dr_sal.value, bank_account: dr_bank.value, guarantor_name: dr_gname.value, guarantor_phone: dr_gphone.value, address: dr_addr.value }, actorName()); showToast('✅ บันทึกทะเบียน พขร. ' + res.doc_no + ' เรียบร้อย!'); loadData(true); };
+    window.submitStaff = async (e) => { e.preventDefault(); await runGS('apiAddStaffUser', { staff_code: st_code.value, full_name: st_name.value, role: st_role.value, password_pin: st_pin.value }, actorName()); showToast('✅ ลงทะเบียนรหัสพนักงานแล้ว!'); loadData(true); };
+    window.submitDriverApply = async (e) => { e.preventDefault(); const res = await runGS('apiDriverSelfRegister', { name: ap_name.value, phone: ap_phone.value, id_card_no: ap_idcard.value, license_type: ap_lic.value, license_expiry: ap_exp.value, position: ap_pos.value, bank_account: ap_bank.value, notes: ap_notes.value }); showToast('✅ ส่งใบสมัครเรียบร้อย! เลขที่: ' + res.doc_no); state.publicView = 'board'; loadPublicBoard(); };
+
+    if (state.publicView === 'board') loadPublicBoard();
+    render();
+  </script>
+</body>
+</html>
