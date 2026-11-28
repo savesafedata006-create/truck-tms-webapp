@@ -3213,6 +3213,154 @@ app.delete('/api/dept-requests/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------------- DAILY MULTI-BRAND FUEL PRICES & HISTORY ----------------
+function ensureSeedFuelPrices() {
+  const cnt = db.prepare('SELECT COUNT(*) AS c FROM daily_fuel_prices').get().c;
+  if (cnt > 0) return;
+  const brands = [
+    { brand: 'PTT (ปตท.)', base: 32.94, prem: 44.94 },
+    { brand: 'Bangchak (บางจาก)', base: 32.94, prem: 46.14 },
+    { brand: 'PT (พีที)', base: 32.94, prem: 0 },
+    { brand: 'Shell (เชลล์)', base: 33.44, prem: 49.84 },
+    { brand: 'Caltex (คาลเท็กซ์)', base: 32.94, prem: 46.14 },
+    { brand: 'Susco (ซัสโก้)', base: 32.94, prem: 0 }
+  ];
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO daily_fuel_prices (price_date, brand, diesel_b7, diesel_premium, source, note, updated_by)
+    VALUES (?, ?, ?, ?, 'seed', 'ราคามาตรฐานเริ่มต้น (กดอัปเดตสดได้)', 'ระบบอัตโนมัติ')
+  `);
+  const offsets = [-0.5, -0.5, 0, 0, 0];
+  for (let i = 4; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const delta = offsets[4 - i];
+    for (const b of brands) {
+      stmt.run(d, b.brand, Number((b.base + delta).toFixed(2)), b.prem ? Number((b.prem + delta).toFixed(2)) : 0);
+    }
+  }
+}
+
+app.get('/api/fuel-prices', (req, res) => {
+  ensureSeedFuelPrices();
+  const dateFilter = String(req.query.date || '').trim();
+  const brandFilter = String(req.query.brand || '').trim();
+  const limit = Math.min(365, Math.max(10, Number(req.query.limit || 180)));
+
+  const where = [];
+  const params = [];
+  if (dateFilter) { where.push('price_date = ?'); params.push(dateFilter); }
+  if (brandFilter) { where.push('brand = ?'); params.push(brandFilter); }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const history = db.prepare(`
+    SELECT * FROM daily_fuel_prices
+    ${whereSql}
+    ORDER BY price_date DESC, brand ASC
+    LIMIT ?
+  `).all(...params, limit);
+
+  // Latest per brand + diff vs previous recorded date for that brand
+  const allBrands = db.prepare('SELECT DISTINCT brand FROM daily_fuel_prices ORDER BY brand ASC').all().map((x) => x.brand);
+  const latestByBrand = allBrands.map((brand) => {
+    const recent = db.prepare(`
+      SELECT * FROM daily_fuel_prices WHERE brand = ? ORDER BY price_date DESC LIMIT 2
+    `).all(brand);
+    const cur = recent[0];
+    const prev = recent[1];
+    const diff = prev ? Number((cur.diesel_b7 - prev.diesel_b7).toFixed(2)) : 0;
+    return { ...cur, diff };
+  });
+
+  const availableDates = db.prepare(`
+    SELECT DISTINCT price_date FROM daily_fuel_prices ORDER BY price_date DESC LIMIT 90
+  `).all().map((x) => x.price_date);
+
+  res.json({ latestByBrand, history, availableDates });
+});
+
+app.post('/api/fuel-prices', (req, res) => {
+  const b = req.body || {};
+  const priceDate = String(b.price_date || new Date().toISOString().slice(0, 10));
+  const brand = String(b.brand || 'PTT (ปตท.)').trim();
+  const dieselB7 = Number(b.diesel_b7 || 0);
+  const dieselPrem = Number(b.diesel_premium || 0);
+  if (!brand || dieselB7 <= 0) {
+    return res.status(400).json({ error: 'กรุณาระบุยี่ห้อปั๊มและราคาน้ำมันดีเซลให้ถูกต้อง' });
+  }
+  db.prepare(`
+    INSERT INTO daily_fuel_prices (price_date, brand, diesel_b7, diesel_premium, source, note, updated_by, updated_at)
+    VALUES (?, ?, ?, ?, 'manual', ?, ?, datetime('now', 'localtime'))
+    ON CONFLICT(price_date, brand) DO UPDATE SET
+      diesel_b7 = excluded.diesel_b7,
+      diesel_premium = excluded.diesel_premium,
+      source = 'manual',
+      note = excluded.note,
+      updated_by = excluded.updated_by,
+      updated_at = datetime('now', 'localtime')
+  `).run(priceDate, brand, dieselB7, dieselPrem, b.note || '', b.updated_by || 'ผู้ใช้งาน');
+  res.json({ ok: true });
+});
+
+app.post('/api/fuel-prices/sync-live', async (req, res) => {
+  const updatedBy = String(req.body?.updated_by || 'ดึงราคาสดอัตโนมัติ');
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const resp = await fetch('https://api.chnwt.dev/thai-oil-api/latest', { signal: controller.signal });
+    clearTimeout(timer);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    const stations = json?.response?.stations || {};
+    const apiDate = today;
+
+    const brandMap = [
+      ['ptt', 'PTT (ปตท.)'],
+      ['bcp', 'Bangchak (บางจาก)'],
+      ['ptg', 'PT (พีที)'],
+      ['shell', 'Shell (เชลล์)'],
+      ['caltex', 'Caltex (คาลเท็กซ์)'],
+      ['susco', 'Susco (ซัสโก้)']
+    ];
+
+    const upsert = db.prepare(`
+      INSERT INTO daily_fuel_prices (price_date, brand, diesel_b7, diesel_premium, source, note, updated_by, updated_at)
+      VALUES (?, ?, ?, ?, 'live_api', ?, ?, datetime('now', 'localtime'))
+      ON CONFLICT(price_date, brand) DO UPDATE SET
+        diesel_b7 = excluded.diesel_b7,
+        diesel_premium = excluded.diesel_premium,
+        source = 'live_api',
+        note = excluded.note,
+        updated_by = excluded.updated_by,
+        updated_at = datetime('now', 'localtime')
+    `);
+
+    let synced = 0;
+    for (const [key, label] of brandMap) {
+      const st = stations[key];
+      if (!st) continue;
+      const b7Raw = st.diesel_b7?.price || st.diesel?.price || st.diesel_b20?.price;
+      const premRaw = st.premium_diesel?.price || st.hi_premium_diesel_s?.price || st.vpower_diesel?.price || 0;
+      const b7 = parseFloat(b7Raw);
+      const prem = parseFloat(premRaw) || 0;
+      if (b7 > 0) {
+        upsert.run(apiDate, label, b7, prem, `อัปเดตสดจากประกาศราคาประเทศไทย (${json?.response?.date || apiDate})`, updatedBy);
+        synced++;
+      }
+    }
+    if (synced === 0) throw new Error('ไม่พบข้อมูลราคาน้ำมันดีเซลจากแหล่งข้อมูลภายนอก');
+    res.json({ ok: true, synced, date: apiDate, api_date: json?.response?.date || apiDate });
+  } catch (err) {
+    res.status(502).json({
+      error: `ไม่สามารถเชื่อมต่อแหล่งราคาน้ำมันสดได้ชั่วคราว (${err.message}) — สามารถกด "บันทึก/อัปเดตราคาเอง" ได้ทันที`
+    });
+  }
+});
+
+app.delete('/api/fuel-prices/:id', (req, res) => {
+  db.prepare('DELETE FROM daily_fuel_prices WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
 // Serve built frontend if exists
 const distPath = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {

@@ -437,6 +437,21 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_dept_req_to ON dept_requests(to_role, status);
     CREATE INDEX IF NOT EXISTS idx_dept_req_from ON dept_requests(from_role, status);
 
+    CREATE TABLE IF NOT EXISTS daily_fuel_prices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      price_date TEXT NOT NULL,
+      brand TEXT NOT NULL,
+      diesel_b7 REAL NOT NULL,
+      diesel_premium REAL DEFAULT 0,
+      source TEXT DEFAULT 'manual',
+      note TEXT DEFAULT '',
+      updated_by TEXT DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(price_date, brand)
+    );
+    CREATE INDEX IF NOT EXISTS idx_fuel_prices_date ON daily_fuel_prices(price_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_fuel_prices_brand ON daily_fuel_prices(brand);
+
     CREATE TABLE IF NOT EXISTS staff_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       staff_code TEXT UNIQUE NOT NULL,
