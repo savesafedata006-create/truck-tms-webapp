@@ -1765,95 +1765,169 @@ function diffDaysFromToday(dateStr) {
 }
 
 app.get('/api/alerts', (req, res) => {
-  const overdueBills = [];
-  const bnRows = db.prepare("SELECT * FROM documents WHERE doc_type = 'BN' AND status = 'รอชำระ' AND due_date != ''").all();
-  for (const b of bnRows) {
-    const daysLeft = diffDaysFromToday(b.due_date);
-    if (daysLeft !== null && daysLeft <= 7) {
-      overdueBills.push({
-        id: b.id,
-        doc_no: b.doc_no,
-        customer_name: b.customer_name,
-        due_date: b.due_date,
-        net_receivable: b.net_receivable,
-        days_left: daysLeft,
-        is_overdue: daysLeft < 0
-      });
-    }
-  }
-  overdueBills.sort((a, b) => a.days_left - b.days_left);
+  const role = String(req.query.role || 'admin');
 
-  const truckDocs = [];
-  const trucks = db.prepare('SELECT id, plate_head, tax_expiry, insurance_expiry, current_mileage, next_pm_mileage FROM trucks').all();
-  for (const t of trucks) {
-    const taxDays = diffDaysFromToday(t.tax_expiry);
-    if (taxDays !== null && taxDays <= 45) {
-      truckDocs.push({ id: `tax-${t.id}`, plate_head: t.plate_head, doc_label: 'ภาษีรถ / พรบ.', expiry_date: t.tax_expiry, days_left: taxDays });
-    }
-    const insDays = diffDaysFromToday(t.insurance_expiry);
-    if (insDays !== null && insDays <= 45) {
-      truckDocs.push({ id: `ins-${t.id}`, plate_head: t.plate_head, doc_label: 'ประกันภัยรถ', expiry_date: t.insurance_expiry, days_left: insDays });
-    }
-    const curKm = Number(t.current_mileage || 0);
-    const nextPm = Number(t.next_pm_mileage || 0);
-    if (nextPm > 0 && curKm >= nextPm - 1000) {
-      const kmLeft = nextPm - curKm;
-      truckDocs.push({
-        id: `pm-${t.id}`,
-        plate_head: t.plate_head,
-        doc_label: kmLeft <= 0 ? `ครบกำหนดเช็กระยะ/ถ่ายน้ำมันเครื่อง (เกิน ${Math.abs(kmLeft).toLocaleString()} กม.)` : `ใกล้เช็กระยะ PM (เหลือ ${kmLeft.toLocaleString()} กม.)`,
-        expiry_date: `เป้าหมาย ${nextPm.toLocaleString()} กม.`,
-        days_left: kmLeft <= 0 ? -1 : 3
-      });
-    }
-  }
-  // Drop Trailer Aging Alert (วางหาง Drop ที่ลูกค้าค้าง >= 2 วัน)
-  const dropTrailers = db.prepare("SELECT * FROM trailers WHERE status LIKE '%Drop%'").all();
-  for (const tr of dropTrailers) {
-    if (tr.drop_since_date) {
-      const diff = diffDaysFromToday(tr.drop_since_date);
-      if (diff !== null && diff <= -2) {
-        truckDocs.push({
-          id: `drop-${tr.id}`,
-          plate_head: `หาง ${tr.plate_tail}`,
-          doc_label: `วางจอด Drop ค้างที่ลูกค้า ${Math.abs(diff)} วันแล้ว (${tr.current_location || '-'})`,
-          expiry_date: `วางตั้งแต่ ${tr.drop_since_date}`,
-          days_left: diff
+  const overdueBills = [];
+  if (role === 'admin' || role === 'accounting') {
+    const bnRows = db.prepare("SELECT * FROM documents WHERE doc_type = 'BN' AND status = 'รอชำระ' AND due_date != ''").all();
+    for (const b of bnRows) {
+      const daysLeft = diffDaysFromToday(b.due_date);
+      if (daysLeft !== null && daysLeft <= 7) {
+        overdueBills.push({
+          id: b.id,
+          doc_no: b.doc_no,
+          customer_name: b.customer_name,
+          due_date: b.due_date,
+          net_receivable: b.net_receivable,
+          days_left: daysLeft,
+          is_overdue: daysLeft < 0
         });
       }
     }
+    overdueBills.sort((a, b) => a.days_left - b.days_left);
   }
-  truckDocs.sort((a, b) => a.days_left - b.days_left);
+
+  const truckDocs = [];
+  if (role === 'admin' || role === 'dispatcher') {
+    const trucks = db.prepare('SELECT id, plate_head, tax_expiry, insurance_expiry, current_mileage, next_pm_mileage FROM trucks').all();
+    for (const t of trucks) {
+      const taxDays = diffDaysFromToday(t.tax_expiry);
+      if (taxDays !== null && taxDays <= 45) {
+        truckDocs.push({ id: `tax-${t.id}`, plate_head: t.plate_head, doc_label: 'ภาษีรถ / พรบ.', expiry_date: t.tax_expiry, days_left: taxDays });
+      }
+      const insDays = diffDaysFromToday(t.insurance_expiry);
+      if (insDays !== null && insDays <= 45) {
+        truckDocs.push({ id: `ins-${t.id}`, plate_head: t.plate_head, doc_label: 'ประกันภัยรถ', expiry_date: t.insurance_expiry, days_left: insDays });
+      }
+      const curKm = Number(t.current_mileage || 0);
+      const nextPm = Number(t.next_pm_mileage || 0);
+      if (nextPm > 0 && curKm >= nextPm - 1000) {
+        const kmLeft = nextPm - curKm;
+        truckDocs.push({
+          id: `pm-${t.id}`,
+          plate_head: t.plate_head,
+          doc_label: kmLeft <= 0 ? `ครบกำหนดเช็กระยะ/ถ่ายน้ำมันเครื่อง (เกิน ${Math.abs(kmLeft).toLocaleString()} กม.)` : `ใกล้เช็กระยะ PM (เหลือ ${kmLeft.toLocaleString()} กม.)`,
+          expiry_date: `เป้าหมาย ${nextPm.toLocaleString()} กม.`,
+          days_left: kmLeft <= 0 ? -1 : 3
+        });
+      }
+    }
+    const dropTrailers = db.prepare("SELECT * FROM trailers WHERE status LIKE '%Drop%'").all();
+    for (const tr of dropTrailers) {
+      if (tr.drop_since_date) {
+        const diff = diffDaysFromToday(tr.drop_since_date);
+        if (diff !== null && diff <= -2) {
+          truckDocs.push({
+            id: `drop-${tr.id}`,
+            plate_head: `หาง ${tr.plate_tail}`,
+            doc_label: `วางจอด Drop ค้างที่ลูกค้า ${Math.abs(diff)} วันแล้ว (${tr.current_location || '-'})`,
+            expiry_date: `วางตั้งแต่ ${tr.drop_since_date}`,
+            days_left: diff
+          });
+        }
+      }
+    }
+    truckDocs.sort((a, b) => a.days_left - b.days_left);
+  }
 
   const driverDocs = [];
-  const drivers = db.prepare('SELECT id, name, license_type, license_expiry, id_card_expiry, port_pass_expiry FROM drivers').all();
-  for (const d of drivers) {
-    const licDays = diffDaysFromToday(d.license_expiry);
-    if (licDays !== null && licDays <= 45) {
-      driverDocs.push({ id: `lic-${d.id}`, name: d.name, doc_label: `ใบขับขี่ (${d.license_type})`, expiry_date: d.license_expiry, days_left: licDays });
+  if (role === 'admin' || role === 'dispatcher') {
+    const drivers = db.prepare("SELECT id, name, license_type, license_expiry, id_card_expiry, port_pass_expiry FROM drivers WHERE status != 'บัญชีดำ'").all();
+    for (const d of drivers) {
+      const licDays = diffDaysFromToday(d.license_expiry);
+      if (licDays !== null && licDays <= 45) {
+        driverDocs.push({ id: `lic-${d.id}`, name: d.name, doc_label: `ใบขับขี่ (${d.license_type})`, expiry_date: d.license_expiry, days_left: licDays });
+      }
+      const idDays = diffDaysFromToday(d.id_card_expiry);
+      if (idDays !== null && idDays <= 45) {
+        driverDocs.push({ id: `id-${d.id}`, name: d.name, doc_label: 'บัตรประชาชน', expiry_date: d.id_card_expiry, days_left: idDays });
+      }
+      const portDays = diffDaysFromToday(d.port_pass_expiry);
+      if (portDays !== null && portDays <= 45) {
+        driverDocs.push({ id: `port-${d.id}`, name: d.name, doc_label: 'บัตรผ่านท่า (Port Pass)', expiry_date: d.port_pass_expiry, days_left: portDays });
+      }
     }
-    const idDays = diffDaysFromToday(d.id_card_expiry);
-    if (idDays !== null && idDays <= 45) {
-      driverDocs.push({ id: `id-${d.id}`, name: d.name, doc_label: 'บัตรประชาชน', expiry_date: d.id_card_expiry, days_left: idDays });
-    }
-    const portDays = diffDaysFromToday(d.port_pass_expiry);
-    if (portDays !== null && portDays <= 45) {
-      driverDocs.push({ id: `port-${d.id}`, name: d.name, doc_label: 'บัตรผ่านท่า (Port Pass)', expiry_date: d.port_pass_expiry, days_left: portDays });
-    }
+    driverDocs.sort((a, b) => a.days_left - b.days_left);
   }
-  driverDocs.sort((a, b) => a.days_left - b.days_left);
 
   const salesFollowups = [];
-  const leads = db.prepare("SELECT id, company_name, contact_name, next_followup_date, stage FROM sales_leads WHERE stage NOT IN ('ปิดดีลได้งาน (Won)', 'ไม่ผ่าน (Lost)') AND next_followup_date != ''").all();
-  for (const l of leads) {
-    const daysLeft = diffDaysFromToday(l.next_followup_date);
-    if (daysLeft !== null && daysLeft <= 0) {
-      salesFollowups.push({ id: l.id, company_name: l.company_name, contact_name: l.contact_name, due_date: l.next_followup_date, days_left: daysLeft });
+  if (role === 'admin' || role === 'sales') {
+    const leads = db.prepare("SELECT id, company_name, contact_name, next_followup_date, stage FROM sales_leads WHERE stage NOT IN ('ปิดดีลได้งาน (Won)', 'ไม่ผ่าน (Lost)') AND next_followup_date != ''").all();
+    for (const l of leads) {
+      const daysLeft = diffDaysFromToday(l.next_followup_date);
+      if (daysLeft !== null && daysLeft <= 0) {
+        salesFollowups.push({ id: l.id, company_name: l.company_name, contact_name: l.contact_name, due_date: l.next_followup_date, days_left: daysLeft });
+      }
     }
   }
 
-  const totalCount = overdueBills.length + truckDocs.length + driverDocs.length + salesFollowups.length;
-  res.json({ totalCount, overdueBills, truckDocs, driverDocs, salesFollowups });
+  const fuelOverAlerts = [];
+  if (role === 'admin' || role === 'fuel') {
+    const rows = db.prepare(`
+      SELECT j.id, j.job_no, j.job_date, j.route_name, j.std_fuel_liters, j.actual_fuel_liters, j.fuel_diff_liters,
+             t.plate_head, d.name as driver_name
+      FROM jobs j
+      LEFT JOIN trucks t ON j.truck_id = t.id
+      LEFT JOIN drivers d ON j.driver_id = d.id
+      WHERE j.status != 'ยกเลิก' AND j.fuel_diff_liters < -3
+      ORDER BY j.job_date DESC LIMIT 10
+    `).all();
+    fuelOverAlerts.push(...rows);
+  }
+
+  const pendingPodAlerts = [];
+  if (role === 'admin' || role === 'accounting') {
+    const rows = db.prepare(`
+      SELECT id, job_no, job_date, customer_name, route_name, total_revenue
+      FROM jobs
+      WHERE status != 'ยกเลิก' AND pod_received = 0
+      ORDER BY job_date ASC LIMIT 10
+    `).all();
+    pendingPodAlerts.push(...rows);
+  }
+
+  const itTicketAlerts = [];
+  if (role === 'admin' || role === 'it') {
+    try {
+      const rows = db.prepare(`
+        SELECT id, ticket_no, title, requester, priority, status
+        FROM it_tickets
+        WHERE status NOT IN ('แก้ไขแล้ว', 'ปิดงาน')
+        ORDER BY id DESC LIMIT 10
+      `).all();
+      itTicketAlerts.push(...rows);
+    } catch {}
+  }
+
+  let deptRequests = [];
+  try {
+    deptRequests = role === 'admin'
+      ? db.prepare("SELECT id, req_no, from_role, to_role, subject, priority FROM dept_requests WHERE status = 'pending' ORDER BY id DESC LIMIT 10").all()
+      : db.prepare("SELECT id, req_no, from_role, to_role, subject, priority FROM dept_requests WHERE status = 'pending' AND to_role = ? ORDER BY id DESC LIMIT 10").all(role);
+  } catch {}
+
+  const totalCount =
+    overdueBills.length +
+    truckDocs.length +
+    driverDocs.length +
+    salesFollowups.length +
+    fuelOverAlerts.length +
+    pendingPodAlerts.length +
+    itTicketAlerts.length +
+    deptRequests.length;
+
+  res.json({
+    role,
+    totalCount,
+    overdueBills,
+    truckDocs,
+    driverDocs,
+    salesFollowups,
+    fuelOverAlerts,
+    pendingPodAlerts,
+    itTicketAlerts,
+    deptRequests
+  });
 });
 
 // ---------------- RECEIPT SCANNER & EXPENSES ----------------

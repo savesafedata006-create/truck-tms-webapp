@@ -340,7 +340,7 @@ export default function App() {
         api('/api/fuel-rates'),
         api(`/api/payroll?month=${encodeURIComponent(month)}&onlyPod=${onlyPod ? '1' : '0'}`),
         api('/api/maintenance'),
-        api('/api/alerts'),
+        api(`/api/alerts?role=${encodeURIComponent(role)}`),
         api(`/api/dept-requests?role=${encodeURIComponent(role)}`).catch(() => ({ pendingIncomingCount: 0 }))
       ]);
       setDashboard(dashRes);
@@ -362,7 +362,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to load TMS data:', err);
     }
-  }, [month, onlyPod, hasAutoOpened]);
+  }, [month, onlyPod, hasAutoOpened, role]);
 
   useEffect(() => {
     if (currentUser) loadAll();
@@ -1122,12 +1122,13 @@ export default function App() {
       {/* Non-Blocking Toast Notifications (Sonner Standard) */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      {/* Automatic Smart Alert Popup */}
+      {/* Automatic Smart Alert Popup (Role-Aware per Department) */}
       <AlertPopupModal
         alerts={alerts}
         open={alertModalOpen}
         onClose={() => setAlertModalOpen(false)}
         onJump={setActiveTab}
+        roleLabel={activeRoleCfg.label}
       />
 
       {/* Registered Staff Users Manager (Admin Only) */}
