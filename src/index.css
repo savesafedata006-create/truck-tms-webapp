@@ -71,6 +71,20 @@
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.12);
 }
 
+/* Adaptive Multi-Device Layout Rules (Phone / iPad Tablet / Desktop) */
+[data-device="mobile"] main {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+/* Tablet / iPad Touch Ergonomics (768px - 1279px) */
+[data-device="tablet"] button {
+  min-height: 36px;
+}
+[data-device="tablet"] .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Native Mobile UX Polish (Apple HIG + Material Design 3) */
 @media (max-width: 768px) {
   html, body {

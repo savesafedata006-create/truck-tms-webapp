@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus
+  LayoutDashboard, ClipboardList, Send, Briefcase, FolderCheck, Box, MapPin, Fuel, ScanLine, Wallet, FileSignature, Receipt, Printer, Award, Database, BookOpen, Truck, Calendar, Bell, ShieldCheck, Lock, History, CalendarClock, TrendingUp, LogOut, Users, Server, Menu, X, Search, PanelLeftClose, PanelLeftOpen, Rows3, Wifi, WifiOff, ChevronRight, ChevronDown, Star, Plus, Smartphone, Tablet, Monitor
 } from 'lucide-react';
 import { api } from './api.js';
+import useDeviceMode from './hooks/useDeviceMode.js';
 import CommandPalette from './components/CommandPalette.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
 import DashboardTab from './components/DashboardTab.jsx';
@@ -88,10 +89,12 @@ export default function App() {
       return saved ? JSON.parse(saved) : null;
     } catch { return null; }
   });
+  const device = useDeviceMode();
   const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('tms_sidebar_collapsed') === '1');
+  const [sidebarOverride, setSidebarOverride] = useState(null); // null = auto-adapt by device (iPad Rail / Desktop Full)
+  const sidebarCollapsed = sidebarOverride !== null ? sidebarOverride : device.mode === 'tablet';
   const [density, setDensity] = useState(() => localStorage.getItem('tms_density') || 'standard');
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState([]);
@@ -143,12 +146,23 @@ export default function App() {
   }, [pushToast]);
 
   const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('tms_sidebar_collapsed', next ? '1' : '0');
-      return next;
+    setSidebarOverride((prev) => {
+      const current = prev !== null ? prev : device.mode === 'tablet';
+      return !current;
     });
-  }, []);
+  }, [device.mode]);
+
+  // Reset manual sidebar override when device class changes (e.g., iPad rotation or window resize)
+  useEffect(() => {
+    setSidebarOverride(null);
+  }, [device.mode]);
+
+  const deviceMeta = device.mode === 'mobile'
+    ? { label: 'โหมดมือถือ (Auto)', Icon: Smartphone }
+    : device.mode === 'tablet'
+      ? { label: 'โหมด iPad / แท็บเล็ต (Auto)', Icon: Tablet }
+      : { label: 'โหมดคอมพิวเตอร์ (Auto)', Icon: Monitor };
+  const DeviceIcon = deviceMeta.Icon;
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -375,7 +389,7 @@ export default function App() {
   };
 
   return (
-    <div data-density={density} className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
+    <div data-density={density} data-device={device.mode} className="flex min-h-screen flex-col bg-slate-50 md:flex-row">
       {/* Desktop Collapsible Sidebar (Notion Pinned + Accordion Groups + Quick Filter) */}
       <aside className={`hidden md:flex shrink-0 flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 border-r border-slate-800/80 shadow-xl transition-all duration-200 ${sidebarCollapsed ? 'md:w-[74px]' : 'md:w-72'}`}>
         <div className={`flex items-center border-b border-slate-800/80 py-4 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
@@ -758,10 +772,14 @@ export default function App() {
                         <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-700">{currentUser.staff_code}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">{activeRoleCfg.label}</div>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-bold">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                           {isOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
                           {isOnline ? 'Cloud Online' : 'Offline'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-blue-700">
+                          <DeviceIcon className="h-2.5 w-2.5" />
+                          {deviceMeta.label}
                         </span>
                       </div>
                     </div>
@@ -811,7 +829,7 @@ export default function App() {
           </div>
         </header>
 
-        <main key={activeTab} className="animate-fade-up mx-auto max-w-7xl p-4 pb-24 md:p-6 md:pb-8">
+        <main key={activeTab} className="animate-fade-up mx-auto w-full max-w-[1440px] p-3 pb-24 sm:p-4 md:p-5 md:pb-8 xl:p-6">
           {activeTab === 'dashboard' && (
             <DashboardTab data={dashboard} month={month} onNavigate={setActiveTab} />
           )}
