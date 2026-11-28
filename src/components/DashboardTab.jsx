@@ -1,12 +1,16 @@
 import React from 'react';
 import {
-  TrendingUp, Fuel, Users, Truck, AlertTriangle, FileWarning, CheckCircle2, Download
+  TrendingUp, Fuel, Users, Truck, AlertTriangle, FileWarning, CheckCircle2, Download, Plus, CalendarClock, Receipt, ScanLine
 } from 'lucide-react';
 import { fmtMoney, fmtNum } from '../api.js';
 
 export default function DashboardTab({ data, month, onNavigate }) {
   if (!data) {
-    return <div className="p-8 text-center text-slate-400">กำลังโหลดข้อมูลภาพรวม...</div>;
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 animate-pulse">
+        {[1, 2, 3, 4].map((i) => <div key={i} className="h-32 rounded-2xl bg-slate-200/70" />)}
+      </div>
+    );
   }
 
   const { summary, truckAlerts, driverAlerts, fuelOverJobs, truckPerformance } = data;
@@ -21,46 +25,83 @@ export default function DashboardTab({ data, month, onNavigate }) {
       value: `฿${fmtMoney(summary.total_revenue)}`,
       sub: `${summary.total_jobs} เที่ยววิ่ง (กำลังวิ่ง ${summary.active_jobs})`,
       icon: TrendingUp,
-      color: 'bg-blue-600'
+      grad: 'from-blue-600 to-indigo-600',
+      ring: 'border-blue-100'
     },
     {
       label: 'ค่าน้ำมันจริงทั้งหมด',
       value: `฿${fmtMoney(summary.total_fuel_cost)}`,
       sub: `เติมจริง ${fmtNum(summary.total_actual_fuel)} ลิตร / เกณฑ์ ${fmtNum(summary.total_std_fuel)} ลิตร`,
       icon: Fuel,
-      color: 'bg-amber-500'
+      grad: 'from-amber-500 to-orange-500',
+      ring: 'border-amber-100'
     },
     {
       label: 'ค่าเที่ยว + เบี้ยเลี้ยง + โบนัส',
       value: `฿${fmtMoney(summary.total_driver_cost)}`,
       sub: `ค้างส่งเอกสาร POD ${summary.pending_pod} เที่ยว`,
       icon: Users,
-      color: 'bg-indigo-600'
+      grad: 'from-indigo-600 to-violet-600',
+      ring: 'border-indigo-100'
     },
     {
       label: 'กำไรขั้นต้น (จากเที่ยววิ่ง)',
       value: `฿${fmtMoney(summary.total_profit)}`,
-      sub: `อัตรากำไร ${profitMargin}% | หักซ่อมบำรุงแล้ว ฿${fmtMoney(netAfterMaint)}`,
+      sub: `Margin ${profitMargin}% • หักซ่อมแล้ว ฿${fmtMoney(netAfterMaint)}`,
       icon: CheckCircle2,
-      color: summary.total_profit >= 0 ? 'bg-emerald-600' : 'bg-rose-600'
+      grad: summary.total_profit >= 0 ? 'from-emerald-500 to-teal-600' : 'from-rose-500 to-red-600',
+      ring: summary.total_profit >= 0 ? 'border-emerald-100' : 'border-rose-100'
     }
+  ];
+
+  const quickActions = [
+    { id: 'jobs', label: 'เปิดใบงานใหม่', desc: 'จัดหัว+หาง / รถร่วม', icon: Plus, style: 'from-blue-600 to-blue-700' },
+    { id: 'planning', label: 'วางแผน 24 ชม.', desc: '10 หัว:30 หาง / กะ', icon: CalendarClock, style: 'from-indigo-600 to-violet-700' },
+    { id: 'billing', label: 'วางบิล / 50 ทวิ', desc: 'พิมพ์ A4 / ล็อกงบ', icon: Receipt, style: 'from-emerald-600 to-teal-700' },
+    { id: 'scanner', label: 'สแกนบิล OCR', desc: 'ถ่ายสลิปปั๊ม/ซ่อม', icon: ScanLine, style: 'from-amber-500 to-orange-600' }
   ];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800">ภาพรวมการเดินรถและกำไรขาดทุน</h2>
-          <p className="text-sm text-slate-500">สรุปรายรับ ต้นทุนน้ำมัน ค่าเที่ยว และแจ้งเตือนสำคัญประจำงวด {month || 'ทั้งหมด'}</p>
+      {/* Executive Welcome Hero + Quick Actions */}
+      <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 p-5 sm:p-6 text-white shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-0.5 text-[11px] font-bold text-emerald-300">
+              ● Live Operations • งวด {month || 'ทั้งหมด'}
+            </div>
+            <h2 className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight">ศูนย์ควบคุมภาพรวมการเดินรถ & กำไรขาดทุน</h2>
+            <p className="text-xs sm:text-sm text-slate-300">สรุปรายรับ ต้นทุนน้ำมัน ค่าเที่ยว กำไรรายคัน และแจ้งเตือนเอกสารสำคัญแบบเรียลไทม์</p>
+          </div>
+          <a
+            href={`/api/export/jobs?month=${encodeURIComponent(month)}`}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 shadow-md transition"
+          >
+            <Download className="h-4 w-4" />
+            Export เที่ยววิ่ง (Excel)
+          </a>
         </div>
-        <a
-          href={`/api/export/jobs?month=${encodeURIComponent(month)}`}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
-        >
-          <Download className="h-4 w-4" />
-          Export รายงานเที่ยววิ่ง (Excel)
-        </a>
+
+        <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {quickActions.map((qa) => {
+            const Icon = qa.icon;
+            return (
+              <button
+                key={qa.id}
+                onClick={() => onNavigate(qa.id)}
+                className={`group flex items-center gap-3 rounded-2xl bg-gradient-to-br ${qa.style} p-3.5 text-left shadow-md border border-white/15 hover:-translate-y-0.5 hover:shadow-xl transition`}
+              >
+                <div className="rounded-xl bg-white/20 p-2.5 text-white group-hover:scale-105 transition">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-sm text-white truncate">{qa.label}</div>
+                  <div className="text-[11px] text-white/80 truncate">{qa.desc}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -68,17 +109,17 @@ export default function DashboardTab({ data, month, onNavigate }) {
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div key={c.label} className={`rounded-2xl border ${c.ring} bg-white p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition`}>
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">{c.label}</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">{c.value}</p>
+                  <p className="text-xs font-semibold text-slate-500">{c.label}</p>
+                  <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">{c.value}</p>
                 </div>
-                <div className={`rounded-lg p-2.5 text-white ${c.color}`}>
+                <div className={`rounded-xl bg-gradient-to-br ${c.grad} p-2.5 text-white shadow-sm`}>
                   <Icon className="h-5 w-5" />
                 </div>
               </div>
-              <p className="mt-3 text-xs text-slate-500">{c.sub}</p>
+              <p className="mt-3 text-xs font-medium text-slate-500">{c.sub}</p>
             </div>
           );
         })}

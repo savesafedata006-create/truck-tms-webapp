@@ -146,17 +146,20 @@ export default function PortalLoginScreen({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-8">
+    <div className="portal-mesh min-h-screen text-slate-100 flex flex-col justify-between p-4 sm:p-8">
       {/* Top Brand Header */}
-      <div className="mx-auto w-full max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="mx-auto w-full max-w-6xl animate-fade-up">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 px-5 py-4 backdrop-blur-md shadow-xl">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/30">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-1 ring-white/20">
               <Truck className="h-7 w-7" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Truck TMS — ระบบบริหารงานขนส่งรถหัวลาก</h1>
-              <p className="text-xs sm:text-sm text-slate-400">กรุณาเลือกแผนก / ฝ่ายงานที่ต้องการเข้าใช้งาน แล้วกรอกรหัสพนักงานหรือรหัสผ่าน</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Truck TMS</h1>
+                <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">ENTERPRISE CLOUD</span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">ระบบบริหารงานขนส่งรถหัวลาก ครบ 6 ฝ่าย • เลือกแผนกที่ต้องการเข้าใช้งานด้านล่าง</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -233,18 +236,19 @@ export default function PortalLoginScreen({ onLoginSuccess }) {
                     key={dept.role}
                     type="button"
                     onClick={() => handleSelectDept(dept)}
-                    className={`group text-left rounded-2xl bg-gradient-to-br ${dept.color} p-6 shadow-xl border border-white/10 hover:scale-[1.02] hover:border-white/30 transition-all duration-150 flex flex-col justify-between min-h-[195px]`}
+                    className={`group relative overflow-hidden text-left rounded-3xl bg-gradient-to-br ${dept.color} p-6 shadow-xl border border-white/15 hover:-translate-y-1 hover:shadow-2xl hover:border-white/35 transition-all duration-200 flex flex-col justify-between min-h-[200px]`}
                   >
-                    <div>
+                    <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-2xl group-hover:bg-white/20 transition" />
+                    <div className="relative">
                       <div className="flex items-center justify-between">
-                        <div className="rounded-xl bg-white/15 p-3 text-white">
+                        <div className="rounded-2xl bg-white/15 backdrop-blur-xs p-3 text-white ring-1 ring-white/20 group-hover:scale-105 transition">
                           <Icon className="h-6 w-6" />
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${dept.badge}`}>
-                          คลิกเพื่อเข้าฝ่ายนี้ →
+                        <span className={`rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-xs ${dept.badge}`}>
+                          เข้าฝ่ายนี้ →
                         </span>
                       </div>
-                      <h3 className="mt-4 text-lg font-extrabold text-white">{dept.title}</h3>
+                      <h3 className="mt-4 text-lg font-extrabold text-white tracking-tight">{dept.title}</h3>
                       <div className="text-[11px] font-semibold text-white/70">{dept.subtitle}</div>
                       <p className="mt-2 text-xs leading-relaxed text-white/85">{dept.desc}</p>
                     </div>
