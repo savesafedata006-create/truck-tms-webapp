@@ -1,0 +1,880 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Briefcase,
+  Plus,
+  Save,
+  Trash2,
+  Edit3,
+  X,
+  Printer,
+  ArrowRightCircle,
+  TrendingUp,
+  CheckCircle2,
+  Phone,
+  MapPin,
+  BellRing,
+  Calculator,
+} from "lucide-react";
+import { useTMS } from "@/components/TMSProvider";
+import {
+  JOB_TYPES,
+  SALES_STAGES,
+  type JobType,
+  type SalesLead,
+  type SalesStage,
+} from "@/types/tms";
+import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
+
+const EMPTY_FORM = {
+  companyName: "",
+  contactPerson: "",
+  phone: "",
+  jobType: "Export" as JobType,
+  pickupYard: "",
+  loadingPlace: "",
+  returnYard: "",
+  containerSpec: "40' HC",
+  monthlyVolume: 10,
+  quotedRate: 7000,
+  estimatedCost: 5000,
+  nextFollowUpDate: "",
+  lostReason: "",
+  creditTermDays: 30,
+  stage: "ลูกค้าใหม่" as SalesStage,
+  ownerName: "",
+  note: "",
+  internalNote: "",
+};
+
+export default function SalesPipelinePage() {
+  const router = useRouter();
+  const {
+    state,
+    ready,
+    saveSalesLead,
+    deleteSalesLead,
+    convertLeadToBooking,
+  } = useTMS();
+
+  const [now, setNow] = useState("");
+  const [stageFilter, setStageFilter] = useState<"ALL" | SalesStage>("ALL");
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<SalesLead | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [quotePreview, setQuotePreview] = useState<SalesLead | null>(null);
+
+  useEffect(() => {
+    setNow(todayISO());
+  }, []);
+
+  const leads = useMemo(() => state.salesLeads || [], [state.salesLeads]);
+
+  const filtered = useMemo(() => {
+    if (stageFilter === "ALL") return leads;
+    return leads.filter((l) => l.stage === stageFilter);
+  }, [leads, stageFilter]);
+
+  const stats = useMemo(() => {
+    const active = leads.filter(
+      (l) => l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน"
+    );
+    const won = leads.filter((l) => l.stage === "ปิดดีลได้งาน");
+    const monthlyPotential = active.reduce(
+      (sum, l) => sum + Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1),
+      0
+    );
+    const dueToday = active.filter(
+      (l) => Boolean(l.nextFollowUpDate) && Boolean(now) && (l.nextFollowUpDate || "") <= now
+    ).length;
+    return {
+      total: leads.length,
+      activeCount: active.length,
+      wonCount: won.length,
+      monthlyPotential,
+      dueToday,
+    };
+  }, [leads, now]);
+
+  const openNew = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+  };
+
+  const openEdit = (l: SalesLead) => {
+    setEditing(l);
+    setForm({
+      companyName: l.companyName,
+      contactPerson: l.contactPerson || "",
+      phone: l.phone || "",
+      jobType: l.jobType,
+      pickupYard: l.pickupYard || "",
+      loadingPlace: l.loadingPlace || "",
+      returnYard: l.returnYard || "",
+      containerSpec: l.containerSpec || "",
+      monthlyVolume: l.monthlyVolume ?? 10,
+      quotedRate: l.quotedRate ?? 0,
+      estimatedCost: l.estimatedCost ?? 0,
+      nextFollowUpDate: l.nextFollowUpDate || "",
+      lostReason: l.lostReason || "",
+      creditTermDays: l.creditTermDays ?? 30,
+      stage: l.stage,
+      ownerName: l.ownerName || "",
+      note: l.note || "",
+      internalNote: l.internalNote || "",
+    });
+    setShowForm(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.companyName.trim()) return;
+    saveSalesLead(
+      {
+        ...form,
+        companyName: form.companyName.trim(),
+        monthlyVolume: Number(form.monthlyVolume) || 1,
+        quotedRate: Number(form.quotedRate) || 0,
+        estimatedCost: Number(form.estimatedCost) || 0,
+        nextFollowUpDate: form.nextFollowUpDate || undefined,
+        lostReason: form.lostReason.trim() || undefined,
+        creditTermDays: Number(form.creditTermDays) || 30,
+      },
+      editing?.id
+    );
+    setShowForm(false);
+    setEditing(null);
+  };
+
+  if (!ready) {
+    return (
+      <div className="py-16 text-center text-slate-500 text-sm">
+        กำลังโหลดข้อมูลฝ่ายขาย...
+      </div>
+    );
+  }
+
+  const inputCls =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20";
+  const labelCls = "block text-xs font-semibold text-slate-700 mb-1";
+
+  return (
+    <div className="space-y-5">
+      <div className={quotePreview ? "no-print space-y-5" : "space-y-5"}>
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              ฝ่ายขาย & ใบเสนอราคา (Sales Pipeline)
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              รับโจทย์ลูกค้า ออกใบเสนอราคา A4 และกดส่งต่อเปิดบุ๊กกิ้งให้ฝ่ายจัดรถทำงานต่อได้ใน 1 คลิก
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            เพิ่มลูกค้าเป้าหมาย / ใบเสนอราคา
+          </button>
+        </div>
+
+        {/* KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>ดีลกำลังติดตาม</span>
+              <Briefcase className="h-4 w-4 text-cyan-700" />
+            </div>
+            <div className="text-2xl font-bold text-slate-900 mt-1">
+              {stats.activeCount}{" "}
+              <span className="text-xs font-normal text-slate-500">
+                / {stats.total} ราย
+              </span>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>ต้องโทร / ทักตามวันนี้</span>
+              <BellRing className="h-4 w-4 text-rose-600" />
+            </div>
+            <div
+              className={`text-2xl font-bold mt-1 ${
+                stats.dueToday > 0 ? "text-rose-700" : "text-slate-900"
+              }`}
+            >
+              {stats.dueToday}{" "}
+              <span className="text-xs font-normal text-slate-500">ราย</span>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>มูลค่าโอกาสขายต่อเดือน</span>
+              <TrendingUp className="h-4 w-4 text-amber-600" />
+            </div>
+            <div className="text-xl font-bold text-amber-700 mt-1">
+              ฿{formatMoney(stats.monthlyPotential)}
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>ปิดดีลได้งานแล้ว</span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="text-2xl font-bold text-emerald-700 mt-1">
+              {stats.wonCount}{" "}
+              <span className="text-xs font-normal text-slate-500">ราย</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Add / Edit Form */}
+        {showForm && (
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-2xl border border-cyan-200 p-5 md:p-6 shadow-sm space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold text-slate-900">
+                {editing
+                  ? `แก้ไขใบเสนอราคา ${editing.quoteNo}`
+                  : "สร้างรายการขาย / ใบเสนอราคาใหม่"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>ชื่อบริษัทลูกค้า *</label>
+                <input
+                  required
+                  className={inputCls}
+                  value={form.companyName}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, companyName: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>สถานะงานขาย</label>
+                <select
+                  className={inputCls}
+                  value={form.stage}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      stage: e.target.value as SalesStage,
+                    }))
+                  }
+                >
+                  {SALES_STAGES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ผู้ติดต่อ</label>
+                <input
+                  className={inputCls}
+                  value={form.contactPerson}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, contactPerson: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>เบอร์โทรศัพท์</label>
+                <input
+                  type="tel"
+                  className={inputCls}
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, phone: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>เซลล์ผู้ดูแล</label>
+                <input
+                  className={inputCls}
+                  value={form.ownerName}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, ownerName: e.target.value }))
+                  }
+                  placeholder="เช่น เซลล์ก้อง"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ประเภทงาน</label>
+                <select
+                  className={inputCls}
+                  value={form.jobType}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, jobType: e.target.value as JobType }))
+                  }
+                >
+                  {JOB_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ลานรับตู้</label>
+                <input
+                  className={inputCls}
+                  value={form.pickupYard}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, pickupYard: e.target.value }))
+                  }
+                  placeholder="เช่น ลานลาดกระบัง (ICD)"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลานคืนตู้ / ท่าเรือ</label>
+                <input
+                  className={inputCls}
+                  value={form.returnYard}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, returnYard: e.target.value }))
+                  }
+                  placeholder="เช่น ท่าเรือแหลมฉบัง (LCB)"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>โรงงาน / จุดบรรจุ</label>
+                <input
+                  className={inputCls}
+                  value={form.loadingPlace}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, loadingPlace: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ขนาดตู้ / ประเภทสินค้า</label>
+                <input
+                  className={inputCls}
+                  value={form.containerSpec}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, containerSpec: e.target.value }))
+                  }
+                  placeholder="40' Reefer (-18°C)"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ปริมาณคาดการณ์ (ตู้/เดือน)</label>
+                <input
+                  type="number"
+                  min={1}
+                  className={inputCls}
+                  value={form.monthlyVolume}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      monthlyVolume: Number(e.target.value),
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ราคาเสนอค่าขนส่งต่อตู้ (บาท) *</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  step="50"
+                  className={inputCls}
+                  value={form.quotedRate}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      quotedRate: Number(e.target.value),
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>
+                  ต้นทุนประมาณการ/ตู้ (บาท — ไว้เช็กกำไร)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="50"
+                  className={inputCls}
+                  value={form.estimatedCost}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      estimatedCost: Number(e.target.value),
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>วันนัดโทร / ทัก LINE ติดตาม</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.nextFollowUpDate}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, nextFollowUpDate: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>เครดิตเทอม (วัน)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className={inputCls}
+                  value={form.creditTermDays}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      creditTermDays: Number(e.target.value),
+                    }))
+                  }
+                />
+              </div>
+              {form.stage === "ไม่ผ่าน" && (
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>เหตุผลที่ปิดดีลไม่ผ่าน (Lost Reason)</label>
+                  <input
+                    className={inputCls}
+                    value={form.lostReason}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, lostReason: e.target.value }))
+                    }
+                    placeholder="เช่น แพงกว่าเจ้าเดิม 300 บ., ไม่มีรถตู้เย็น, เครดิตสั้น"
+                  />
+                </div>
+              )}
+              {form.quotedRate > 0 && form.estimatedCost > 0 && (
+                <div className="sm:col-span-2 lg:col-span-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs flex items-center justify-between flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <Calculator className="h-4 w-4 text-cyan-700" />
+                    ประมาณการกำไรต่อตู้:{" "}
+                    <strong
+                      className={
+                        form.quotedRate - form.estimatedCost >= 0
+                          ? "text-emerald-700"
+                          : "text-rose-600"
+                      }
+                    >
+                      ฿{formatMoney(form.quotedRate - form.estimatedCost)} (
+                      {(
+                        ((form.quotedRate - form.estimatedCost) /
+                          form.quotedRate) *
+                        100
+                      ).toFixed(1)}
+                      %)
+                    </strong>
+                  </span>
+                  <Link
+                    href="/fuel-pricing"
+                    className="text-[#195c72] font-semibold hover:underline"
+                  >
+                    คำนวณต้นทุนน้ำมันละเอียด →
+                  </Link>
+                </div>
+              )}
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>
+                  เงื่อนไขเสนอราคาลูกค้า (แสดงบนใบเสนอราคา A4)
+                </label>
+                <textarea
+                  rows={2}
+                  className={inputCls}
+                  value={form.note}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, note: e.target.value }))
+                  }
+                  placeholder="เช่น ค่าผ่านท่า/ยกตู้เบิกตามบิลจริง, ฟรีเวลารอโหลด 4 ชม."
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>
+                  โน้ตภายในบริษัท (เฉพาะทีมงาน — ไม่แสดงบนใบเสนอราคาลูกค้า)
+                </label>
+                <textarea
+                  rows={2}
+                  className={inputCls}
+                  value={form.internalNote}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, internalNote: e.target.value }))
+                  }
+                  placeholder="เช่น ต้นทุนจริง, ราคาคู่แข่ง, บันทึกการต่อรองภายใน"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold"
+              >
+                <Save className="h-4 w-4" />
+                บันทึกใบเสนอราคา
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Stage Filter */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(["ALL", ...SALES_STAGES] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStageFilter(st)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                stageFilter === st
+                  ? "bg-[#195c72] text-white border-[#195c72]"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {st === "ALL" ? "ทั้งหมด" : st}
+            </button>
+          ))}
+        </div>
+
+        {/* Lead Cards */}
+        <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              ไม่มีรายการขายในสถานะนี้
+            </div>
+          ) : (
+            filtered.map((l) => (
+              <div
+                key={l.id}
+                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {l.quoteNo}
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                        {l.jobType}
+                      </span>
+                      <select
+                        aria-label="เปลี่ยนสถานะงานขาย"
+                        value={l.stage}
+                        onChange={(e) => {
+                          const { id: _id, quoteNo: _q, createdAt: _c, ...rest } = l;
+                          void _id;
+                          void _q;
+                          void _c;
+                          saveSalesLead(
+                            { ...rest, stage: e.target.value as SalesStage },
+                            l.id
+                          );
+                        }}
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold border cursor-pointer focus:outline-none ${
+                          l.stage === "ปิดดีลได้งาน"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : l.stage === "ไม่ผ่าน"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        {SALES_STAGES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                      {l.nextFollowUpDate &&
+                        l.stage !== "ปิดดีลได้งาน" &&
+                        l.stage !== "ไม่ผ่าน" && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                              now && l.nextFollowUpDate <= now
+                                ? "bg-rose-100 text-rose-800 border-rose-300"
+                                : "bg-sky-50 text-sky-700 border-sky-200"
+                            }`}
+                          >
+                            <BellRing className="h-3 w-3" />
+                            {now && l.nextFollowUpDate <= now
+                              ? `ต้องตามวันนี้! (${formatThaiDate(l.nextFollowUpDate)})`
+                              : `นัดตาม ${formatThaiDate(l.nextFollowUpDate)}`}
+                          </span>
+                        )}
+                      {l.ownerName && (
+                        <span className="text-xs text-slate-500">
+                          เซลล์: {l.ownerName}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {l.companyName}
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setQuotePreview(l)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      ใบเสนอราคา A4
+                    </button>
+                    {l.convertedBookingId ? (
+                      <Link
+                        href={`/bookings/${encodeURIComponent(l.convertedBookingId)}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
+                      >
+                        ✓ เปิดบุ๊กกิ้งแล้ว ({l.convertedBookingId})
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `ยืนยันปิดดีลและส่งต่อ "${l.companyName}" ไปเปิดบุ๊กกิ้งให้ฝ่ายจัดรถทันทีใช่ไหม?`
+                            )
+                          ) {
+                            const bkId = convertLeadToBooking(l.id);
+                            if (bkId) {
+                              router.push(`/bookings/${encodeURIComponent(bkId)}`);
+                            }
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        <ArrowRightCircle className="h-3.5 w-3.5" />
+                        ปิดดีล & ส่งเปิดบุ๊กกิ้ง
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openEdit(l)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      แก้ไข
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm(`ลบรายการขาย "${l.companyName}" ใช่ไหม?`)) {
+                          deleteSalesLead(l.id);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                  <div className="space-y-1">
+                    <div className="font-semibold text-slate-800 flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5 text-cyan-700" />
+                      ผู้ติดต่อ
+                    </div>
+                    <div>{l.contactPerson || "—"}</div>
+                    <div>โทร: {l.phone || "—"}</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-semibold text-slate-800 flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-cyan-700" />
+                      เส้นทาง & สเปกตู้
+                    </div>
+                    <div>
+                      {[l.pickupYard, l.loadingPlace, l.returnYard]
+                        .filter(Boolean)
+                        .join(" → ") || "—"}
+                    </div>
+                    <div>สเปก: {l.containerSpec || "—"}</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-semibold text-slate-800">
+                      ราคาเสนอ & เครดิต
+                    </div>
+                    <div className="text-sm font-bold text-[#195c72]">
+                      ฿{formatMoney(l.quotedRate)} / ตู้
+                    </div>
+                    {l.estimatedCost ? (
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          l.quotedRate - l.estimatedCost >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-600"
+                        }`}
+                      >
+                        กำไรคาดการณ์ ฿{formatMoney(l.quotedRate - l.estimatedCost)} (
+                        {(
+                          ((l.quotedRate - l.estimatedCost) /
+                            Math.max(l.quotedRate, 1)) *
+                          100
+                        ).toFixed(0)}
+                        %)
+                      </div>
+                    ) : null}
+                    <div>
+                      ~{l.monthlyVolume || 1} ตู้/เดือน · เครดิต{" "}
+                      {l.creditTermDays ?? 30} วัน
+                    </div>
+                  </div>
+                </div>
+
+                {l.note && (
+                  <div className="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2">
+                    เงื่อนไขเสนอราคา: {l.note}
+                  </div>
+                )}
+                {l.internalNote && (
+                  <div className="text-xs text-amber-900 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-2">
+                    🔒 โน้ตภายใน (ไม่โชว์บนใบเสนอราคา): {l.internalNote}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* A4 Quotation Preview Modal */}
+      {quotePreview && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:block">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
+            <div className="no-print px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="font-bold text-slate-900 text-sm">
+                พรีวิวใบเสนอราคา {quotePreview.quoteNo} (A4)
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#195c72] text-white text-xs font-semibold"
+                >
+                  <Printer className="h-4 w-4" />
+                  สั่งพิมพ์ A4 / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuotePreview(null)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5">
+              <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
+                <div>
+                  <div className="text-xs font-semibold text-slate-600">
+                    บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด
+                  </div>
+                  <h2 className="text-2xl font-bold">ใบเสนอราคาค่าขนส่ง (QUOTATION)</h2>
+                </div>
+                <div className="text-right text-xs">
+                  <div className="font-bold text-sm">{quotePreview.quoteNo}</div>
+                  <div>วันที่: {formatThaiDate(quotePreview.createdAt)}</div>
+                  <div>ยืนราคา: 30 วัน</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-xs border border-slate-300 rounded-lg p-3">
+                <div>
+                  <div><strong>เรียน:</strong> {quotePreview.companyName}</div>
+                  <div><strong>ผู้ติดต่อ:</strong> {quotePreview.contactPerson || "—"}</div>
+                  <div><strong>โทร:</strong> {quotePreview.phone || "—"}</div>
+                </div>
+                <div>
+                  <div><strong>ประเภทงาน:</strong> {quotePreview.jobType}</div>
+                  <div><strong>เครดิตเทอม:</strong> {quotePreview.creditTermDays ?? 30} วัน</div>
+                  <div><strong>ผู้เสนอราคา:</strong> {quotePreview.ownerName || "ฝ่ายขาย"}</div>
+                </div>
+              </div>
+
+              <table className="w-full border-collapse border border-slate-800 text-xs">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-800">
+                    <th className="p-2 text-left border-r border-slate-400">รายการขนส่ง & เส้นทาง</th>
+                    <th className="p-2 text-center border-r border-slate-400 w-28">ประเภทตู้</th>
+                    <th className="p-2 text-right w-36">อัตราค่าขนส่ง (บาท/ตู้)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="p-3 border-r border-slate-400">
+                      <div className="font-semibold">
+                        ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
+                      </div>
+                      <div className="text-slate-600 mt-1">
+                        เส้นทาง:{" "}
+                        {[
+                          quotePreview.pickupYard,
+                          quotePreview.loadingPlace,
+                          quotePreview.returnYard,
+                        ]
+                          .filter(Boolean)
+                          .join(" → ") || "ตามตกลง"}
+                      </div>
+                    </td>
+                    <td className="p-3 text-center border-r border-slate-400">
+                      {quotePreview.containerSpec || "40'"}
+                    </td>
+                    <td className="p-3 text-right font-bold text-sm">
+                      ฿{formatMoney(quotePreview.quotedRate)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className="text-xs border border-slate-300 rounded-lg p-3 space-y-1">
+                <div className="font-bold">เงื่อนไขการให้บริการและภาษี:</div>
+                <div>• ค่าขนส่งในประเทศได้รับยกเว้นภาษีมูลค่าเพิ่ม (VAT 0%) และหักภาษี ณ ที่จ่าย 1% (50 ทวิ)</div>
+                <div>• ค่าผ่านท่า, ค่ายกตู้, ค่าคืนตู้ และค่าใช้จ่ายหน้าท่าเรือ เรียกเก็บตามใบเสร็จตัวจริงแยกต่างหาก</div>
+                {quotePreview.note && <div>• หมายเหตุเพิ่มเติม: {quotePreview.note}</div>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-12 pt-10 text-center text-xs">
+                <div>
+                  <div className="border-b border-slate-400 h-10 mb-1.5" />
+                  ผู้เสนอราคา ({quotePreview.ownerName || "ฝ่ายขาย"})
+                </div>
+                <div>
+                  <div className="border-b border-slate-400 h-10 mb-1.5" />
+                  ผู้อนุมัติสั่งจ้าง ({quotePreview.companyName})
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

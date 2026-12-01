@@ -1,0 +1,656 @@
+export type MasterKind =
+  | "drivers"
+  | "vehicles"
+  | "customers"
+  | "loading"
+  | "pickup"
+  | "returns";
+
+export type DriverStatus = "พร้อมวิ่งงาน" | "ลาหยุด" | "พักงาน" | "ลาออก";
+export type DriverLicenseType = "ท.3 (รถพ่วง/หัวลาก)" | "ท.4 (วัตถุอันตราย)" | "ท.2 (รถบรรทุก)";
+
+export type VehicleStatus =
+  | "พร้อมใช้งาน"
+  | "กำลังวิ่ง"
+  | "วาง Drop หน้างาน"
+  | "ซ่อมบำรุง"
+  | "งดใช้";
+
+export interface TireRecord {
+  position: string; // เช่น หน้าซ้าย (FL), เพลา 1 ซ้ายนอก (A1-LO), ยางอะไหล่
+  serialNo: string; // เบอร์ยาง / ซีเรียลยาง
+  brand: string; // ยี่ห้อ เช่น Bridgestone, Michelin, Otani
+  size: string; // ขนาดยาง เช่น 11R22.5
+  installedDate?: string; // วันที่ใส่ยาง
+  condition?: "ดี" | "พอใช้" | "ใกล้หมด/ควรเปลี่ยน";
+}
+
+export interface MasterEntry {
+  id: string;
+  name: string;
+  phone?: string;
+  // Driver-specific HR, License, Payroll & Emergency fields
+  employeeCode?: string;
+  nickname?: string;
+  idCardNo?: string;
+  lineId?: string;
+  driverStatus?: DriverStatus;
+  hireDate?: string;
+  assignedTractor?: string;
+  licenseType?: DriverLicenseType;
+  licenseNo?: string;
+  licenseExpiry?: string;
+  portPassNo?: string;
+  portPassExpiry?: string;
+  baseSalary?: number;
+  bankName?: string;
+  bankAccountNo?: string;
+  emergencyContact?: string;
+  emergencyPhone?: string;
+  guarantorName?: string;
+  guarantorPhone?: string;
+  note?: string;
+  // Vehicle (Tractor & Trailer) fields
+  vehicleType?: "หัวลาก" | "หางพ่วง";
+  plateNo?: string;
+  fleetCode?: string; // เบอร์ข้างรถ เช่น TR-01, TL-01
+  brandModel?: string; // ยี่ห้อ/รุ่น
+  chassisNo?: string; // เลขตัวถัง
+  engineNo?: string; // เลขเครื่อง (หัวลาก)
+  vehicleStatus?: VehicleStatus;
+  taxExpiry?: string; // วันหมดอายุภาษี/พ.ร.บ.
+  insuranceExpiry?: string; // วันหมดอายุประกันภัย
+  insuranceInfo?: string; // บริษัทประกัน/ชั้นประกัน
+  tireSpec?: string; // สรุปจำนวนล้อ/ขนาดยาง
+  wheelCount?: number; // จำนวนล้อ (6 / 8 / 10 / 12)
+  tireSize?: string; // ขนาดยางมาตรฐาน เช่น 11R22.5
+  tires?: TireRecord[]; // ทะเบียนยางรายตำแหน่งล้อ
+  odometerKm?: number; // เลขไมล์ล่าสุด (หัวลาก)
+  nextServiceKm?: number; // รอบเช็กระยะถัดไป (หัวลาก)
+  gpsId?: string; // รหัส GPS (หัวลาก)
+  fuelRateHeavy?: number; // กม./ลิตร ตู้หนัก
+  fuelRateLight?: number; // กม./ลิตร ตู้เบา
+  hasGenset?: boolean; // มีปลั๊ก/ชุดปั่นไฟตู้เย็น
+  trailerType?: string; // ก้างปลา 40' 3 เพลา / พื้นเรียบ ฯลฯ
+  supportedContainerSizes?: string; // รองรับตู้ 20'/40'/HC
+  twistLockCount?: number; // จำนวน Twist Lock
+  tareWeightKg?: number; // น้ำหนักตัวรถ/หาง (กก.)
+  currentLocation?: string; // ตำแหน่งหาง/รถปัจจุบัน
+  equipmentList?: string; // อุปกรณ์ติดรถ (แม่แรง, สายรัด, ถังดับเพลิง)
+  // Customer, GPS & Receipt fields
+  customerCode?: string;
+  contactPerson?: string;
+  email?: string;
+  branch?: string;
+  creditTermDays?: number;
+  customerGrade?: "A" | "B" | "C";
+  latitude?: string;
+  longitude?: string;
+  googleMapsUrl?: string;
+  receiptName?: string;
+  receiptAddress?: string;
+  receiptPhone?: string;
+  taxId?: string;
+  province?: string;
+  district?: string;
+  address?: string;
+}
+
+export type TripStage =
+  | "รอบรรจุ"
+  | "รับตู้แล้ว"
+  | "ถึงหน้างาน"
+  | "กำลังวิ่ง"
+  | "คืนตู้";
+
+export type IncidentType =
+  | "คิวท่าเรือ / โรงงานช้า"
+  | "รถเสีย / ยางแตกกลางทาง"
+  | "ตู้ชำรุด / ซีลมีปัญหา"
+  | "เอกสารไม่ครบ / ผิดพลาด"
+  | "ติดเวลา / อุบัติเหตุ"
+  | "ปัญหาอื่น ๆ";
+
+export interface TripIncident {
+  id: string;
+  timestamp: string;
+  issueType: IncidentType;
+  detail: string;
+  reportedBy: string;
+  photoDataUrl?: string;
+  resolved?: boolean;
+}
+
+export type TripLegRole =
+  | "วิ่งเต็มเที่ยว (มือ 1)"
+  | "คนขับรอง (มือ 2 / คู่กะ)"
+  | "ทอยตู้เปล่า (ลาน→โรงงาน)"
+  | "วิ่งยาวส่งท่า (Linehaul)"
+  | "ลากตู้เปล่าคืนลาน"
+  | "สลับหัวฉุกเฉิน (รับช่วงต่อ)";
+
+export interface TripLeg {
+  id: string;
+  role: TripLegRole;
+  driverRef?: string;
+  driver: string;
+  driverPhone?: string;
+  tractor?: string;
+  routeSegment?: string;
+  startAt?: string;
+  endAt?: string;
+  driverFee: number;
+  allowance?: number;
+  note?: string;
+}
+
+export interface StatusHistoryEntry {
+  stage: TripStage;
+  timestamp: string;
+  by?: string;
+}
+
+export type ExpenseType =
+  | "ค่ารับตู้"
+  | "ค่าคืนตู้"
+  | "ค่าผ่านท่า"
+  | "ค่าทางด่วน"
+  | "อื่น ๆ";
+
+export type ExpenseStatus = "รอวางบิล" | "วางบิลแล้ว" | "รับเงินแล้ว";
+
+export interface TripCost {
+  heavy: number; // กม. ตู้หนัก
+  light: number; // กม. ตู้เบา
+  diesel: number; // บาท/ลิตร
+  driverFee: number; // ค่าเที่ยวคนขับ (บาท)
+  freightRevenue: number; // ค่าขนส่งเรียกเก็บลูกค้า (บาท)
+}
+
+export interface TripExpense {
+  id: string;
+  type: ExpenseType;
+  date: string;
+  paid: number;
+  billed: number;
+  status: ExpenseStatus;
+  receipt?: string; // Data URL (Local) or Storage URL (Supabase)
+  note?: string;
+}
+
+export interface ContainerTrip {
+  id: string;
+  number: string; // เบอร์ตู้
+  size: string; // 20 ฟุต / 40 ฟุต / 40'HC / 40'RF
+  stage: TripStage;
+  tractor?: string;
+  trailer?: string;
+  driver?: string;
+  driverRef?: string;
+  driverPhone?: string;
+  dispatchCustomer?: string;
+  dispatchCustomerRef?: string;
+  loading?: string;
+  loadingRef?: string;
+  province?: string;
+  district?: string;
+  address?: string;
+  pickup?: string; // datetime-local
+  delivery?: string; // datetime-local
+  returnDate?: string; // YYYY-MM-DD
+  seal?: string;
+  extra?: string;
+  cost?: TripCost;
+  expenses: TripExpense[];
+  legs?: TripLeg[]; // รองรับแบ่งขาวิ่ง (ทอยตู้/วิ่งยาว/มือ 1+มือ 2/สลับหัวฉุกเฉิน)
+  statusHistory?: StatusHistoryEntry[];
+  incidents?: TripIncident[];
+  podImage?: string; // รูปใบ EIR / ใบเซ็นรับของ POD
+}
+
+export type JobType = "Export" | "Import" | "ย้ายตู้เปล่า";
+
+export type JobDocCategory =
+  | "Booking / D/O"
+  | "EIR (รับ-คืนตู้)"
+  | "POD (ใบเซ็นรับสินค้า)"
+  | "บิลน้ำมัน / ทางด่วน"
+  | "ใบเสร็จค่าผ่านท่า / ยกตู้"
+  | "ใบวางบิล / ใบเสร็จ (BN/RC)"
+  | "หนังสือรับรอง 50 ทวิ (1%)"
+  | "เอกสารอื่น ๆ";
+
+export type JobBillingStatus =
+  | "ยังไม่วางบิล"
+  | "รอเอกสารครบ"
+  | "วางบิลแล้ว"
+  | "รับเงินแล้ว";
+
+export type Wht50TawiStatus = "ยังไม่ได้รับ" | "ได้รับแล้ว" | "ไม่หัก";
+
+export interface JobDocument {
+  id: string;
+  category: JobDocCategory;
+  title: string;
+  docNo?: string;
+  docDate?: string;
+  amount?: number;
+  expenseScope?: "ต้นทุนบริษัท" | "เบิกคืนลูกค้า" | "เอกสารทั่วไป";
+  tripId?: string;
+  fileName?: string;
+  fileDataUrl?: string;
+  note?: string;
+  uploadedAt: string;
+}
+
+export interface JobNoteEntry {
+  id: string;
+  timestamp: string;
+  author: string;
+  tag: "บัญชี/วางบิล" | "เอกสารขาด" | "ค่าใช้จ่ายเพิ่ม" | "ทั่วไป";
+  content: string;
+}
+
+export interface Booking {
+  id: string; // e.g. BK-0147
+  jobType?: JobType;
+  refDocNo?: string; // เลข Booking สายเรือ หรือเลข D/O
+  customer: string;
+  customerRef?: string;
+  quantity: number;
+  plannedPickup?: string; // YYYY-MM-DD
+  cutoffDate?: string; // วันครบกำหนด Cut-off (Export) หรือ Free Time (Import)
+  pickupYard?: string;
+  pickupYardRef?: string;
+  returnYard?: string;
+  returnYardRef?: string;
+  temperature?: string; // °C
+  cargo?: string;
+  shipper?: string;
+  receiptName?: string;
+  receiptAddress?: string;
+  ship?: string;
+  voyage?: string;
+  freightRate?: number; // ค่าขนส่งมาตรฐานต่อตู้ (บาท)
+  // Accounting & Job Document Vault
+  billingStatus?: JobBillingStatus;
+  billingNoteNo?: string;
+  wht50TawiStatus?: Wht50TawiStatus;
+  documents?: JobDocument[];
+  accountingNotes?: JobNoteEntry[];
+  containers: ContainerTrip[];
+}
+
+export type AuditAction = "CREATE" | "UPDATE" | "DELETE";
+
+export interface AuditFieldChange {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  entityType: MasterKind | "booking" | "trip";
+  entityId: string;
+  entityName: string;
+  action: AuditAction;
+  summary: string;
+  changes?: AuditFieldChange[];
+}
+
+export type SalesStage =
+  | "ลูกค้าใหม่"
+  | "ขอราคา"
+  | "ส่งใบเสนอราคาแล้ว"
+  | "กำลังต่อรอง"
+  | "ปิดดีลได้งาน"
+  | "ไม่ผ่าน";
+
+export interface SalesLead {
+  id: string;
+  quoteNo: string; // เช่น QT-202612-001
+  companyName: string;
+  contactPerson?: string;
+  phone?: string;
+  jobType: JobType;
+  pickupYard?: string;
+  loadingPlace?: string;
+  returnYard?: string;
+  containerSpec?: string; // เช่น 40' Reefer (-18°C)
+  monthlyVolume?: number; // จำนวนตู้/เดือน
+  quotedRate: number; // ราคาเสนอต่อตู้ (บาท)
+  estimatedCost?: number; // ต้นทุนประมาณการต่อตู้ (บาท)
+  nextFollowUpDate?: string; // วันนัดโทร/ทัก LINE ติดตาม
+  lostReason?: string; // เหตุผลกรณีปิดดีลไม่ผ่าน
+  creditTermDays?: number;
+  stage: SalesStage;
+  ownerName?: string; // ชื่อเซลล์
+  note?: string; // เงื่อนไขสำหรับแสดงบนใบเสนอราคาลูกค้า
+  internalNote?: string; // โน้ตภายในบริษัท (ไม่แสดงบนใบเสนอราคา)
+  convertedBookingId?: string;
+  createdAt: string;
+}
+
+export type DepartmentRole =
+  | "admin"
+  | "sales"
+  | "dispatch"
+  | "fleet_fuel"
+  | "accounting"
+  | "hr"
+  | "it"
+  | "driver";
+
+export interface SystemUser {
+  id: string;
+  employeeCode: string;
+  name: string;
+  role: DepartmentRole;
+  pin: string;
+  active: boolean;
+}
+
+export interface TMSState {
+  masters: Record<MasterKind, MasterEntry[]>;
+  jobs: Booking[];
+  salesLeads?: SalesLead[];
+  auditLogs?: AuditLogEntry[];
+  users?: SystemUser[];
+}
+
+export interface CatalogField {
+  key: keyof MasterEntry;
+  label: string;
+  type?: "text" | "tel" | "textarea" | "select";
+  options?: string[];
+  required?: boolean;
+}
+
+export const MASTER_CATALOG: Record<
+  MasterKind,
+  { title: string; subtitle: string; fields: CatalogField[] }
+> = {
+  drivers: {
+    title: "คนขับรถ",
+    subtitle: "รายชื่อและเบอร์ติดต่อ พขร.",
+    fields: [
+      { key: "name", label: "ชื่อคนขับ", required: true },
+      { key: "phone", label: "เบอร์โทรศัพท์", type: "tel" },
+    ],
+  },
+  vehicles: {
+    title: "รถหัวลาก / หางพ่วง",
+    subtitle: "ทะเบียนรถในกองยานสำหรับเลือกจ่ายงาน",
+    fields: [
+      { key: "name", label: "ทะเบียนรถ", required: true },
+      {
+        key: "vehicleType",
+        label: "ประเภท",
+        type: "select",
+        options: ["หัวลาก", "หางพ่วง"],
+      },
+    ],
+  },
+  customers: {
+    title: "ลูกค้า",
+    subtitle: "ผู้ว่าจ้างและข้อมูลออกใบเสร็จ/ใบกำกับภาษี",
+    fields: [
+      { key: "name", label: "ชื่อลูกค้า", required: true },
+      { key: "taxId", label: "เลขผู้เสียภาษี" },
+      { key: "receiptName", label: "ชื่อออกใบเสร็จ" },
+      { key: "receiptAddress", label: "ที่อยู่ออกใบเสร็จ", type: "textarea" },
+    ],
+  },
+  loading: {
+    title: "สถานที่บรรจุสินค้า",
+    subtitle: "โรงงานและคลังสินค้าปลายทาง",
+    fields: [
+      { key: "name", label: "ชื่อสถานที่", required: true },
+      { key: "province", label: "จังหวัด" },
+      { key: "district", label: "อำเภอ / เขต" },
+      { key: "address", label: "ที่อยู่สถานที่", type: "textarea" },
+    ],
+  },
+  pickup: {
+    title: "ลานรับตู้",
+    subtitle: "จุดรับตู้เปล่า/ตู้หนัก",
+    fields: [
+      { key: "name", label: "ชื่อลานรับตู้", required: true },
+      { key: "address", label: "ที่อยู่", type: "textarea" },
+    ],
+  },
+  returns: {
+    title: "ลานคืนตู้",
+    subtitle: "ท่าเรือและลานคืนตู้คอนเทนเนอร์",
+    fields: [
+      { key: "name", label: "ชื่อลานคืนตู้", required: true },
+      { key: "address", label: "ที่อยู่", type: "textarea" },
+    ],
+  },
+};
+
+export const VEHICLE_STATUSES: VehicleStatus[] = [
+  "พร้อมใช้งาน",
+  "กำลังวิ่ง",
+  "วาง Drop หน้างาน",
+  "ซ่อมบำรุง",
+  "งดใช้",
+];
+
+export const TRAILER_TYPES = [
+  "หางก้างปลา 40' (3 เพลา)",
+  "หางก้างปลา 40' (2 เพลา)",
+  "หางก้างปลา 20' (2 เพลา)",
+  "หางพื้นเรียบ Flatbed (3 เพลา)",
+  "หางโรเบท Lowbed",
+];
+
+export const COMMON_TIRE_SIZES = [
+  "11R22.5",
+  "295/80R22.5",
+  "315/80R22.5",
+  "12R22.5",
+  "10.00R20",
+  "11.00R20",
+];
+
+export function generateTirePositions(
+  vehicleType: "หัวลาก" | "หางพ่วง",
+  wheelCount: number,
+  defaultSize = "11R22.5"
+): TireRecord[] {
+  const positions: string[] = [];
+  if (vehicleType === "หัวลาก") {
+    positions.push("หน้าซ้าย (FL)", "หน้าขวา (FR)");
+    const rearAxles = wheelCount <= 6 ? 1 : 2;
+    for (let a = 1; a <= rearAxles; a++) {
+      positions.push(
+        `เพลาขับ ${a} ซ้ายนอก (D${a}-LO)`,
+        `เพลาขับ ${a} ซ้ายใน (D${a}-LI)`,
+        `เพลาขับ ${a} ขวาใน (D${a}-RI)`,
+        `เพลาขับ ${a} ขวานอก (D${a}-RO)`
+      );
+    }
+  } else {
+    const axles = wheelCount <= 8 ? 2 : 3;
+    for (let a = 1; a <= axles; a++) {
+      positions.push(
+        `เพลา ${a} ซ้ายนอก (A${a}-LO)`,
+        `เพลา ${a} ซ้ายใน (A${a}-LI)`,
+        `เพลา ${a} ขวาใน (A${a}-RI)`,
+        `เพลา ${a} ขวานอก (A${a}-RO)`
+      );
+    }
+  }
+  positions.push("ยางอะไหล่ (SPARE)");
+  return positions.map((position) => ({
+    position,
+    serialNo: "",
+    brand: "",
+    size: defaultSize,
+    installedDate: "",
+    condition: "ดี",
+  }));
+}
+
+export const DRIVER_STATUSES: DriverStatus[] = [
+  "พร้อมวิ่งงาน",
+  "ลาหยุด",
+  "พักงาน",
+  "ลาออก",
+];
+
+export const DRIVER_LICENSE_TYPES: DriverLicenseType[] = [
+  "ท.3 (รถพ่วง/หัวลาก)",
+  "ท.4 (วัตถุอันตราย)",
+  "ท.2 (รถบรรทุก)",
+];
+
+export const THAI_BANKS = [
+  "กสิกรไทย (KBANK)",
+  "ไทยพาณิชย์ (SCB)",
+  "กรุงไทย (KTB)",
+  "กรุงเทพ (BBL)",
+  "กรุงศรีอยุธยา (BAY)",
+  "ทหารไทยธนชาต (ttb)",
+  "ออมสิน (GSB)",
+];
+
+export const JOB_TYPES: JobType[] = ["Export", "Import", "ย้ายตู้เปล่า"];
+
+export const JOB_DOC_CATEGORIES: JobDocCategory[] = [
+  "Booking / D/O",
+  "EIR (รับ-คืนตู้)",
+  "POD (ใบเซ็นรับสินค้า)",
+  "บิลน้ำมัน / ทางด่วน",
+  "ใบเสร็จค่าผ่านท่า / ยกตู้",
+  "ใบวางบิล / ใบเสร็จ (BN/RC)",
+  "หนังสือรับรอง 50 ทวิ (1%)",
+  "เอกสารอื่น ๆ",
+];
+
+export const JOB_BILLING_STATUSES: JobBillingStatus[] = [
+  "ยังไม่วางบิล",
+  "รอเอกสารครบ",
+  "วางบิลแล้ว",
+  "รับเงินแล้ว",
+];
+
+export const WHT_STATUSES: Wht50TawiStatus[] = [
+  "ยังไม่ได้รับ",
+  "ได้รับแล้ว",
+  "ไม่หัก",
+];
+
+export const SALES_STAGES: SalesStage[] = [
+  "ลูกค้าใหม่",
+  "ขอราคา",
+  "ส่งใบเสนอราคาแล้ว",
+  "กำลังต่อรอง",
+  "ปิดดีลได้งาน",
+  "ไม่ผ่าน",
+];
+
+export const DEPARTMENT_ROLES: Record<
+  DepartmentRole,
+  { label: string; shortLabel: string; description: string; defaultPath: string }
+> = {
+  admin: {
+    label: "ผู้บริหาร / เจ้าของกิจการ",
+    shortLabel: "ผู้บริหาร (Admin)",
+    description: "เห็นภาพรวมกำไรสุทธิและควบคุมทุกแผนก 100%",
+    defaultPath: "/",
+  },
+  sales: {
+    label: "ฝ่ายขาย & การตลาด B2B",
+    shortLabel: "ฝ่ายขาย (Sales)",
+    description: "Pipeline ลูกค้า, ใบเสนอราคา A4, คำนวณตั้งราคาขาย",
+    defaultPath: "/sales",
+  },
+  dispatch: {
+    label: "ฝ่ายจัดรถ & ปฏิบัติการ",
+    shortLabel: "ฝ่ายจัดรถ (Dispatch)",
+    description: "เปิดบุ๊กกิ้ง, จัดคิวรถ, สลับหัวฉุกเฉิน, ใบงาน A4, ประวัติ 360°",
+    defaultPath: "/dispatch",
+  },
+  fleet_fuel: {
+    label: "ฝ่ายซ่อมบำรุง & คุมน้ำมัน",
+    shortLabel: "ซ่อมบำรุง & น้ำมัน",
+    description: "ทะเบียนรถ/หาง/ทะเบียนยาง, ตรวจน้ำมันจริง vs เกณฑ์, ประวัติ 360°",
+    defaultPath: "/masters/vehicles",
+  },
+  accounting: {
+    label: "ฝ่ายบัญชี & การเงิน",
+    shortLabel: "ฝ่ายบัญชี (Accounting)",
+    description: "คลังเอกสารจ๊อบ, วางบิล BN, 50 ทวิ 1%, รายงาน & Export Excel",
+    defaultPath: "/accounting",
+  },
+  hr: {
+    label: "ฝ่ายบุคคล (HR)",
+    shortLabel: "ฝ่ายบุคคล (HR)",
+    description: "ฐานข้อมูล พขร., ใบขับขี่ ท.3/ท.4, บัตรผ่านท่า, เตือนหมดอายุ, ประวัติคนขับ",
+    defaultPath: "/masters/drivers",
+  },
+  it: {
+    label: "ฝ่ายไอที & ดูแลระบบ (IT)",
+    shortLabel: "ฝ่ายไอที (IT)",
+    description: "จัดการบัญชีผู้ใช้ 8 แผนก, สถานะ Cloud/DB, Backup/Restore, Audit Log",
+    defaultPath: "/it",
+  },
+  driver: {
+    label: "พนักงานขับรถ (พขร.)",
+    shortLabel: "คนขับ (Driver)",
+    description: "แอปมือถือเฉพาะคนขับ: ดูงาน, นำทาง Maps, อัปเดตสถานะ, แจ้งปัญหา",
+    defaultPath: "/driver",
+  },
+};
+
+export const TRIP_LEG_ROLES: TripLegRole[] = [
+  "วิ่งเต็มเที่ยว (มือ 1)",
+  "คนขับรอง (มือ 2 / คู่กะ)",
+  "ทอยตู้เปล่า (ลาน→โรงงาน)",
+  "วิ่งยาวส่งท่า (Linehaul)",
+  "ลากตู้เปล่าคืนลาน",
+  "สลับหัวฉุกเฉิน (รับช่วงต่อ)",
+];
+
+export const INCIDENT_TYPES: IncidentType[] = [
+  "คิวท่าเรือ / โรงงานช้า",
+  "รถเสีย / ยางแตกกลางทาง",
+  "ตู้ชำรุด / ซีลมีปัญหา",
+  "เอกสารไม่ครบ / ผิดพลาด",
+  "ติดเวลา / อุบัติเหตุ",
+  "ปัญหาอื่น ๆ",
+];
+
+export const TRIP_STAGES: TripStage[] = [
+  "รอบรรจุ",
+  "รับตู้แล้ว",
+  "ถึงหน้างาน",
+  "กำลังวิ่ง",
+  "คืนตู้",
+];
+
+export const CONTAINER_SIZES = [
+  "20 ฟุต",
+  "40 ฟุต",
+  "40' HC",
+  "40' Reefer",
+  "20' Reefer",
+];
+
+export const EXPENSE_TYPES: ExpenseType[] = [
+  "ค่ารับตู้",
+  "ค่าคืนตู้",
+  "ค่าผ่านท่า",
+  "ค่าทางด่วน",
+  "อื่น ๆ",
+];
+
+export const EXPENSE_STATES: ExpenseStatus[] = [
+  "รอวางบิล",
+  "วางบิลแล้ว",
+  "รับเงินแล้ว",
+];

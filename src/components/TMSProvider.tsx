@@ -1,0 +1,1132 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import type {
+  AuditFieldChange,
+  AuditLogEntry,
+  Booking,
+  ContainerTrip,
+  DepartmentRole,
+  JobBillingStatus,
+  JobDocument,
+  JobNoteEntry,
+  MasterEntry,
+  MasterKind,
+  SalesLead,
+  SystemUser,
+  TMSState,
+  TripCost,
+  TripExpense,
+  TripIncident,
+  TripLeg,
+  TripStage,
+  Wht50TawiStatus,
+} from "@/types/tms";
+import { generateId, todayISO } from "@/lib/calculations";
+import {
+  loadTMSState,
+  resetLocalSeedState,
+  saveTMSState,
+  type StorageMode,
+} from "@/lib/repository";
+
+const EMPTY_STATE: TMSState = {
+  masters: {
+    drivers: [],
+    vehicles: [],
+    customers: [],
+    loading: [],
+    pickup: [],
+    returns: [],
+  },
+  jobs: [],
+  salesLeads: [],
+  auditLogs: [],
+  users: [],
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  customerCode: "รหัสลูกค้า",
+  name: "ชื่อ",
+  contactPerson: "ผู้ติดต่อ",
+  phone: "เบอร์โทร",
+  email: "อีเมล",
+  lineId: "LINE ID",
+  taxId: "เลขผู้เสียภาษี",
+  branch: "สาขา",
+  creditTermDays: "เครดิตเทอม (วัน)",
+  customerGrade: "เกรดลูกค้า",
+  address: "ที่อยู่",
+  province: "จังหวัด",
+  district: "อำเภอ/เขต",
+  latitude: "ละติจูด (Lat)",
+  longitude: "ลองจิจูด (Lng)",
+  googleMapsUrl: "ลิงก์ Google Maps",
+  receiptName: "ชื่อออกใบเสร็จ",
+  receiptAddress: "ที่อยู่ออกใบเสร็จ",
+  receiptPhone: "เบอร์โทรออกใบเสร็จ",
+  note: "หมายเหตุ",
+};
+
+function diffMasterEntry(
+  prev: MasterEntry,
+  next: Omit<MasterEntry, "id">
+): AuditFieldChange[] {
+  const changes: AuditFieldChange[] = [];
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  for (const key of keys) {
+    if (key === "id") continue;
+    const before = String((prev as unknown as Record<string, unknown>)[key] ?? "").trim();
+    const after = String((next as unknown as Record<string, unknown>)[key] ?? "").trim();
+    if (before !== after) {
+      changes.push({
+        field: FIELD_LABELS[key] || key,
+        before: before || "—",
+        after: after || "—",
+      });
+    }
+  }
+  return changes;
+}
+
+interface TMSContextValue {
+  state: TMSState;
+  ready: boolean;
+  mode: StorageMode;
+  syncing: boolean;
+  toast: string | null;
+  activeRole: DepartmentRole;
+  setActiveRole: (role: DepartmentRole) => void;
+  showToast: (msg: string) => void;
+  saveBooking: (
+    data: Omit<Booking, "id" | "containers">,
+    existingId?: string
+  ) => string;
+  deleteBooking: (bookingId: string) => void;
+  saveTrip: (
+    bookingId: string,
+    data: Omit<ContainerTrip, "id" | "expenses" | "cost">,
+    existingTripId?: string
+  ) => string | null;
+  deleteTrip: (bookingId: string, tripId: string) => void;
+  updateTripStage: (
+    bookingId: string,
+    tripId: string,
+    stage: TripStage,
+    by?: string,
+    podImage?: string
+  ) => void;
+  reportTripIncident: (
+    bookingId: string,
+    tripId: string,
+    incident: Omit<TripIncident, "id" | "timestamp" | "resolved">
+  ) => void;
+  resolveTripIncident: (
+    bookingId: string,
+    tripId: string,
+    incidentId: string
+  ) => void;
+  saveTripLeg: (
+    bookingId: string,
+    tripId: string,
+    leg: Omit<TripLeg, "id">,
+    existingLegId?: string
+  ) => void;
+  deleteTripLeg: (bookingId: string, tripId: string, legId: string) => void;
+  emergencySwapTractor: (
+    bookingId: string,
+    tripId: string,
+    params: {
+      incidentId?: string;
+      handoverLocation: string;
+      driverAFee: number;
+      markTractorAMaintenance: boolean;
+      driverBRef?: string;
+      driverBName: string;
+      driverBPhone?: string;
+      tractorB: string;
+      driverBFee: number;
+    }
+  ) => void;
+  saveTripCost: (bookingId: string, tripId: string, cost: TripCost) => void;
+  saveExpense: (
+    bookingId: string,
+    tripId: string,
+    expense: Omit<TripExpense, "id">,
+    existingExpenseId?: string
+  ) => void;
+  deleteExpense: (
+    bookingId: string,
+    tripId: string,
+    expenseId: string
+  ) => void;
+  saveMaster: (
+    kind: MasterKind,
+    entry: Omit<MasterEntry, "id">,
+    existingId?: string
+  ) => void;
+  deleteMaster: (kind: MasterKind, id: string) => void;
+  updateBookingAccounting: (
+    bookingId: string,
+    patch: {
+      billingStatus?: JobBillingStatus;
+      billingNoteNo?: string;
+      wht50TawiStatus?: Wht50TawiStatus;
+    }
+  ) => void;
+  addJobDocument: (
+    bookingId: string,
+    doc: Omit<JobDocument, "id" | "uploadedAt">
+  ) => void;
+  deleteJobDocument: (bookingId: string, docId: string) => void;
+  addJobNote: (
+    bookingId: string,
+    note: Omit<JobNoteEntry, "id" | "timestamp">
+  ) => void;
+  deleteJobNote: (bookingId: string, noteId: string) => void;
+  saveSalesLead: (
+    lead: Omit<SalesLead, "id" | "quoteNo" | "createdAt">,
+    existingId?: string
+  ) => void;
+  deleteSalesLead: (id: string) => void;
+  convertLeadToBooking: (leadId: string) => string | null;
+  saveSystemUser: (
+    user: Omit<SystemUser, "id">,
+    existingId?: string
+  ) => void;
+  deleteSystemUser: (id: string) => void;
+  importFullState: (incoming: TMSState) => void;
+  resetDemoData: () => void;
+}
+
+const TMSContext = createContext<TMSContextValue | null>(null);
+
+export function TMSProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<TMSState>(EMPTY_STATE);
+  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState<StorageMode>("local");
+  const [syncing, setSyncing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [activeRole, setActiveRoleState] = useState<DepartmentRole>("admin");
+
+  const setActiveRole = useCallback((role: DepartmentRole) => {
+    setActiveRoleState(role);
+    try {
+      window.localStorage.setItem("truck-tms-active-role", role);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(
+        "truck-tms-active-role"
+      ) as DepartmentRole | null;
+      if (saved) setActiveRoleState(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    let active = true;
+    loadTMSState().then((res) => {
+      if (!active) return;
+      setState(res.state);
+      setMode(res.mode);
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const commit = useCallback((updater: (prev: TMSState) => TMSState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      setSyncing(true);
+      saveTMSState(next).finally(() => setSyncing(false));
+      return next;
+    });
+  }, []);
+
+  const saveBooking = useCallback(
+    (data: Omit<Booking, "id" | "containers">, existingId?: string) => {
+      let targetId = existingId || "";
+      commit((prev) => {
+        if (existingId) {
+          return {
+            ...prev,
+            jobs: prev.jobs.map((j) =>
+              j.id === existingId ? { ...j, ...data } : j
+            ),
+          };
+        }
+        const maxNum = prev.jobs.reduce((max, j) => {
+          const parsed = Number(j.id.replace(/\D/g, ""));
+          return Number.isFinite(parsed) && parsed > max ? parsed : max;
+        }, 148);
+        targetId = `BK-${String(maxNum + 1).padStart(4, "0")}`;
+        const created: Booking = { ...data, id: targetId, containers: [] };
+        return { ...prev, jobs: [created, ...prev.jobs] };
+      });
+      if (!targetId) {
+        // Compute synchronously if updater hasn't run yet (React 18 batching safety)
+        const maxNum = state.jobs.reduce((max, j) => {
+          const parsed = Number(j.id.replace(/\D/g, ""));
+          return Number.isFinite(parsed) && parsed > max ? parsed : max;
+        }, 148);
+        targetId = `BK-${String(maxNum + 1).padStart(4, "0")}`;
+      }
+      showToast(existingId ? "อัปเดตบุ๊กกิ้งแล้ว" : `สร้างบุ๊กกิ้ง ${targetId} แล้ว`);
+      return targetId;
+    },
+    [commit, showToast, state.jobs]
+  );
+
+  const deleteBooking = useCallback(
+    (bookingId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.filter((j) => j.id !== bookingId),
+      }));
+      showToast(`ลบบุ๊กกิ้ง ${bookingId} แล้ว`);
+    },
+    [commit, showToast]
+  );
+
+  const saveTrip = useCallback(
+    (
+      bookingId: string,
+      data: Omit<ContainerTrip, "id" | "expenses" | "cost">,
+      existingTripId?: string
+    ) => {
+      const targetId = existingTripId || generateId();
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) => {
+          if (j.id !== bookingId) return j;
+          if (existingTripId) {
+            return {
+              ...j,
+              containers: j.containers.map((c) =>
+                c.id === existingTripId ? { ...c, ...data } : c
+              ),
+            };
+          }
+          const created: ContainerTrip = {
+            ...data,
+            id: targetId,
+            expenses: [],
+          };
+          return { ...j, containers: [...j.containers, created] };
+        }),
+      }));
+      showToast(existingTripId ? "บันทึกข้อมูลตู้แล้ว" : "เพิ่มตู้เข้าบุ๊กกิ้งแล้ว");
+      return targetId;
+    },
+    [commit, showToast]
+  );
+
+  const deleteTrip = useCallback(
+    (bookingId: string, tripId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? { ...j, containers: j.containers.filter((c) => c.id !== tripId) }
+            : j
+        ),
+      }));
+      showToast("ลบรายการตู้แล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const updateTripStage = useCallback(
+    (
+      bookingId: string,
+      tripId: string,
+      stage: TripStage,
+      by = "ฝ่ายจัดรถ",
+      podImage?: string
+    ) => {
+      const nowIso = new Date().toISOString();
+      const today = todayISO();
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) => {
+          if (j.id !== bookingId) return j;
+          return {
+            ...j,
+            containers: j.containers.map((c) => {
+              if (c.id !== tripId) return c;
+              const history = [
+                ...(c.statusHistory || []),
+                { stage, timestamp: nowIso, by },
+              ];
+              return {
+                ...c,
+                stage,
+                returnDate:
+                  stage === "คืนตู้" ? c.returnDate || today : c.returnDate,
+                podImage: podImage !== undefined ? podImage : c.podImage,
+                statusHistory: history,
+              };
+            }),
+          };
+        }),
+      }));
+      showToast(`อัปเดตสถานะเป็น "${stage}" แล้ว`);
+    },
+    [commit, showToast]
+  );
+
+  const reportTripIncident = useCallback(
+    (
+      bookingId: string,
+      tripId: string,
+      incident: Omit<TripIncident, "id" | "timestamp" | "resolved">
+    ) => {
+      const created: TripIncident = {
+        ...incident,
+        id: generateId(),
+        timestamp: new Date().toISOString(),
+        resolved: false,
+      };
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                containers: j.containers.map((c) =>
+                  c.id === tripId
+                    ? { ...c, incidents: [created, ...(c.incidents || [])] }
+                    : c
+                ),
+              }
+            : j
+        ),
+      }));
+      showToast(`ส่งแจ้งปัญหา "${incident.issueType}" ไปยังออฟฟิศแล้ว`);
+    },
+    [commit, showToast]
+  );
+
+  const resolveTripIncident = useCallback(
+    (bookingId: string, tripId: string, incidentId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                containers: j.containers.map((c) =>
+                  c.id === tripId
+                    ? {
+                        ...c,
+                        incidents: (c.incidents || []).map((inc) =>
+                          inc.id === incidentId
+                            ? { ...inc, resolved: true }
+                            : inc
+                        ),
+                      }
+                    : c
+                ),
+              }
+            : j
+        ),
+      }));
+      showToast("ปิดเคสปัญหาเรียบร้อยแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const saveTripLeg = useCallback(
+    (
+      bookingId: string,
+      tripId: string,
+      leg: Omit<TripLeg, "id">,
+      existingLegId?: string
+    ) => {
+      const id = existingLegId || generateId();
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) => {
+          if (j.id !== bookingId) return j;
+          return {
+            ...j,
+            containers: j.containers.map((c) => {
+              if (c.id !== tripId) return c;
+              const currentLegs = c.legs || [];
+              const nextLegs = existingLegId
+                ? currentLegs.map((l) =>
+                    l.id === existingLegId ? { ...leg, id } : l
+                  )
+                : [...currentLegs, { ...leg, id }];
+              const totalFee = nextLegs.reduce(
+                (sum, l) => sum + Number(l.driverFee || 0) + Number(l.allowance || 0),
+                0
+              );
+              const nextCost: TripCost = {
+                heavy: c.cost?.heavy ?? 0,
+                light: c.cost?.light ?? 0,
+                diesel: c.cost?.diesel ?? 33.5,
+                driverFee: totalFee,
+                freightRevenue: c.cost?.freightRevenue ?? j.freightRate ?? 0,
+              };
+              return { ...c, legs: nextLegs, cost: nextCost };
+            }),
+          };
+        }),
+      }));
+      showToast("บันทึกขาวิ่ง & ค่าเที่ยวคนขับแล้ว (อัปเดตต้นทุนอัตโนมัติ)");
+    },
+    [commit, showToast]
+  );
+
+  const deleteTripLeg = useCallback(
+    (bookingId: string, tripId: string, legId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) => {
+          if (j.id !== bookingId) return j;
+          return {
+            ...j,
+            containers: j.containers.map((c) => {
+              if (c.id !== tripId) return c;
+              const nextLegs = (c.legs || []).filter((l) => l.id !== legId);
+              const totalFee = nextLegs.reduce(
+                (sum, l) => sum + Number(l.driverFee || 0) + Number(l.allowance || 0),
+                0
+              );
+              return {
+                ...c,
+                legs: nextLegs,
+                cost: c.cost
+                  ? { ...c.cost, driverFee: nextLegs.length > 0 ? totalFee : c.cost.driverFee }
+                  : c.cost,
+              };
+            }),
+          };
+        }),
+      }));
+      showToast("ลบขาวิ่งแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const emergencySwapTractor = useCallback(
+    (
+      bookingId: string,
+      tripId: string,
+      params: {
+        incidentId?: string;
+        handoverLocation: string;
+        driverAFee: number;
+        markTractorAMaintenance: boolean;
+        driverBRef?: string;
+        driverBName: string;
+        driverBPhone?: string;
+        tractorB: string;
+        driverBFee: number;
+      }
+    ) => {
+      const nowIso = new Date().toISOString();
+      commit((prev) => {
+        let brokenTractorName = "";
+        const nextJobs = prev.jobs.map((j) => {
+          if (j.id !== bookingId) return j;
+          return {
+            ...j,
+            containers: j.containers.map((c) => {
+              if (c.id !== tripId) return c;
+              brokenTractorName = c.tractor || "";
+              const existingLegs = c.legs && c.legs.length > 0 ? [...c.legs] : [];
+              if (existingLegs.length === 0 && c.driver) {
+                existingLegs.push({
+                  id: generateId(),
+                  role: "วิ่งเต็มเที่ยว (มือ 1)",
+                  driverRef: c.driverRef,
+                  driver: c.driver,
+                  driverPhone: c.driverPhone,
+                  tractor: c.tractor,
+                  routeSegment: `${j.pickupYard || "ต้นทาง"} → ${params.handoverLocation} (รถเสีย)`,
+                  startAt: c.pickup,
+                  endAt: nowIso.slice(0, 16),
+                  driverFee: Number(params.driverAFee) || 0,
+                  note: `สลับหัวฉุกเฉินที่ ${params.handoverLocation}`,
+                });
+              } else if (existingLegs.length > 0) {
+                const lastIdx = existingLegs.length - 1;
+                existingLegs[lastIdx] = {
+                  ...existingLegs[lastIdx],
+                  driverFee: Number(params.driverAFee) || existingLegs[lastIdx].driverFee,
+                  endAt: nowIso.slice(0, 16),
+                  note: `สลับหัวฉุกเฉินที่ ${params.handoverLocation}`,
+                };
+              }
+
+              existingLegs.push({
+                id: generateId(),
+                role: "สลับหัวฉุกเฉิน (รับช่วงต่อ)",
+                driverRef: params.driverBRef,
+                driver: params.driverBName,
+                driverPhone: params.driverBPhone,
+                tractor: params.tractorB,
+                routeSegment: `${params.handoverLocation} → ${j.returnYard || "ปลายทาง"}`,
+                startAt: nowIso.slice(0, 16),
+                driverFee: Number(params.driverBFee) || 0,
+                note: `รับช่วงต่อจาก ${c.driver || "พขร. เดิม"} (${brokenTractorName || "-"})`,
+              });
+
+              const totalFee = existingLegs.reduce(
+                (sum, l) => sum + Number(l.driverFee || 0) + Number(l.allowance || 0),
+                0
+              );
+
+              return {
+                ...c,
+                driverRef: params.driverBRef,
+                driver: params.driverBName,
+                driverPhone: params.driverBPhone || "",
+                tractor: params.tractorB,
+                legs: existingLegs,
+                cost: {
+                  heavy: c.cost?.heavy ?? 0,
+                  light: c.cost?.light ?? 0,
+                  diesel: c.cost?.diesel ?? 33.5,
+                  driverFee: totalFee,
+                  freightRevenue: c.cost?.freightRevenue ?? j.freightRate ?? 0,
+                },
+                incidents: (c.incidents || []).map((inc) =>
+                  params.incidentId && inc.id === params.incidentId
+                    ? { ...inc, resolved: true }
+                    : inc
+                ),
+                statusHistory: [
+                  ...(c.statusHistory || []),
+                  {
+                    stage: c.stage,
+                    timestamp: nowIso,
+                    by: `สลับหัวฉุกเฉิน → ${params.driverBName} (${params.tractorB})`,
+                  },
+                ],
+              };
+            }),
+          };
+        });
+
+        const nextVehicles = prev.masters.vehicles.map((v) => {
+          if (
+            params.markTractorAMaintenance &&
+            brokenTractorName &&
+            v.name === brokenTractorName
+          ) {
+            return {
+              ...v,
+              vehicleStatus: "ซ่อมบำรุง" as const,
+              currentLocation: `รถเสียที่ ${params.handoverLocation}`,
+            };
+          }
+          if (params.tractorB && v.name === params.tractorB) {
+            return { ...v, vehicleStatus: "กำลังวิ่ง" as const };
+          }
+          return v;
+        });
+
+        return {
+          ...prev,
+          jobs: nextJobs,
+          masters: { ...prev.masters, vehicles: nextVehicles },
+        };
+      });
+      showToast(
+        `สลับหัวฉุกเฉินส่งต่อให้ ${params.driverBName} (${params.tractorB}) เรียบร้อย!`
+      );
+    },
+    [commit, showToast]
+  );
+
+  const saveTripCost = useCallback(
+    (bookingId: string, tripId: string, cost: TripCost) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                containers: j.containers.map((c) =>
+                  c.id === tripId ? { ...c, cost } : c
+                ),
+              }
+            : j
+        ),
+      }));
+      showToast("บันทึกต้นทุนและกำไรเที่ยวรถแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const saveExpense = useCallback(
+    (
+      bookingId: string,
+      tripId: string,
+      expense: Omit<TripExpense, "id">,
+      existingExpenseId?: string
+    ) => {
+      const id = existingExpenseId || generateId();
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                containers: j.containers.map((c) => {
+                  if (c.id !== tripId) return c;
+                  const list = c.expenses || [];
+                  const nextList = existingExpenseId
+                    ? list.map((e) =>
+                        e.id === existingExpenseId ? { ...expense, id } : e
+                      )
+                    : [...list, { ...expense, id }];
+                  return { ...c, expenses: nextList };
+                }),
+              }
+            : j
+        ),
+      }));
+      showToast("บันทึกค่าเบิกคืนแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteExpense = useCallback(
+    (bookingId: string, tripId: string, expenseId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                containers: j.containers.map((c) =>
+                  c.id === tripId
+                    ? {
+                        ...c,
+                        expenses: (c.expenses || []).filter(
+                          (e) => e.id !== expenseId
+                        ),
+                      }
+                    : c
+                ),
+              }
+            : j
+        ),
+      }));
+      showToast("ลบรายการค่าเบิกคืนแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const saveMaster = useCallback(
+    (
+      kind: MasterKind,
+      entry: Omit<MasterEntry, "id">,
+      existingId?: string
+    ) => {
+      const id = existingId || generateId();
+      commit((prev) => {
+        const list = prev.masters[kind] || [];
+        const oldEntry = existingId
+          ? list.find((m) => m.id === existingId)
+          : undefined;
+        const nextList = existingId
+          ? list.map((m) => (m.id === existingId ? { ...entry, id } : m))
+          : [...list, { ...entry, id }];
+
+        const changes = oldEntry ? diffMasterEntry(oldEntry, entry) : undefined;
+        const log: AuditLogEntry = {
+          id: generateId(),
+          timestamp: new Date().toISOString(),
+          entityType: kind,
+          entityId: id,
+          entityName: entry.name,
+          action: existingId ? "UPDATE" : "CREATE",
+          summary: existingId
+            ? `แก้ไขข้อมูล (${changes?.length || 0} รายการ)`
+            : "เพิ่มข้อมูลใหม่เข้าสู่ระบบ",
+          changes,
+        };
+
+        return {
+          ...prev,
+          masters: { ...prev.masters, [kind]: nextList },
+          auditLogs: [log, ...(prev.auditLogs || [])].slice(0, 300),
+        };
+      });
+      showToast(existingId ? "อัปเดตข้อมูลหลักแล้ว" : "เพิ่มข้อมูลหลักแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteMaster = useCallback(
+    (kind: MasterKind, id: string) => {
+      commit((prev) => {
+        const list = prev.masters[kind] || [];
+        const target = list.find((m) => m.id === id);
+        const log: AuditLogEntry = {
+          id: generateId(),
+          timestamp: new Date().toISOString(),
+          entityType: kind,
+          entityId: id,
+          entityName: target?.name || id,
+          action: "DELETE",
+          summary: "ลบรายการออกจากระบบ",
+        };
+        return {
+          ...prev,
+          masters: {
+            ...prev.masters,
+            [kind]: list.filter((m) => m.id !== id),
+          },
+          auditLogs: [log, ...(prev.auditLogs || [])].slice(0, 300),
+        };
+      });
+      showToast("ลบข้อมูลหลักแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const updateBookingAccounting = useCallback(
+    (
+      bookingId: string,
+      patch: {
+        billingStatus?: JobBillingStatus;
+        billingNoteNo?: string;
+        wht50TawiStatus?: Wht50TawiStatus;
+      }
+    ) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId ? { ...j, ...patch } : j
+        ),
+      }));
+      showToast("อัปเดตสถานะบัญชีเรียบร้อย");
+    },
+    [commit, showToast]
+  );
+
+  const addJobDocument = useCallback(
+    (bookingId: string, doc: Omit<JobDocument, "id" | "uploadedAt">) => {
+      const created: JobDocument = {
+        ...doc,
+        id: generateId(),
+        uploadedAt: new Date().toISOString(),
+      };
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? { ...j, documents: [created, ...(j.documents || [])] }
+            : j
+        ),
+      }));
+      showToast(`เพิ่มเอกสาร "${doc.title}" แล้ว`);
+    },
+    [commit, showToast]
+  );
+
+  const deleteJobDocument = useCallback(
+    (bookingId: string, docId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                documents: (j.documents || []).filter((d) => d.id !== docId),
+              }
+            : j
+        ),
+      }));
+      showToast("ลบเอกสารออกจากแฟ้มงานแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const addJobNote = useCallback(
+    (bookingId: string, note: Omit<JobNoteEntry, "id" | "timestamp">) => {
+      const created: JobNoteEntry = {
+        ...note,
+        id: generateId(),
+        timestamp: new Date().toISOString(),
+      };
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                accountingNotes: [created, ...(j.accountingNotes || [])],
+              }
+            : j
+        ),
+      }));
+      showToast("บันทึกโน้ตเพิ่มเติมแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteJobNote = useCallback(
+    (bookingId: string, noteId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                accountingNotes: (j.accountingNotes || []).filter(
+                  (n) => n.id !== noteId
+                ),
+              }
+            : j
+        ),
+      }));
+      showToast("ลบโน้ตแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const saveSalesLead = useCallback(
+    (
+      lead: Omit<SalesLead, "id" | "quoteNo" | "createdAt">,
+      existingId?: string
+    ) => {
+      commit((prev) => {
+        const list = prev.salesLeads || [];
+        if (existingId) {
+          return {
+            ...prev,
+            salesLeads: list.map((item) =>
+              item.id === existingId ? { ...item, ...lead } : item
+            ),
+          };
+        }
+        const nextNum = list.length + 1;
+        const ym = todayISO().slice(0, 7).replace("-", "");
+        const created: SalesLead = {
+          ...lead,
+          id: generateId(),
+          quoteNo: `QT-${ym}-${String(nextNum).padStart(3, "0")}`,
+          createdAt: new Date().toISOString(),
+        };
+        return {
+          ...prev,
+          salesLeads: [created, ...list],
+        };
+      });
+      showToast(existingId ? "อัปเดตข้อมูลงานขายแล้ว" : "สร้างใบเสนอราคาใหม่แล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteSalesLead = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        salesLeads: (prev.salesLeads || []).filter((l) => l.id !== id),
+      }));
+      showToast("ลบรายการงานขายแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const convertLeadToBooking = useCallback(
+    (leadId: string) => {
+      const lead = (state.salesLeads || []).find((l) => l.id === leadId);
+      if (!lead) return null;
+
+      const maxNum = state.jobs.reduce((max, j) => {
+        const parsed = Number(j.id.replace(/\D/g, ""));
+        return Number.isFinite(parsed) && parsed > max ? parsed : max;
+      }, 148);
+      const nextBookingId = `BK-${String(maxNum + 1).padStart(4, "0")}`;
+
+      commit((prev) => {
+        const existingCustomer = prev.masters.customers.find(
+          (c) => c.name.trim() === lead.companyName.trim()
+        );
+        const customerId = existingCustomer?.id || generateId();
+        const nextCustomers = existingCustomer
+          ? prev.masters.customers
+          : [
+              ...prev.masters.customers,
+              {
+                id: customerId,
+                customerCode: `CUS-${String(prev.masters.customers.length + 1).padStart(3, "0")}`,
+                name: lead.companyName.trim(),
+                contactPerson: lead.contactPerson,
+                phone: lead.phone,
+                creditTermDays: lead.creditTermDays ?? 30,
+                customerGrade: "B" as const,
+                receiptName: lead.companyName.trim(),
+              },
+            ];
+
+        const newBooking: Booking = {
+          id: nextBookingId,
+          jobType: lead.jobType,
+          refDocNo: lead.quoteNo,
+          customer: lead.companyName.trim(),
+          customerRef: customerId,
+          quantity: 1,
+          plannedPickup: todayISO(),
+          pickupYard: lead.pickupYard || "",
+          returnYard: lead.returnYard || "",
+          cargo: lead.containerSpec || "",
+          freightRate: lead.quotedRate || 0,
+          billingStatus: "ยังไม่วางบิล",
+          wht50TawiStatus: "ยังไม่ได้รับ",
+          containers: [],
+          accountingNotes: lead.note
+            ? [
+                {
+                  id: generateId(),
+                  timestamp: new Date().toISOString(),
+                  author: lead.ownerName || "ฝ่ายขาย",
+                  tag: "บัญชี/วางบิล",
+                  content: `ส่งต่อจากใบเสนอราคา ${lead.quoteNo}: ${lead.note}`,
+                },
+              ]
+            : [],
+        };
+
+        return {
+          ...prev,
+          masters: { ...prev.masters, customers: nextCustomers },
+          jobs: [newBooking, ...prev.jobs],
+          salesLeads: (prev.salesLeads || []).map((l) =>
+            l.id === leadId
+              ? { ...l, stage: "ปิดดีลได้งาน", convertedBookingId: nextBookingId }
+              : l
+          ),
+        };
+      });
+
+      showToast(`ส่งต่อเปิดบุ๊กกิ้ง ${nextBookingId} ให้ฝ่ายจัดรถเรียบร้อย!`);
+      return nextBookingId;
+    },
+    [commit, showToast, state.jobs, state.salesLeads]
+  );
+
+  const saveSystemUser = useCallback(
+    (user: Omit<SystemUser, "id">, existingId?: string) => {
+      const id = existingId || generateId();
+      commit((prev) => {
+        const list = prev.users || [];
+        const nextList = existingId
+          ? list.map((u) => (u.id === existingId ? { ...user, id } : u))
+          : [...list, { ...user, id }];
+        return { ...prev, users: nextList };
+      });
+      showToast(existingId ? "อัปเดตบัญชีผู้ใช้แล้ว" : "เพิ่มบัญชีผู้ใช้ใหม่แล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteSystemUser = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        users: (prev.users || []).filter((u) => u.id !== id),
+      }));
+      showToast("ลบบัญชีผู้ใช้แล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const importFullState = useCallback(
+    (incoming: TMSState) => {
+      setState(incoming);
+      saveTMSState(incoming);
+      showToast("กู้คืนข้อมูลสำรองทั้งระบบเรียบร้อยแล้ว!");
+    },
+    [showToast]
+  );
+
+  const resetDemoData = useCallback(() => {
+    const seeded = resetLocalSeedState();
+    setState(seeded);
+    saveTMSState(seeded);
+    showToast("รีเซ็ตข้อมูลตัวอย่างเรียบร้อย");
+  }, [showToast]);
+
+  return (
+    <TMSContext.Provider
+      value={{
+        state,
+        ready,
+        mode,
+        syncing,
+        toast,
+        activeRole,
+        setActiveRole,
+        showToast,
+        saveBooking,
+        deleteBooking,
+        saveTrip,
+        deleteTrip,
+        updateTripStage,
+        reportTripIncident,
+        resolveTripIncident,
+        saveTripLeg,
+        deleteTripLeg,
+        emergencySwapTractor,
+        saveTripCost,
+        saveExpense,
+        deleteExpense,
+        saveMaster,
+        deleteMaster,
+        updateBookingAccounting,
+        addJobDocument,
+        deleteJobDocument,
+        addJobNote,
+        deleteJobNote,
+        saveSalesLead,
+        deleteSalesLead,
+        convertLeadToBooking,
+        saveSystemUser,
+        deleteSystemUser,
+        importFullState,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </TMSContext.Provider>
+  );
+}
+
+export function useTMS() {
+  const ctx = useContext(TMSContext);
+  if (!ctx) throw new Error("useTMS must be used within TMSProvider");
+  return ctx;
+}

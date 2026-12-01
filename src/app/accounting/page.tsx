@@ -1,0 +1,1178 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  FolderOpen,
+  FileCheck2,
+  Receipt,
+  StickyNote,
+  Plus,
+  Trash2,
+  Download,
+  Upload,
+  Search,
+  CheckCircle2,
+  Circle,
+  Wallet,
+  Calculator,
+  ExternalLink,
+  Printer,
+  X,
+} from "lucide-react";
+import { useTMS } from "@/components/TMSProvider";
+import {
+  JOB_BILLING_STATUSES,
+  JOB_DOC_CATEGORIES,
+  WHT_STATUSES,
+  type JobBillingStatus,
+  type JobDocCategory,
+  type JobNoteEntry,
+  type Wht50TawiStatus,
+} from "@/types/tms";
+import {
+  calcPendingReimbursable,
+  calculateTripCost,
+  formatMoney,
+  formatRoute,
+  formatThaiDate,
+  todayISO,
+} from "@/lib/calculations";
+
+const dateTimeFmt = new Intl.DateTimeFormat("th-TH", {
+  timeZone: "Asia/Bangkok",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const REQUIRED_CHECKLIST: JobDocCategory[] = [
+  "Booking / D/O",
+  "EIR (รับ-คืนตู้)",
+  "POD (ใบเซ็นรับสินค้า)",
+  "ใบเสร็จค่าผ่านท่า / ยกตู้",
+  "ใบวางบิล / ใบเสร็จ (BN/RC)",
+  "หนังสือรับรอง 50 ทวิ (1%)",
+];
+
+export default function AccountingVaultPage() {
+  const {
+    state,
+    ready,
+    updateBookingAccounting,
+    addJobDocument,
+    deleteJobDocument,
+    addJobNote,
+    deleteJobNote,
+    showToast,
+  } = useTMS();
+
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | JobBillingStatus>("ALL");
+  const [selectedBookingId, setSelectedBookingId] = useState<string>("");
+  const [showBillingPreview, setShowBillingPreview] = useState(false);
+
+  // Add Document Form
+  const [showDocForm, setShowDocForm] = useState(false);
+  const [docForm, setDocForm] = useState({
+    category: "ใบเสร็จค่าผ่านท่า / ยกตู้" as JobDocCategory,
+    title: "",
+    docNo: "",
+    docDate: "",
+    amount: "",
+    expenseScope: "เบิกคืนลูกค้า" as "ต้นทุนบริษัท" | "เบิกคืนลูกค้า" | "เอกสารทั่วไป",
+    tripId: "",
+    fileName: "",
+    fileDataUrl: "",
+    note: "",
+  });
+
+  // Add Note Form
+  const [noteAuthor, setNoteAuthor] = useState("ฝ่ายบัญชี");
+  const [noteTag, setNoteTag] = useState<JobNoteEntry["tag"]>("บัญชี/วางบิล");
+  const [noteContent, setNoteContent] = useState("");
+
+  const filteredJobs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return state.jobs.filter((j) => {
+      const st = j.billingStatus || "ยังไม่วางบิล";
+      if (statusFilter !== "ALL" && st !== statusFilter) return false;
+      if (!q) return true;
+      const hay = [j.id, j.customer, j.refDocNo, j.billingNoteNo]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [state.jobs, query, statusFilter]);
+
+  const activeBooking = useMemo(() => {
+    if (selectedBookingId) {
+      const found = state.jobs.find((j) => j.id === selectedBookingId);
+      if (found) return found;
+    }
+    return filteredJobs[0] || state.jobs[0];
+  }, [selectedBookingId, state.jobs, filteredJobs]);
+
+  // Global KPIs
+  const kpis = useMemo(() => {
+    let pendingBillingJobs = 0;
+    let totalFreight = 0;
+    let totalReimburse = 0;
+    let totalDocs = 0;
+
+    for (const j of state.jobs) {
+      const st = j.billingStatus || "ยังไม่วางบิล";
+      if (st === "ยังไม่วางบิล" || st === "รอเอกสารครบ") pendingBillingJobs++;
+      totalDocs += (j.documents || []).length;
+      if (j.containers.length > 0) {
+        for (const c of j.containers) {
+          totalFreight += calculateTripCost(c.cost, j.freightRate).revenue;
+          totalReimburse += calcPendingReimbursable(c.expenses || []);
+          if (c.podImage) totalDocs++;
+        }
+      } else {
+        totalFreight += Number(j.freightRate || 0) * Number(j.quantity || 1);
+      }
+    }
+    return {
+      pendingBillingJobs,
+      totalFreight,
+      totalWht1: totalFreight * 0.01,
+      totalReimburse,
+      totalDocs,
+    };
+  }, [state.jobs]);
+
+  // Selected Booking Financial Summary
+  const bookingSummary = useMemo(() => {
+    if (!activeBooking) return null;
+    let freight = 0;
+    let totalCost = 0;
+    let tripReimburse = 0;
+
+    if (activeBooking.containers.length > 0) {
+      for (const c of activeBooking.containers) {
+        const calc = calculateTripCost(c.cost, activeBooking.freightRate);
+        freight += calc.revenue;
+        totalCost += calc.totalCost;
+        tripReimburse += (c.expenses || []).reduce(
+          (sum, e) => sum + Number(e.billed || 0),
+          0
+        );
+      }
+    } else {
+      freight =
+        Number(activeBooking.freightRate || 0) *
+        Number(activeBooking.quantity || 1);
+    }
+
+    const docReimburse = (activeBooking.documents || [])
+      .filter((d) => d.expenseScope === "เบิกคืนลูกค้า")
+      .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+
+    const wht1 =
+      activeBooking.wht50TawiStatus === "ไม่หัก" ? 0 : freight * 0.01;
+    const totalReimburse = Math.max(tripReimburse, docReimburse);
+    const netReceivable = freight - wht1 + totalReimburse;
+    const grossProfit = freight - totalCost;
+
+    return {
+      freight,
+      wht1,
+      totalReimburse,
+      netReceivable,
+      totalCost,
+      grossProfit,
+    };
+  }, [activeBooking]);
+
+  const handleFileChange = (file?: File) => {
+    if (!file) return;
+    if (file.size > 900 * 1024) {
+      showToast("ไฟล์แนบต้องขนาดไม่เกิน 900 KB (สำหรับโหมด Local)");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDocForm((p) => ({
+        ...p,
+        fileName: file.name,
+        fileDataUrl: String(reader.result || ""),
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddDoc = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBooking || !docForm.title.trim()) return;
+    addJobDocument(activeBooking.id, {
+      category: docForm.category,
+      title: docForm.title.trim(),
+      docNo: docForm.docNo.trim() || undefined,
+      docDate: docForm.docDate || todayISO(),
+      amount: docForm.amount ? Number(docForm.amount) : undefined,
+      expenseScope: docForm.expenseScope,
+      tripId: docForm.tripId || undefined,
+      fileName: docForm.fileName || undefined,
+      fileDataUrl: docForm.fileDataUrl || undefined,
+      note: docForm.note.trim() || undefined,
+    });
+    setDocForm({
+      category: "ใบเสร็จค่าผ่านท่า / ยกตู้",
+      title: "",
+      docNo: "",
+      docDate: "",
+      amount: "",
+      expenseScope: "เบิกคืนลูกค้า",
+      tripId: "",
+      fileName: "",
+      fileDataUrl: "",
+      note: "",
+    });
+    setShowDocForm(false);
+  };
+
+  const handleAddNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBooking || !noteContent.trim()) return;
+    addJobNote(activeBooking.id, {
+      author: noteAuthor.trim() || "ฝ่ายบัญชี",
+      tag: noteTag,
+      content: noteContent.trim(),
+    });
+    setNoteContent("");
+  };
+
+  if (!ready) {
+    return (
+      <div className="py-16 text-center text-slate-500 text-sm">
+        กำลังโหลดระบบบัญชีและคลังเอกสารงาน...
+      </div>
+    );
+  }
+
+  const inputCls =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20";
+
+  return (
+    <div className="space-y-5">
+      <div className={showBillingPreview ? "no-print space-y-5" : "space-y-5"}>
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">
+          บัญชี & คลังเอกสารประจำจ๊อบงาน
+        </h1>
+        <p className="text-sm text-slate-500 mt-0.5">
+          เช็กลิสต์เอกสารครบ/ขาด, เก็บบิลค่าใช้จ่าย & เอกสารแนบ, ติดตามวางบิล/50 ทวิ (1%) และสมุดโน้ตบัญชีรายจ๊อบ
+        </p>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>จ๊อบรอเอกสาร / รอวางบิล</span>
+            <FolderOpen className="h-4 w-4 text-amber-600" />
+          </div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">
+            {kpis.pendingBillingJobs}{" "}
+            <span className="text-xs font-normal text-slate-500">จ๊อบ</span>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>ค่าขนส่งรวม (WHT 1%)</span>
+            <Calculator className="h-4 w-4 text-cyan-700" />
+          </div>
+          <div className="text-lg md:text-xl font-bold text-slate-900 mt-1">
+            ฿{formatMoney(kpis.totalFreight)}
+          </div>
+          <div className="text-[11px] text-slate-500">
+            50 ทวิ (1%): ฿{formatMoney(kpis.totalWht1)}
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>สำรองจ่ายรอเบิกคืน</span>
+            <Wallet className="h-4 w-4 text-rose-600" />
+          </div>
+          <div className="text-lg md:text-xl font-bold text-rose-700 mt-1">
+            ฿{formatMoney(kpis.totalReimburse)}
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>เอกสาร & บิลในคลัง</span>
+            <FileCheck2 className="h-4 w-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1">
+            {kpis.totalDocs}{" "}
+            <span className="text-xs font-normal text-slate-500">ฉบับ</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Master-Detail Split Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT: Job Selector List */}
+        <div className="lg:col-span-4 space-y-3">
+          <div className="relative">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหาบุ๊กกิ้ง, ลูกค้า, เลข BN..."
+              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 flex-wrap">
+            {(["ALL", ...JOB_BILLING_STATUSES] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                  statusFilter === st
+                    ? "bg-[#195c72] text-white border-[#195c72]"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {st === "ALL" ? "ทั้งหมด" : st}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            {filteredJobs.map((j) => {
+              const selected = activeBooking?.id === j.id;
+              const st = j.billingStatus || "ยังไม่วางบิล";
+              const docCount = (j.documents || []).length;
+              const noteCount = (j.accountingNotes || []).length;
+
+              return (
+                <button
+                  key={j.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedBookingId(j.id);
+                    setShowDocForm(false);
+                  }}
+                  className={`w-full text-left rounded-xl border p-3.5 transition-all ${
+                    selected
+                      ? "bg-cyan-50/70 border-[#195c72] ring-1 ring-[#195c72]"
+                      : "bg-white border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-slate-800">
+                      {j.id}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        st === "รับเงินแล้ว"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : st === "วางบิลแล้ว"
+                          ? "bg-sky-50 text-sky-700 border-sky-200"
+                          : st === "รอเอกสารครบ"
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : "bg-slate-100 text-slate-600 border-slate-200"
+                      }`}
+                    >
+                      {st}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-sm text-slate-900 mt-1 truncate">
+                    {j.customer}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    {formatRoute(j) || "—"}
+                  </div>
+                  <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
+                    <span>📄 {docCount} เอกสาร</span>
+                    <span>📝 {noteCount} โน้ต</span>
+                    <span>📦 {j.containers.length}/{j.quantity} ตู้</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT: Selected Job Accounting & Document Vault */}
+        {activeBooking && bookingSummary ? (
+          <div className="lg:col-span-8 space-y-4">
+            {/* 1. Job Header & Billing Control */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-xl font-bold text-slate-900">
+                      แฟ้มบัญชีจ๊อบ {activeBooking.id}
+                    </h2>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      {activeBooking.jobType || "Export"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {activeBooking.customer} · {formatRoute(activeBooking)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setShowBillingPreview(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    พิมพ์ใบวางบิล (BN) A4
+                  </button>
+                  <Link
+                    href={`/bookings/${encodeURIComponent(activeBooking.id)}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#195c72] hover:underline"
+                  >
+                    เปิดหน้าบุ๊กกิ้ง <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Billing Status + BN No + 50 Tawi Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    สถานะวางบิล / รับเงิน
+                  </label>
+                  <select
+                    className={inputCls}
+                    value={activeBooking.billingStatus || "ยังไม่วางบิล"}
+                    onChange={(e) =>
+                      updateBookingAccounting(activeBooking.id, {
+                        billingStatus: e.target.value as JobBillingStatus,
+                      })
+                    }
+                  >
+                    {JOB_BILLING_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    เลขที่ใบวางบิล (BN / Invoice)
+                  </label>
+                  <input
+                    className={inputCls}
+                    defaultValue={activeBooking.billingNoteNo || ""}
+                    key={`bn-${activeBooking.id}`}
+                    placeholder="เช่น BN-202612-001"
+                    onBlur={(e) => {
+                      if (e.target.value !== (activeBooking.billingNoteNo || "")) {
+                        updateBookingAccounting(activeBooking.id, {
+                          billingNoteNo: e.target.value.trim(),
+                        });
+                      }
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    สถานะใบ 50 ทวิ (หัก ณ ที่จ่าย 1%)
+                  </label>
+                  <select
+                    className={inputCls}
+                    value={activeBooking.wht50TawiStatus || "ยังไม่ได้รับ"}
+                    onChange={(e) =>
+                      updateBookingAccounting(activeBooking.id, {
+                        wht50TawiStatus: e.target.value as Wht50TawiStatus,
+                      })
+                    }
+                  >
+                    {WHT_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Financial Breakdown (Thai Transport Tax Rules) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs">
+                <div>
+                  <div className="text-slate-500">ค่าขนส่ง (ยกเว้น VAT)</div>
+                  <div className="font-bold text-slate-900 text-sm mt-0.5">
+                    ฿{formatMoney(bookingSummary.freight)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">หัก ณ ที่จ่าย 1% (50 ทวิ)</div>
+                  <div className="font-bold text-rose-700 text-sm mt-0.5">
+                    −฿{formatMoney(bookingSummary.wht1)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">สำรองจ่ายเบิกคืน (ไม่หัก)</div>
+                  <div className="font-bold text-amber-700 text-sm mt-0.5">
+                    +฿{formatMoney(bookingSummary.totalReimburse)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">ยอดรับโอนสุทธิ</div>
+                  <div className="font-bold text-emerald-700 text-sm mt-0.5">
+                    ฿{formatMoney(bookingSummary.netReceivable)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Document Completeness Checklist */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileCheck2 className="h-4 w-4 text-[#195c72]" />
+                เช็กลิสต์เอกสารสำคัญประจำจ๊อบ
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {REQUIRED_CHECKLIST.map((cat) => {
+                  const hasDoc =
+                    (activeBooking.documents || []).some(
+                      (d) => d.category === cat
+                    ) ||
+                    (cat === "POD (ใบเซ็นรับสินค้า)" &&
+                      activeBooking.containers.some((c) => Boolean(c.podImage))) ||
+                    (cat === "ใบเสร็จค่าผ่านท่า / ยกตู้" &&
+                      activeBooking.containers.some(
+                        (c) => (c.expenses || []).length > 0
+                      ));
+
+                  return (
+                    <div
+                      key={cat}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium ${
+                        hasDoc
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                          : "bg-slate-50 border-slate-200 text-slate-500"
+                      }`}
+                    >
+                      {hasDoc ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Circle className="h-4 w-4 text-slate-300 shrink-0" />
+                      )}
+                      <span className="truncate">{cat}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Documents & Bills Vault */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Receipt className="h-4 w-4 text-[#195c72]" />
+                  คลังบิล & เอกสารแนบทั้งหมด ({(activeBooking.documents || []).length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDocForm((p) => !p)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  เพิ่มเอกสาร / แนบบิล
+                </button>
+              </div>
+
+              {showDocForm && (
+                <form
+                  onSubmit={handleAddDoc}
+                  className="rounded-xl border border-cyan-200 bg-cyan-50/30 p-4 space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        หมวดเอกสาร *
+                      </label>
+                      <select
+                        className={inputCls}
+                        value={docForm.category}
+                        onChange={(e) =>
+                          setDocForm((p) => ({
+                            ...p,
+                            category: e.target.value as JobDocCategory,
+                          }))
+                        }
+                      >
+                        {JOB_DOC_CATEGORIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        ชื่อเอกสาร / รายการบิล *
+                      </label>
+                      <input
+                        required
+                        className={inputCls}
+                        value={docForm.title}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, title: e.target.value }))
+                        }
+                        placeholder="เช่น ใบเสร็จค่าผ่านท่า, บิลน้ำมัน PTT"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        เลขที่เอกสาร / เลขที่ใบเสร็จ
+                      </label>
+                      <input
+                        className={inputCls}
+                        value={docForm.docNo}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, docNo: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        วันที่เอกสาร
+                      </label>
+                      <input
+                        type="date"
+                        className={inputCls}
+                        value={docForm.docDate}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, docDate: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        ยอดเงินในบิล (บาท — ถ้ามี)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        className={inputCls}
+                        value={docForm.amount}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, amount: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        ประเภททางบัญชี
+                      </label>
+                      <select
+                        className={inputCls}
+                        value={docForm.expenseScope}
+                        onChange={(e) =>
+                          setDocForm((p) => ({
+                            ...p,
+                            expenseScope: e.target.value as
+                              | "ต้นทุนบริษัท"
+                              | "เบิกคืนลูกค้า"
+                              | "เอกสารทั่วไป",
+                          }))
+                        }
+                      >
+                        <option value="เบิกคืนลูกค้า">เบิกคืนลูกค้า (เงินสำรองจ่าย)</option>
+                        <option value="ต้นทุนบริษัท">ต้นทุนบริษัท (น้ำมัน/ทางด่วน/ซ่อม)</option>
+                        <option value="เอกสารทั่วไป">เอกสารทั่วไป (Booking/EIR/POD/50 ทวิ)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        ผูกกับตู้คอนเทนเนอร์
+                      </label>
+                      <select
+                        className={inputCls}
+                        value={docForm.tripId}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, tripId: e.target.value }))
+                        }
+                      >
+                        <option value="">-- ทั้งบุ๊กกิ้ง --</option>
+                        {activeBooking.containers.map((c, idx) => (
+                          <option key={c.id} value={c.id}>
+                            {c.number || `ตู้ที่ ${idx + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        แนบไฟล์รูป / PDF (ไม่เกิน 900 KB)
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 cursor-pointer hover:bg-slate-50">
+                        <Upload className="h-3.5 w-3.5 text-cyan-700" />
+                        <span className="truncate">
+                          {docForm.fileName || "เลือกไฟล์รูปภาพหรือ PDF..."}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          className="hidden"
+                          onChange={(e) => handleFileChange(e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        หมายเหตุเอกสาร
+                      </label>
+                      <input
+                        className={inputCls}
+                        value={docForm.note}
+                        onChange={(e) =>
+                          setDocForm((p) => ({ ...p, note: e.target.value }))
+                        }
+                        placeholder="เช่น บิลตัวจริงอยู่กับ พขร. รอส่งวันศุกร์"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowDocForm(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-lg bg-[#195c72] text-white text-xs font-semibold"
+                    >
+                      บันทึกเอกสาร
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Vault Documents List */}
+              {(activeBooking.documents || []).length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-4">
+                  ยังไม่มีเอกสารแนบในคลังของจ๊อบนี้
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {(activeBooking.documents || []).map((doc) => {
+                    const linkedTrip = activeBooking.containers.find(
+                      (c) => c.id === doc.tripId
+                    );
+                    return (
+                      <div
+                        key={doc.id}
+                        className="py-3 flex items-start justify-between gap-3 flex-wrap"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-bold">
+                              {doc.category}
+                            </span>
+                            {doc.expenseScope && (
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  doc.expenseScope === "เบิกคืนลูกค้า"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : doc.expenseScope === "ต้นทุนบริษัท"
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-sky-50 text-sky-700"
+                                }`}
+                              >
+                                {doc.expenseScope}
+                              </span>
+                            )}
+                            {linkedTrip && (
+                              <span className="text-[11px] font-mono text-cyan-800">
+                                [{linkedTrip.number || "ตู้"}]
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-semibold text-sm text-slate-900">
+                            {doc.title}
+                          </div>
+                          <div className="text-xs text-slate-500 flex flex-wrap gap-x-3">
+                            {doc.docNo && <span>เลขที่: {doc.docNo}</span>}
+                            {doc.docDate && (
+                              <span>วันที่: {formatThaiDate(doc.docDate)}</span>
+                            )}
+                            {doc.amount ? (
+                              <span className="font-bold text-slate-800">
+                                ยอดเงิน: ฿{formatMoney(doc.amount)}
+                              </span>
+                            ) : null}
+                          </div>
+                          {doc.note && (
+                            <div className="text-xs text-slate-500">
+                              หมายเหตุ: {doc.note}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {doc.fileDataUrl && (
+                            <a
+                              href={doc.fileDataUrl}
+                              download={doc.fileName || `doc-${doc.id}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              เปิด/โหลดไฟล์
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              deleteJobDocument(activeBooking.id, doc.id)
+                            }
+                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                            title="ลบเอกสาร"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Synced Trip Expenses & Driver e-PODs Summary */}
+              {activeBooking.containers.some(
+                (c) => (c.expenses || []).length > 0 || c.podImage
+              ) && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                  <div className="text-xs font-bold text-slate-700">
+                    รายการบิล & รูป e-POD ที่ดึงอัตโนมัติจากแต่ละตู้ในจ๊อบนี้:
+                  </div>
+                  {activeBooking.containers.map((c) => (
+                    <div key={c.id} className="space-y-1 text-xs text-slate-600">
+                      {c.podImage && (
+                        <div className="flex items-center justify-between">
+                          <span>
+                            📷 รูป e-POD/EIR จากคนขับ ({c.number || "ตู้"})
+                          </span>
+                          <a
+                            href={c.podImage}
+                            download={`POD-${c.number || c.id}.jpg`}
+                            className="text-emerald-700 font-semibold hover:underline"
+                          >
+                            ดาวน์โหลด
+                          </a>
+                        </div>
+                      )}
+                      {(c.expenses || []).map((e) => (
+                        <div
+                          key={e.id}
+                          className="flex items-center justify-between"
+                        >
+                          <span>
+                            🧾 {e.type} ({c.number || "ตู้"}) · เรียกเก็บ ฿
+                            {formatMoney(e.billed)} [{e.status}]
+                          </span>
+                          {e.receipt && (
+                            <a
+                              href={e.receipt}
+                              download={`receipt-${e.id}`}
+                              className="text-[#195c72] font-semibold hover:underline"
+                            >
+                              โหลดรูปบิล
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 4. Accounting & Job Notes */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <StickyNote className="h-4 w-4 text-amber-600" />
+                สมุดโน้ตบัญชี & ข้อความเพิ่มเติมประจำจ๊อบ
+              </h3>
+
+              <form onSubmit={handleAddNote} className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    className={inputCls}
+                    value={noteAuthor}
+                    onChange={(e) => setNoteAuthor(e.target.value)}
+                    placeholder="ผู้บันทึก (เช่น ฝ่ายบัญชี)"
+                  />
+                  <select
+                    className={inputCls}
+                    value={noteTag}
+                    onChange={(e) =>
+                      setNoteTag(e.target.value as JobNoteEntry["tag"])
+                    }
+                  >
+                    <option value="บัญชี/วางบิล">แท็ก: บัญชี/วางบิล</option>
+                    <option value="เอกสารขาด">แท็ก: เอกสารขาด</option>
+                    <option value="ค่าใช้จ่ายเพิ่ม">แท็ก: ค่าใช้จ่ายเพิ่ม</option>
+                    <option value="ทั่วไป">แท็ก: ทั่วไป</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2"
+                  >
+                    + บันทึกโน้ต
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  className={inputCls}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  placeholder="พิมพ์โน้ตเพิ่มเติม เช่น ตามใบ 50 ทวิกับคุณอรุณี, ลูกค้าขอวางบิลแยก 2 ใบ, ค่าค้างคืนอนุมัติแล้ว..."
+                />
+              </form>
+
+              <div className="space-y-2">
+                {(activeBooking.accountingNotes || []).length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-3">
+                    ยังไม่มีโน้ตบันทึกไว้ในจ๊อบนี้
+                  </p>
+                ) : (
+                  (activeBooking.accountingNotes || []).map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-xl bg-amber-50/50 border border-amber-200/80 p-3 flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                          <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900">
+                            {n.tag}
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {n.author}
+                          </span>
+                          <span className="text-slate-400">
+                            {dateTimeFmt.format(new Date(n.timestamp))}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-800 whitespace-pre-wrap">
+                          {n.content}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteJobNote(activeBooking.id, n.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600"
+                        title="ลบโน้ต"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+            เลือกจ๊อบงานทางด้านซ้ายเพื่อดูแฟ้มบัญชีและเอกสารแนบ
+          </div>
+        )}
+      </div>
+      </div>
+
+      {/* Printable Billing Note (BN) A4 Modal */}
+      {showBillingPreview && activeBooking && bookingSummary && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:block">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
+            <div className="no-print px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="font-bold text-slate-900 text-sm">
+                พรีวิวใบวางบิล (Billing Note) — {activeBooking.id}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#195c72] text-white text-xs font-semibold"
+                >
+                  <Printer className="h-4 w-4" />
+                  สั่งพิมพ์ A4 / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBillingPreview(false)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5 text-xs">
+              <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
+                <div>
+                  <div className="font-semibold text-slate-600">
+                    บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด
+                  </div>
+                  <h2 className="text-2xl font-bold">ใบวางบิล / ใบแจ้งหนี้ (BILLING NOTE)</h2>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-sm">
+                    เลขที่: {activeBooking.billingNoteNo || `BN-${activeBooking.id}`}
+                  </div>
+                  <div>อ้างอิงบุ๊กกิ้ง: {activeBooking.id}</div>
+                  <div>วันที่ออกบิล: {formatThaiDate(todayISO())}</div>
+                </div>
+              </div>
+
+              {(() => {
+                const cust = state.masters.customers.find(
+                  (c) =>
+                    c.id === activeBooking.customerRef ||
+                    c.name === activeBooking.customer
+                );
+                return (
+                  <div className="border border-slate-300 rounded-lg p-3 space-y-1">
+                    <div>
+                      <strong>ชื่อลูกค้า (ออกใบเสร็จ):</strong>{" "}
+                      {activeBooking.receiptName || cust?.receiptName || activeBooking.customer}
+                    </div>
+                    <div>
+                      <strong>ที่อยู่:</strong>{" "}
+                      {activeBooking.receiptAddress || cust?.receiptAddress || "—"}
+                    </div>
+                    <div className="flex gap-6 flex-wrap">
+                      <span>
+                        <strong>เลขประจำตัวผู้เสียภาษี:</strong> {cust?.taxId || "—"}
+                      </span>
+                      <span>
+                        <strong>เครดิตเทอม:</strong> {cust?.creditTermDays ?? 30} วัน
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Table 1: Freight (Exempt VAT, WHT 1%) */}
+              <div>
+                <div className="font-bold mb-1.5">
+                  ส่วนที่ 1: ค่าบริการขนส่งตู้คอนเทนเนอร์ (ยกเว้น VAT 0% • หัก ณ ที่จ่าย 1%)
+                </div>
+                <table className="w-full border-collapse border border-slate-800">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-800">
+                      <th className="p-2 text-left border-r border-slate-400">เบอร์ตู้ / เส้นทาง</th>
+                      <th className="p-2 text-center border-r border-slate-400 w-24">ขนาด</th>
+                      <th className="p-2 text-right w-32">จำนวนเงิน (บาท)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-300">
+                    {activeBooking.containers.length > 0 ? (
+                      activeBooking.containers.map((c, idx) => (
+                        <tr key={c.id}>
+                          <td className="p-2 border-r border-slate-400">
+                            {c.number || `ตู้ที่ ${idx + 1}`} · {formatRoute(activeBooking)}
+                          </td>
+                          <td className="p-2 text-center border-r border-slate-400">
+                            {c.size}
+                          </td>
+                          <td className="p-2 text-right font-semibold">
+                            {formatMoney(
+                              calculateTripCost(c.cost, activeBooking.freightRate).revenue
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td className="p-2 border-r border-slate-400">
+                          ค่าขนส่ง ({activeBooking.quantity} ตู้) · {formatRoute(activeBooking)}
+                        </td>
+                        <td className="p-2 text-center border-r border-slate-400">—</td>
+                        <td className="p-2 text-right font-semibold">
+                          {formatMoney(bookingSummary.freight)}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Table 2: Reimbursable Advance Payments (No VAT, No WHT) */}
+              {bookingSummary.totalReimburse > 0 && (
+                <div>
+                  <div className="font-bold mb-1.5">
+                    ส่วนที่ 2: ค่าสำรองจ่ายแทนลูกค้า (ตามบิลแนบ • ไม่รวม VAT และไม่หัก ณ ที่จ่าย)
+                  </div>
+                  <table className="w-full border-collapse border border-slate-800">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-800">
+                        <th className="p-2 text-left border-r border-slate-400">รายการสำรองจ่าย</th>
+                        <th className="p-2 text-right w-32">จำนวนเงิน (บาท)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-300">
+                      {activeBooking.containers.flatMap((c) =>
+                        (c.expenses || []).map((e) => (
+                          <tr key={e.id}>
+                            <td className="p-2 border-r border-slate-400">
+                              {e.type} ({c.number || "ตู้"}) · วันที่ {formatThaiDate(e.date)}
+                            </td>
+                            <td className="p-2 text-right font-semibold">
+                              {formatMoney(e.billed)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Totals */}
+              <div className="ml-auto max-w-xs border border-slate-800 rounded-lg p-3 space-y-1.5">
+                <div className="flex justify-between">
+                  <span>รวมค่าขนส่ง (Exempt VAT)</span>
+                  <span className="font-semibold">฿{formatMoney(bookingSummary.freight)}</span>
+                </div>
+                <div className="flex justify-between text-rose-700">
+                  <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
+                  <span>−฿{formatMoney(bookingSummary.wht1)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>บวก ค่าสำรองจ่ายตามบิลแนบ</span>
+                  <span>+฿{formatMoney(bookingSummary.totalReimburse)}</span>
+                </div>
+                <div className="flex justify-between border-t border-slate-800 pt-1.5 text-sm font-bold">
+                  <span>ยอดโอนชำระสุทธิ</span>
+                  <span>฿{formatMoney(bookingSummary.netReceivable)}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-12 pt-8 text-center">
+                <div>
+                  <div className="border-b border-slate-400 h-10 mb-1.5" />
+                  ผู้วางบิล (ฝ่ายบัญชีและการเงิน)
+                </div>
+                <div>
+                  <div className="border-b border-slate-400 h-10 mb-1.5" />
+                  ผู้รับวางบิล / วันที่นัดรับเช็ค-โอนเงิน
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

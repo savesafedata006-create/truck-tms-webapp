@@ -1,0 +1,275 @@
+import type { Booking, ContainerTrip, TripCost, TripExpense } from "@/types/tms";
+
+const isoDateFormatter = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const thaiDateFormatter = new Intl.DateTimeFormat("th-TH", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+
+export function todayISO(): string {
+  return isoDateFormatter.format(new Date());
+}
+
+export function offsetDay(offset: number): string {
+  const date = new Date(todayISO() + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+export function formatThaiDate(date?: string): string {
+  if (!date) return "—";
+  const clean = date.slice(0, 10);
+  const parsed = new Date(clean + "T05:00:00Z");
+  if (Number.isNaN(parsed.getTime())) return date;
+  return thaiDateFormatter.format(parsed);
+}
+
+export function formatMoney(amount?: number): string {
+  const n = Number(amount || 0);
+  return n.toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function generateId(): string {
+  if (typeof globalThis !== "undefined" && globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function formatRoute(b: Pick<Booking, "pickupYard" | "returnYard">): string {
+  return [b.pickupYard, b.returnYard].filter(Boolean).join(" → ");
+}
+
+export function isTripReturned(c: ContainerTrip): boolean {
+  return c.stage === "คืนตู้" && Boolean(c.returnDate);
+}
+
+export function getBookingProgress(b: Booking) {
+  const closed = b.containers.filter(isTripReturned);
+  const received = b.containers.filter(
+    (c) => c.pickup || c.number || isTripReturned(c)
+  ).length;
+  const returned = closed.length;
+  const done = returned >= Number(b.quantity || 1);
+  const closedDate =
+    closed
+      .map((c) => c.returnDate || "")
+      .sort()
+      .at(-1) || "";
+  return { received, returned, done, closedDate };
+}
+
+function queueRank(b: Booking, now: string): number {
+  if (!b.plannedPickup || getBookingProgress(b).received >= Number(b.quantity)) {
+    return 2;
+  }
+  return b.plannedPickup >= now ? 0 : 1;
+}
+
+export function compareActiveBookings(a: Booking, b: Booking, now: string): number {
+  const first = queueRank(a, now);
+  const second = queueRank(b, now);
+  if (first !== second) return first - second;
+  if (first === 0) {
+    return (
+      (a.plannedPickup || "").localeCompare(b.plannedPickup || "") ||
+      b.id.localeCompare(a.id)
+    );
+  }
+  if (first === 1) {
+    return (
+      (b.plannedPickup || "").localeCompare(a.plannedPickup || "") ||
+      b.id.localeCompare(a.id)
+    );
+  }
+  return b.id.localeCompare(a.id);
+}
+
+export function calcPendingReimbursable(items: TripExpense[]): number {
+  return items
+    .filter((e) => e.status !== "รับเงินแล้ว")
+    .reduce((sum, e) => sum + Number(e.billed || 0), 0);
+}
+
+export const FUEL_RATE_HEAVY = 2.6; // km/L
+export const FUEL_RATE_LIGHT = 3.4; // km/L
+export const DEPRECIATION_PER_KM = 5; // THB/km
+
+export function calculateTripCost(cost?: Partial<TripCost>, fallbackRevenue = 0) {
+  const heavy = Number(cost?.heavy || 0);
+  const light = Number(cost?.light || 0);
+  const diesel = Number(cost?.diesel || 0);
+  const driverFee = Number(cost?.driverFee || 0);
+  const revenue =
+    cost?.freightRevenue !== undefined && cost.freightRevenue !== null
+      ? Number(cost.freightRevenue)
+      : Number(fallbackRevenue || 0);
+
+  const liters = heavy / FUEL_RATE_HEAVY + light / FUEL_RATE_LIGHT;
+  const fuelCost = liters * diesel;
+  const depreciation = (heavy + light) * DEPRECIATION_PER_KM;
+  const totalCost = fuelCost + depreciation + driverFee;
+  const netProfit = revenue - totalCost;
+
+  return {
+    heavy,
+    light,
+    diesel,
+    driverFee,
+    revenue,
+    liters,
+    fuelCost,
+    depreciation,
+    totalCost,
+    netProfit,
+  };
+}
+
+export function getCutoffUrgency(
+  cutoffDate?: string,
+  now?: string
+): { level: "overdue" | "soon" | "normal"; daysLeft: number } | null {
+  if (!cutoffDate || !now) return null;
+  const target = new Date(cutoffDate.slice(0, 10) + "T12:00:00Z").getTime();
+  const current = new Date(now.slice(0, 10) + "T12:00:00Z").getTime();
+  if (Number.isNaN(target) || Number.isNaN(current)) return null;
+  const daysLeft = Math.round((target - current) / (24 * 60 * 60 * 1000));
+  if (daysLeft < 0) return { level: "overdue", daysLeft };
+  if (daysLeft <= 2) return { level: "soon", daysLeft };
+  return { level: "normal", daysLeft };
+}
+
+export function buildDriverLineMessage(
+  b: Booking,
+  c: ContainerTrip,
+  origin?: string
+): string {
+  const deadlineLabel = b.jobType === "Import" ? "Free Time คืนตู้" : "Cut-off เรือ";
+  const baseUrl =
+    origin ||
+    (typeof window !== "undefined" ? window.location.origin : "");
+  const driverLink = baseUrl
+    ? `${baseUrl}/driver?booking=${encodeURIComponent(b.id)}&trip=${encodeURIComponent(c.id)}`
+    : "";
+  const lines = [
+    `🚛 ใบสั่งงานขนส่ง ${b.id} (${b.jobType || "Export"})`,
+    b.refDocNo ? `📄 เลขที่อ้างอิง/D/O: ${b.refDocNo}` : "",
+    `🏢 ลูกค้า: ${c.dispatchCustomer || b.customer}`,
+    `📦 ตู้: ${c.number || "รอระบุเบอร์ตู้"} (${c.size})${c.seal ? ` · ซีล: ${c.seal}` : ""}`,
+    b.temperature ? `❄️ อุณหภูมิตู้เย็น: ${b.temperature} °C` : "",
+    b.cargo ? `📋 สินค้า: ${b.cargo}` : "",
+    `🚚 รถ: หัวลาก ${c.tractor || "-"} / หาง ${c.trailer || "-"}`,
+    `👤 คนขับ: ${c.driver || "-"}${c.driverPhone ? ` (${c.driverPhone})` : ""}`,
+    `📍 รับตู้: ${b.pickupYard || "-"}${c.pickup ? ` (${c.pickup.replace("T", " ")})` : ""}`,
+    `🏭 จุดบรรจุ/ลงของ: ${[c.loading, c.district, c.province].filter(Boolean).join(" ") || "-"}${c.delivery ? ` (${c.delivery.replace("T", " ")})` : ""}`,
+    `⚓ คืนตู้: ${b.returnYard || "-"}`,
+    b.cutoffDate ? `⏰ ${deadlineLabel}: ${formatThaiDate(b.cutoffDate)}` : "",
+    c.extra ? `📝 หมายเหตุ: ${c.extra}` : "",
+    driverLink ? `📲 กดลิงก์อัปเดตสถานะ/แจ้งปัญหา/ส่งรูป: ${driverLink}` : "",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+export function buildBookingsCSV(jobs: Booking[]): string {
+  const headers = [
+    "เลขบุ๊กกิ้ง",
+    "ประเภทงาน",
+    "เลข Booking/DO",
+    "ลูกค้า",
+    "ลานรับตู้",
+    "ลานคืนตู้",
+    "วันนัดรับตู้",
+    "Cut-off / Free Time",
+    "เบอร์ตู้",
+    "ขนาดตู้",
+    "สถานะตู้",
+    "ทะเบียนหัวลาก",
+    "ทะเบียนหาง",
+    "คนขับ",
+    "วันคืนตู้",
+    "ค่าขนส่ง (บาท)",
+    "รวมต้นทุน (บาท)",
+    "กำไรสุทธิ (บาท)",
+    "ยอดเบิกคืนรอรับ (บาท)",
+  ];
+
+  const rows: string[][] = [];
+
+  for (const job of jobs) {
+    if (job.containers.length === 0) {
+      rows.push([
+        job.id,
+        job.jobType || "Export",
+        job.refDocNo || "",
+        job.customer,
+        job.pickupYard || "",
+        job.returnYard || "",
+        job.plannedPickup || "",
+        job.cutoffDate || "",
+        "(ยังไม่ระบุตู้)",
+        "",
+        "รอลงข้อมูลตู้",
+        "",
+        "",
+        "",
+        "",
+        String(job.freightRate || 0),
+        "0",
+        String(job.freightRate || 0),
+        "0",
+      ]);
+      continue;
+    }
+
+    for (const c of job.containers) {
+      const calc = calculateTripCost(c.cost, job.freightRate);
+      const pending = calcPendingReimbursable(c.expenses || []);
+      rows.push([
+        job.id,
+        job.jobType || "Export",
+        job.refDocNo || "",
+        job.customer,
+        job.pickupYard || "",
+        job.returnYard || "",
+        job.plannedPickup || "",
+        job.cutoffDate || "",
+        c.number || "",
+        c.size || "",
+        c.stage,
+        c.tractor || "",
+        c.trailer || "",
+        c.driver || "",
+        c.returnDate || "",
+        calc.revenue.toFixed(2),
+        calc.totalCost.toFixed(2),
+        calc.netProfit.toFixed(2),
+        pending.toFixed(2),
+      ]);
+    }
+  }
+
+  const escapeCell = (val: string) => {
+    const str = String(val ?? "");
+    if (/[",\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  // UTF-8 BOM ensures Excel opens Thai text cleanly without garbled characters
+  return (
+    "\uFEFF" +
+    [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n")
+  );
+}
