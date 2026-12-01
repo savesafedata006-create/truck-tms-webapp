@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: "Truck TMS Pro — ระบบบริหารงานขนส่งรถหัวลาก",
   description:
     "Web App ติดตามงานขนส่งตู้คอนเทนเนอร์ คำนวณต้นทุนเที่ยวรถ และค่าเบิกคืนลูกค้า",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({

@@ -27,6 +27,8 @@ import type {
   TripExpense,
   TripIncident,
   TripLeg,
+  TripPhotoSlot,
+  TripPreCheck,
   TripStage,
   Wht50TawiStatus,
 } from "@/types/tms";
@@ -123,6 +125,22 @@ interface TMSContextValue {
     stage: TripStage,
     by?: string,
     podImage?: string
+  ) => void;
+  saveTripPreCheck: (
+    bookingId: string,
+    tripId: string,
+    check: TripPreCheck
+  ) => void;
+  saveTripPhoto: (
+    bookingId: string,
+    tripId: string,
+    slot: TripPhotoSlot,
+    dataUrl: string
+  ) => void;
+  toggleTripWaitingTimer: (
+    bookingId: string,
+    tripId: string,
+    location?: string
   ) => void;
   reportTripIncident: (
     bookingId: string,
@@ -1143,6 +1161,119 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast]
   );
 
+  const saveTripPreCheck = useCallback(
+    (bookingId: string, tripId: string, check: TripPreCheck) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) =>
+          job.id === bookingId
+            ? {
+                ...job,
+                containers: job.containers.map((c) =>
+                  c.id === tripId ? { ...c, preTripCheck: check } : c
+                ),
+              }
+            : job
+        ),
+      }));
+      showToast("บันทึกเช็กลิสต์ก่อนออกรถ 5 จุดเรียบร้อย ✓");
+    },
+    [commit, showToast]
+  );
+
+  const saveTripPhoto = useCallback(
+    (bookingId: string, tripId: string, slot: TripPhotoSlot, dataUrl: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) =>
+          job.id === bookingId
+            ? {
+                ...job,
+                containers: job.containers.map((c) =>
+                  c.id === tripId
+                    ? {
+                        ...c,
+                        photos: { ...(c.photos || {}), [slot]: dataUrl },
+                        podImage:
+                          slot === "pod" || slot === "eir"
+                            ? dataUrl
+                            : c.podImage,
+                      }
+                    : c
+                ),
+              }
+            : job
+        ),
+      }));
+      const labels: Record<TripPhotoSlot, string> = {
+        container: "สภาพตู้ & เบอร์ตู้",
+        seal: "ซีลล็อกประตู",
+        eir: "ใบ EIR",
+        pod: "ใบเซ็นรับสินค้า POD",
+      };
+      showToast(`บันทึกรูป${labels[slot]} (ปั๊มเวลา/GPS) เรียบร้อย ✓`);
+    },
+    [commit, showToast]
+  );
+
+  const toggleTripWaitingTimer = useCallback(
+    (bookingId: string, tripId: string, location?: string) => {
+      const nowIso = new Date().toISOString();
+      let startedNew = false;
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) => {
+          if (job.id !== bookingId) return job;
+          return {
+            ...job,
+            containers: job.containers.map((c) => {
+              if (c.id !== tripId) return c;
+              const logs = c.waitingLogs || [];
+              const activeIdx = logs.findIndex((w) => !w.endedAt);
+              if (activeIdx >= 0) {
+                const active = logs[activeIdx];
+                const mins = Math.max(
+                  1,
+                  Math.round(
+                    (new Date(nowIso).getTime() -
+                      new Date(active.startedAt).getTime()) /
+                      60000
+                  )
+                );
+                const updated = [...logs];
+                updated[activeIdx] = {
+                  ...active,
+                  endedAt: nowIso,
+                  minutes: mins,
+                };
+                return { ...c, waitingLogs: updated };
+              } else {
+                startedNew = true;
+                return {
+                  ...c,
+                  waitingLogs: [
+                    ...logs,
+                    {
+                      id: `WT-${generateId().slice(0, 6)}`,
+                      startedAt: nowIso,
+                      location: location || c.loading || "หน้าท่าเรือ/โรงงาน",
+                    },
+                  ],
+                };
+              }
+            }),
+          };
+        }),
+      }));
+      showToast(
+        startedNew
+          ? "เริ่มจับเวลารอคิวหน้างานแล้ว ⏱"
+          : "หยุดจับเวลารอคิวและบันทึกหลักฐานแล้ว ✓"
+      );
+    },
+    [commit, showToast]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1175,6 +1306,9 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         saveTrip,
         deleteTrip,
         updateTripStage,
+        saveTripPreCheck,
+        saveTripPhoto,
+        toggleTripWaitingTimer,
         reportTripIncident,
         resolveTripIncident,
         saveTripLeg,

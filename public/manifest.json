@@ -1,0 +1,11 @@
+{
+  "name": "Truck TMS Pro — แอปพนักงานขับรถ",
+  "short_name": "TMS พขร.",
+  "description": "แอปมือถือสำหรับพนักงานขับรถหัวลาก อัปเดตสถานะ ถ่ายรูป EIR/POD ปั๊มเวลา-GPS ส่งบิลเบิก และดูค่าเที่ยวสะสม",
+  "start_url": "/driver",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#102336"
+}

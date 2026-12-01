@@ -199,6 +199,34 @@ export interface TripExpense {
   note?: string;
 }
 
+export type TripPhotoSlot = "container" | "seal" | "eir" | "pod";
+
+export interface TripPhotos {
+  container?: string; // รูปสภาพตู้ & เบอร์ตู้
+  seal?: string; // รูปซีลล็อกประตูตู้
+  eir?: string; // รูปใบ EIR รับ/คืนตู้
+  pod?: string; // รูปใบเซ็นรับสินค้า POD
+}
+
+export interface TripPreCheck {
+  checkedAt: string;
+  startOdometerKm?: number;
+  tiresOk: boolean;
+  brakesOk: boolean;
+  twistLocksOk: boolean;
+  lightsOk: boolean;
+  documentsOk: boolean;
+  note?: string;
+}
+
+export interface TripWaitingLog {
+  id: string;
+  startedAt: string;
+  endedAt?: string;
+  minutes?: number;
+  location?: string;
+}
+
 export interface ContainerTrip {
   id: string;
   number: string; // เบอร์ตู้
@@ -232,7 +260,10 @@ export interface ContainerTrip {
   legs?: TripLeg[]; // รองรับแบ่งขาวิ่ง (ทอยตู้/วิ่งยาว/มือ 1+มือ 2/สลับหัวฉุกเฉิน)
   statusHistory?: StatusHistoryEntry[];
   incidents?: TripIncident[];
-  podImage?: string; // รูปใบ EIR / ใบเซ็นรับของ POD
+  podImage?: string; // รูปใบ EIR / ใบเซ็นรับของ POD (Legacy mirror)
+  photos?: TripPhotos; // รูปหลักฐาน 4 ช่องแยก (สภาพตู้ / ซีล / EIR / POD)
+  preTripCheck?: TripPreCheck; // เช็กลิสต์ก่อนออกรถ 5 จุด + ไมล์เริ่มต้น
+  waitingLogs?: TripWaitingLog[]; // บันทึกเวลารอคิวหน้าท่าเรือ/โรงงาน
 }
 
 export type JobType = "Export" | "Import" | "ย้ายตู้เปล่า";
