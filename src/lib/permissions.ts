@@ -1,0 +1,69 @@
+import type { DepartmentRole } from "@/types/tms";
+
+export function canViewExecutiveMetrics(role: DepartmentRole): boolean {
+  return role === "admin" || role === "accounting";
+}
+
+/**
+ * Centralized Route-level RBAC Policy (Single Source of Truth)
+ * Used by AppShell Route Guard & ready to mirror in Supabase RLS / Next.js Middleware.
+ */
+export function canAccessPath(
+  role: DepartmentRole,
+  pathname: string
+): boolean {
+  if (role === "admin") return true;
+
+  if (role === "driver") {
+    return pathname === "/driver" || pathname.startsWith("/driver/");
+  }
+
+  if (pathname === "/") {
+    return role === "dispatch" || role === "accounting";
+  }
+  if (pathname.startsWith("/sales")) {
+    return role === "sales" || role === "accounting";
+  }
+  if (pathname.startsWith("/fuel-pricing")) {
+    return role === "sales" || role === "dispatch" || role === "fleet_fuel" || role === "accounting";
+  }
+  if (pathname.startsWith("/bookings")) {
+    return role === "dispatch" || role === "accounting" || role === "sales";
+  }
+  if (pathname.startsWith("/dispatch")) {
+    return role === "dispatch" || role === "fleet_fuel" || role === "accounting";
+  }
+  if (pathname.startsWith("/print")) {
+    return role === "dispatch" || role === "accounting";
+  }
+  if (pathname.startsWith("/driver")) {
+    return role === "dispatch";
+  }
+  if (pathname.startsWith("/history")) {
+    return role === "dispatch" || role === "fleet_fuel" || role === "accounting" || role === "hr";
+  }
+  if (pathname.startsWith("/accounting") || pathname.startsWith("/reports")) {
+    return role === "accounting";
+  }
+  if (pathname.startsWith("/it")) {
+    return role === "it";
+  }
+  if (pathname.startsWith("/masters/drivers")) {
+    return role === "hr" || role === "dispatch" || role === "accounting";
+  }
+  if (pathname.startsWith("/masters/vehicles")) {
+    return role === "fleet_fuel" || role === "dispatch";
+  }
+  if (pathname.startsWith("/masters/customers")) {
+    return role === "sales" || role === "accounting" || role === "dispatch";
+  }
+  if (
+    pathname.startsWith("/masters/loading") ||
+    pathname.startsWith("/masters/pickup") ||
+    pathname.startsWith("/masters/returns")
+  ) {
+    return role === "dispatch" || role === "sales";
+  }
+
+  return false;
+}

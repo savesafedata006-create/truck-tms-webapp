@@ -28,8 +28,10 @@ import {
   History,
   Server,
   Shield,
+  Lock,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
+import { canAccessPath } from "@/lib/permissions";
 import {
   DEPARTMENT_ROLES,
   MASTER_CATALOG,
@@ -195,13 +197,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     admin: ["drivers", "vehicles", "customers", "loading", "pickup", "returns"],
     sales: ["customers", "loading", "pickup", "returns"],
     dispatch: ["drivers", "vehicles", "customers", "loading", "pickup", "returns"],
-    fleet_fuel: ["vehicles", "drivers"],
-    accounting: ["customers"],
+    fleet_fuel: ["vehicles"],
+    accounting: ["customers", "drivers"],
     hr: ["drivers"],
-    it: ["drivers", "vehicles", "customers", "loading", "pickup", "returns"],
+    it: [],
     driver: [],
   };
   const visibleMasters = allowedMastersByRole[activeRole] || [];
+  const hasRouteAccess = canAccessPath(activeRole, pathname);
 
   const masterKinds = Object.keys(MASTER_CATALOG) as MasterKind[];
   const isDriverApp = pathname.startsWith("/driver");
@@ -416,7 +419,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 py-6">
-          {children}
+          {hasRouteAccess ? (
+            children
+          ) : (
+            <div className="max-w-md mx-auto my-16 bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm space-y-4">
+              <div className="h-12 w-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">
+                แผนกของคุณไม่มีสิทธิ์เข้าถึงหน้านี้
+              </h2>
+              <p className="text-xs text-slate-500">
+                สิทธิ์ปัจจุบัน: <strong>{DEPARTMENT_ROLES[activeRole].label}</strong>{" "}
+                — ระบบล็อกการเข้าถึงข้ามแผนกเพื่อความปลอดภัยและ PDPA
+              </p>
+              <button
+                type="button"
+                onClick={() => router.push(DEPARTMENT_ROLES[activeRole].defaultPath)}
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+              >
+                กลับหน้าหลักของแผนกฉัน
+              </button>
+            </div>
+          )}
         </main>
       </div>
 

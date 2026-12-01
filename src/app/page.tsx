@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { ExecutiveDashboardPanel } from "@/components/ExecutiveDashboardPanel";
+import { canViewExecutiveMetrics } from "@/lib/permissions";
 import {
   calcPendingReimbursable,
   calculateTripCost,
@@ -29,7 +30,7 @@ import {
 import type { Booking } from "@/types/tms";
 
 export default function HomePage() {
-  const { state, ready } = useTMS();
+  const { state, ready, activeRole } = useTMS();
   const [query, setQuery] = useState("");
   const [now, setNow] = useState("");
 
@@ -251,8 +252,36 @@ export default function HomePage() {
         </Link>
       </div>
 
-      {/* Executive 5-Pillar Dashboard (Financial, Fleet P&L, Red Alerts, Top Customers, Sales Forecast) */}
-      <ExecutiveDashboardPanel now={now} />
+      {/* Executive 5-Pillar Dashboard (Admin & Accounting only — hidden from Dispatch) */}
+      {canViewExecutiveMetrics(activeRole) ? (
+        <ExecutiveDashboardPanel now={now} />
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>บุ๊กกิ้งกำลังวิ่ง</span>
+              <Container className="h-4 w-4 text-rose-500" />
+            </div>
+            <div className="text-2xl font-bold text-slate-900 mt-1.5">
+              {stats.activeBookings}{" "}
+              <span className="text-xs font-normal text-slate-500">บุ๊กกิ้ง</span>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>ตู้คืนแล้ว / ทั้งหมด</span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="text-2xl font-bold text-slate-900 mt-1.5">
+              {stats.returnedContainers}
+              <span className="text-sm font-normal text-slate-400">
+                {" "}
+                / {stats.totalContainers} ตู้
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative">
