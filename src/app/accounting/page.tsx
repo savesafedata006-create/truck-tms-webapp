@@ -1021,10 +1021,19 @@ export default function AccountingVaultPage() {
             <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5 text-xs">
               <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
                 <div>
-                  <div className="font-semibold text-slate-600">
-                    บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด
+                  <div className="text-sm font-bold text-slate-800">
+                    {state.companyProfile?.name || "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด"}
                   </div>
-                  <h2 className="text-2xl font-bold">ใบวางบิล / ใบแจ้งหนี้ (BILLING NOTE)</h2>
+                  {state.companyProfile?.address && (
+                    <div className="text-[11px] text-slate-600">
+                      {state.companyProfile.address}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-500">
+                    {state.companyProfile?.taxId ? `เลขผู้เสียภาษี: ${state.companyProfile.taxId}` : ""}
+                    {state.companyProfile?.phone ? ` · โทร: ${state.companyProfile.phone}` : ""}
+                  </div>
+                  <h2 className="text-2xl font-bold mt-1">ใบวางบิล / ใบแจ้งหนี้ (BILLING NOTE)</h2>
                 </div>
                 <div className="text-right">
                   <div className="font-bold text-sm">
@@ -1139,23 +1148,36 @@ export default function AccountingVaultPage() {
                 </div>
               )}
 
-              {/* Totals */}
-              <div className="ml-auto max-w-xs border border-slate-800 rounded-lg p-3 space-y-1.5">
-                <div className="flex justify-between">
-                  <span>รวมค่าขนส่ง (Exempt VAT)</span>
-                  <span className="font-semibold">฿{formatMoney(bookingSummary.freight)}</span>
+              {/* Bank Transfer Info + Totals */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                <div className="border border-slate-300 rounded-lg p-3 space-y-1 bg-slate-50/70">
+                  <div className="font-bold text-slate-800">ช่องทางโอนเงินชำระค่าบริการ:</div>
+                  <div className="text-slate-700">
+                    {state.companyProfile?.bankAccount ||
+                      "ธ.กสิกรไทย (ตั้งค่าเลขบัญชีได้ที่เมนู ไอที & ระบบ)"}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    กรุณาส่งหลักฐานการโอนเงินและหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) มายังฝ่ายบัญชี
+                  </div>
                 </div>
-                <div className="flex justify-between text-rose-700">
-                  <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
-                  <span>−฿{formatMoney(bookingSummary.wht1)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>บวก ค่าสำรองจ่ายตามบิลแนบ</span>
-                  <span>+฿{formatMoney(bookingSummary.totalReimburse)}</span>
-                </div>
-                <div className="flex justify-between border-t border-slate-800 pt-1.5 text-sm font-bold">
-                  <span>ยอดโอนชำระสุทธิ</span>
-                  <span>฿{formatMoney(bookingSummary.netReceivable)}</span>
+
+                <div className="border border-slate-800 rounded-lg p-3 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span>รวมค่าขนส่ง (Exempt VAT)</span>
+                    <span className="font-semibold">฿{formatMoney(bookingSummary.freight)}</span>
+                  </div>
+                  <div className="flex justify-between text-rose-700">
+                    <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
+                    <span>−฿{formatMoney(bookingSummary.wht1)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>บวก ค่าสำรองจ่ายตามบิลแนบ</span>
+                    <span>+฿{formatMoney(bookingSummary.totalReimburse)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-800 pt-1.5 text-sm font-bold">
+                    <span>ยอดโอนชำระสุทธิ</span>
+                    <span>฿{formatMoney(bookingSummary.netReceivable)}</span>
+                  </div>
                 </div>
               </div>
 

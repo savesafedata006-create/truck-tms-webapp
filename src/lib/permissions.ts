@@ -45,6 +45,9 @@ export function canAccessPath(
   if (pathname.startsWith("/accounting") || pathname.startsWith("/reports")) {
     return role === "accounting";
   }
+  if (pathname.startsWith("/payroll")) {
+    return role === "accounting" || role === "hr";
+  }
   if (pathname.startsWith("/it")) {
     return role === "it";
   }

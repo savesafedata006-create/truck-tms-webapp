@@ -25,6 +25,23 @@ export interface TireRecord {
   condition?: "ดี" | "พอใช้" | "ใกล้หมด/ควรเปลี่ยน";
 }
 
+export interface MaintenanceLog {
+  id: string;
+  date: string;
+  garage: string; // อู่ / ศูนย์บริการ
+  description: string; // รายการซ่อม / เปลี่ยนอะไหล่
+  cost: number; // ค่าใช้จ่าย (บาท)
+  odometerKm?: number;
+}
+
+export interface CompanyProfile {
+  name: string;
+  address: string;
+  taxId: string;
+  phone: string;
+  bankAccount: string; // เช่น ธ.กสิกรไทย เลขบัญชี xxx-x-xxxxx-x ชื่อบัญชี ...
+}
+
 export interface MasterEntry {
   id: string;
   name: string;
@@ -77,6 +94,7 @@ export interface MasterEntry {
   tareWeightKg?: number; // น้ำหนักตัวรถ/หาง (กก.)
   currentLocation?: string; // ตำแหน่งหาง/รถปัจจุบัน
   equipmentList?: string; // อุปกรณ์ติดรถ (แม่แรง, สายรัด, ถังดับเพลิง)
+  maintenanceLogs?: MaintenanceLog[]; // ประวัติซ่อมบำรุงรายคัน
   // Customer, GPS & Receipt fields
   customerCode?: string;
   contactPerson?: string;
@@ -353,6 +371,7 @@ export interface SystemUser {
 }
 
 export interface TMSState {
+  companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;
   jobs: Booking[];
   salesLeads?: SalesLead[];

@@ -27,7 +27,7 @@ import {
   type TireRecord,
   type VehicleStatus,
 } from "@/types/tms";
-import { formatThaiDate, todayISO } from "@/lib/calculations";
+import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
 
 function expiryStatus(
   dateStr?: string,
@@ -78,7 +78,14 @@ type PrintPreviewTarget =
   | { mode: "blank"; vehicleType: "หัวลาก" | "หางพ่วง" };
 
 export function VehiclesMasterView() {
-  const { state, ready, saveMaster, deleteMaster } = useTMS();
+  const {
+    state,
+    ready,
+    saveMaster,
+    deleteMaster,
+    addVehicleMaintenance,
+    deleteVehicleMaintenance,
+  } = useTMS();
   const [now, setNow] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | "หัวลาก" | "หางพ่วง">("ALL");
   const [query, setQuery] = useState("");
@@ -86,6 +93,14 @@ export function VehiclesMasterView() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [preview, setPreview] = useState<PrintPreviewTarget | null>(null);
+  const [maintVehicleId, setMaintVehicleId] = useState<string | null>(null);
+  const [maintForm, setMaintForm] = useState({
+    date: "",
+    garage: "",
+    description: "",
+    cost: 0,
+    odometerKm: 0,
+  });
 
   useEffect(() => {
     setNow(todayISO());
@@ -1025,6 +1040,31 @@ export function VehiclesMasterView() {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
+                      onClick={() => {
+                        if (maintVehicleId === v.id) {
+                          setMaintVehicleId(null);
+                        } else {
+                          setMaintVehicleId(v.id);
+                          setMaintForm({
+                            date: now || todayISO(),
+                            garage: "",
+                            description: "",
+                            cost: 0,
+                            odometerKm: v.odometerKm || 0,
+                          });
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${
+                        maintVehicleId === v.id
+                          ? "bg-amber-600 text-white border-amber-600"
+                          : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                      }`}
+                    >
+                      <Wrench className="h-3.5 w-3.5" />
+                      ประวัติซ่อม ({(v.maintenanceLogs || []).length})
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setPreview({ mode: "filled", vehicle: v })}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                     >
@@ -1138,8 +1178,154 @@ export function VehiclesMasterView() {
                     {v.equipmentList && (
                       <div className="truncate">อุปกรณ์: {v.equipmentList}</div>
                     )}
+                    {(v.maintenanceLogs || []).length > 0 && (
+                      <div className="text-amber-700 font-semibold">
+                        ค่าซ่อมสะสม:{" "}
+                        {formatMoney(
+                          (v.maintenanceLogs || []).reduce(
+                            (s, m) => s + Number(m.cost || 0),
+                            0
+                          )
+                        )}{" "}
+                        ({(v.maintenanceLogs || []).length} ครั้ง)
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {/* Expandable Maintenance History Panel */}
+                {maintVehicleId === v.id && (
+                  <div className="pt-3 border-t border-amber-200 bg-amber-50/40 -mx-5 -mb-5 px-5 py-4 rounded-b-2xl space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h4 className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <Wrench className="h-4 w-4 text-amber-700" />
+                        ประวัติการซ่อมบำรุง & เปลี่ยนอะไหล่ — {v.name}
+                      </h4>
+                      <span className="text-xs font-bold text-amber-800">
+                        รวมค่าซ่อมสะสม:{" "}
+                        {formatMoney(
+                          (v.maintenanceLogs || []).reduce(
+                            (s, m) => s + Number(m.cost || 0),
+                            0
+                          )
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 bg-white p-3 rounded-xl border border-amber-200">
+                      <input
+                        type="date"
+                        value={maintForm.date}
+                        onChange={(e) =>
+                          setMaintForm((p) => ({ ...p, date: e.target.value }))
+                        }
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={maintForm.garage}
+                        onChange={(e) =>
+                          setMaintForm((p) => ({ ...p, garage: e.target.value }))
+                        }
+                        placeholder="ชื่ออู่ / ศูนย์บริการ"
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={maintForm.description}
+                        onChange={(e) =>
+                          setMaintForm((p) => ({
+                            ...p,
+                            description: e.target.value,
+                          }))
+                        }
+                        placeholder="รายการซ่อม เช่น ถ่ายน้ำมันเครื่อง, เปลี่ยนผ้าเบรก..."
+                        className="sm:col-span-2 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={maintForm.cost || ""}
+                        onChange={(e) =>
+                          setMaintForm((p) => ({
+                            ...p,
+                            cost: Number(e.target.value),
+                          }))
+                        }
+                        placeholder="ค่าซ่อม (บาท)"
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!maintForm.description.trim()) return;
+                          addVehicleMaintenance(v.id, {
+                            date: maintForm.date || now || todayISO(),
+                            garage: maintForm.garage.trim() || "อู่นอก / ซ่อมเอง",
+                            description: maintForm.description.trim(),
+                            cost: Number(maintForm.cost) || 0,
+                            odometerKm: Number(maintForm.odometerKm) || undefined,
+                          });
+                          setMaintForm((p) => ({
+                            ...p,
+                            garage: "",
+                            description: "",
+                            cost: 0,
+                          }));
+                        }}
+                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        บันทึกซ่อม
+                      </button>
+                    </div>
+
+                    {(v.maintenanceLogs || []).length === 0 ? (
+                      <div className="text-xs text-slate-500 text-center py-3">
+                        ยังไม่มีประวัติการซ่อมบำรุงของคันนี้
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {(v.maintenanceLogs || []).map((log) => (
+                          <div
+                            key={log.id}
+                            className="flex items-center justify-between gap-2 bg-white rounded-lg border border-amber-100 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono text-[11px] text-slate-500 mr-2">
+                                {formatThaiDate(log.date)}
+                              </span>
+                              <span className="font-bold text-slate-900">
+                                {log.description}
+                              </span>
+                              <span className="text-slate-500 ml-2">
+                                • {log.garage}
+                                {log.odometerKm
+                                  ? ` (ไมล์ ${log.odometerKm.toLocaleString()} กม.)`
+                                  : ""}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-bold text-amber-800">
+                                {formatMoney(log.cost)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  deleteVehicleMaintenance(v.id, log.id)
+                                }
+                                className="p-1 text-slate-400 hover:text-rose-600"
+                                title="ลบรายการ"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

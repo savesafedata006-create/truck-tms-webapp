@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       title: "ฝ่ายบัญชี & การเงิน",
-      roles: ["admin", "accounting"],
+      roles: ["admin", "accounting", "hr"],
       items: [
         {
           href: "/accounting",
@@ -159,6 +159,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <FolderOpen className="h-4 w-4" />,
           active: pathname === "/accounting",
           roles: ["admin", "accounting"],
+        },
+        {
+          href: "/payroll",
+          label: "ค่าเที่ยว & เงินเดือน พขร.",
+          icon: <Users className="h-4 w-4" />,
+          active: pathname === "/payroll",
+          roles: ["admin", "accounting", "hr"],
         },
       ],
     },

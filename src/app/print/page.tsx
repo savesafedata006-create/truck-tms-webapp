@@ -19,9 +19,11 @@ function PrintContent() {
   const [selectedKey, setSelectedKey] = useState<string>(
     initialBooking && initialTrip ? `${initialBooking}::${initialTrip}` : ""
   );
-  const [companyName, setCompanyName] = useState(
-    "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด"
-  );
+  const [companyNameOverride, setCompanyNameOverride] = useState<string | null>(null);
+  const companyName =
+    companyNameOverride ??
+    state.companyProfile?.name ??
+    "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด";
 
   const allTripOptions = useMemo(() => {
     const opts: Array<{
@@ -141,7 +143,7 @@ function PrintContent() {
             <input
               type="text"
               value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
+              onChange={(e) => setCompanyNameOverride(e.target.value)}
               placeholder="ชื่อบริษัทบนหัวใบงาน"
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />

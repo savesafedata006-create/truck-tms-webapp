@@ -794,10 +794,19 @@ export default function SalesPipelinePage() {
             <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5">
               <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
                 <div>
-                  <div className="text-xs font-semibold text-slate-600">
-                    บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด
+                  <div className="text-sm font-bold text-slate-800">
+                    {state.companyProfile?.name || "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด"}
                   </div>
-                  <h2 className="text-2xl font-bold">ใบเสนอราคาค่าขนส่ง (QUOTATION)</h2>
+                  {state.companyProfile?.address && (
+                    <div className="text-[11px] text-slate-600">
+                      {state.companyProfile.address}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-500">
+                    {state.companyProfile?.taxId ? `เลขผู้เสียภาษี: ${state.companyProfile.taxId}` : ""}
+                    {state.companyProfile?.phone ? ` · โทร: ${state.companyProfile.phone}` : ""}
+                  </div>
+                  <h2 className="text-2xl font-bold mt-1">ใบเสนอราคาค่าขนส่ง (QUOTATION)</h2>
                 </div>
                 <div className="text-right text-xs">
                   <div className="font-bold text-sm">{quotePreview.quoteNo}</div>

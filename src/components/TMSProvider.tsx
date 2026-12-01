@@ -11,11 +11,13 @@ import type {
   AuditFieldChange,
   AuditLogEntry,
   Booking,
+  CompanyProfile,
   ContainerTrip,
   DepartmentRole,
   JobBillingStatus,
   JobDocument,
   JobNoteEntry,
+  MaintenanceLog,
   MasterEntry,
   MasterKind,
   SalesLead,
@@ -201,6 +203,12 @@ interface TMSContextValue {
     existingId?: string
   ) => void;
   deleteSystemUser: (id: string) => void;
+  updateCompanyProfile: (profile: CompanyProfile) => void;
+  addVehicleMaintenance: (
+    vehicleId: string,
+    log: Omit<MaintenanceLog, "id">
+  ) => void;
+  deleteVehicleMaintenance: (vehicleId: string, logId: string) => void;
   importFullState: (incoming: TMSState) => void;
   resetDemoData: () => void;
 }
@@ -284,7 +292,24 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
           return Number.isFinite(parsed) && parsed > max ? parsed : max;
         }, 148);
         targetId = `BK-${String(maxNum + 1).padStart(4, "0")}`;
-        const created: Booking = { ...data, id: targetId, containers: [] };
+        const qty = Math.max(1, Number(data.quantity) || 1);
+        const autoContainers: ContainerTrip[] = Array.from(
+          { length: qty },
+          () => ({
+            id: generateId(),
+            number: "",
+            size: data.temperature ? "40' Reefer" : "40 ฟุต",
+            stage: "รอบรรจุ" as const,
+            dispatchCustomer: data.customer,
+            dispatchCustomerRef: data.customerRef,
+            expenses: [],
+          })
+        );
+        const created: Booking = {
+          ...data,
+          id: targetId,
+          containers: autoContainers,
+        };
         return { ...prev, jobs: [created, ...prev.jobs] };
       });
       if (!targetId) {
@@ -1064,6 +1089,60 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast]
   );
 
+  const updateCompanyProfile = useCallback(
+    (profile: CompanyProfile) => {
+      commit((prev) => ({ ...prev, companyProfile: profile }));
+      showToast("บันทึกข้อมูลหัวบริษัทเรียบร้อยแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const addVehicleMaintenance = useCallback(
+    (vehicleId: string, log: Omit<MaintenanceLog, "id">) => {
+      const created: MaintenanceLog = { ...log, id: generateId() };
+      commit((prev) => ({
+        ...prev,
+        masters: {
+          ...prev.masters,
+          vehicles: prev.masters.vehicles.map((v) =>
+            v.id === vehicleId
+              ? {
+                  ...v,
+                  maintenanceLogs: [created, ...(v.maintenanceLogs || [])],
+                  odometerKm: log.odometerKm || v.odometerKm,
+                }
+              : v
+          ),
+        },
+      }));
+      showToast("บันทึกประวัติซ่อมบำรุงแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const deleteVehicleMaintenance = useCallback(
+    (vehicleId: string, logId: string) => {
+      commit((prev) => ({
+        ...prev,
+        masters: {
+          ...prev.masters,
+          vehicles: prev.masters.vehicles.map((v) =>
+            v.id === vehicleId
+              ? {
+                  ...v,
+                  maintenanceLogs: (v.maintenanceLogs || []).filter(
+                    (l) => l.id !== logId
+                  ),
+                }
+              : v
+          ),
+        },
+      }));
+      showToast("ลบประวัติซ่อมบำรุงแล้ว");
+    },
+    [commit, showToast]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1116,6 +1195,9 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         convertLeadToBooking,
         saveSystemUser,
         deleteSystemUser,
+        updateCompanyProfile,
+        addVehicleMaintenance,
+        deleteVehicleMaintenance,
         importFullState,
         resetDemoData,
       }}

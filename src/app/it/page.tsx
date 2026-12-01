@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Server,
   ShieldCheck,
@@ -15,6 +15,7 @@ import {
   Cloud,
   HardDrive,
   History,
+  Building2,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -43,9 +44,30 @@ export default function ITAdminPage() {
     mode,
     saveSystemUser,
     deleteSystemUser,
+    updateCompanyProfile,
     importFullState,
     showToast,
   } = useTMS();
+
+  const [companyForm, setCompanyForm] = useState({
+    name: "",
+    address: "",
+    taxId: "",
+    phone: "",
+    bankAccount: "",
+  });
+
+  useEffect(() => {
+    if (state.companyProfile) {
+      setCompanyForm({
+        name: state.companyProfile.name || "",
+        address: state.companyProfile.address || "",
+        taxId: state.companyProfile.taxId || "",
+        phone: state.companyProfile.phone || "",
+        bankAccount: state.companyProfile.bankAccount || "",
+      });
+    }
+  }, [state.companyProfile]);
 
   const [showUserForm, setShowUserForm] = useState(false);
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null);
@@ -229,6 +251,110 @@ export default function ITAdminPage() {
           </div>
         </div>
       </div>
+
+      {/* Company Profile Settings (Shared across all A4 Prints) */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!companyForm.name.trim()) return;
+          updateCompanyProfile({
+            name: companyForm.name.trim(),
+            address: companyForm.address.trim(),
+            taxId: companyForm.taxId.trim(),
+            phone: companyForm.phone.trim(),
+            bankAccount: companyForm.bankAccount.trim(),
+          });
+        }}
+        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-[#195c72]" />
+              ข้อมูลหัวบริษัท & บัญชีรับโอน (ใช้ร่วมกันทุกเอกสารพิมพ์ A4)
+            </h2>
+            <p className="text-xs text-slate-500">
+              ข้อมูลชุดนี้จะถูกดึงไปแสดงอัตโนมัติบน ใบเสนอราคา, ใบวางบิล, ใบสั่งงาน พขร. และสลิปค่าเที่ยว
+            </p>
+          </div>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+          >
+            <Save className="h-3.5 w-3.5" />
+            บันทึกข้อมูลบริษัท
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              ชื่อบริษัท *
+            </label>
+            <input
+              required
+              className={inputCls}
+              value={companyForm.name}
+              onChange={(e) =>
+                setCompanyForm((p) => ({ ...p, name: e.target.value }))
+              }
+              placeholder="บริษัท ... ทรานสปอร์ต จำกัด"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              เลขประจำตัวผู้เสียภาษี (13 หลัก)
+            </label>
+            <input
+              className={inputCls}
+              value={companyForm.taxId}
+              onChange={(e) =>
+                setCompanyForm((p) => ({ ...p, taxId: e.target.value }))
+              }
+              placeholder="0205560012345"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              เบอร์โทรศัพท์ติดต่อบริษัท
+            </label>
+            <input
+              className={inputCls}
+              value={companyForm.phone}
+              onChange={(e) =>
+                setCompanyForm((p) => ({ ...p, phone: e.target.value }))
+              }
+              placeholder="038-123-456"
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              ที่อยู่สำนักงานใหญ่ (บนหัวบิล)
+            </label>
+            <input
+              className={inputCls}
+              value={companyForm.address}
+              onChange={(e) =>
+                setCompanyForm((p) => ({ ...p, address: e.target.value }))
+              }
+              placeholder="เลขที่ ... ต.ทุ่งสุขลา อ.ศรีราชา จ.ชลบุรี 20230"
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              เลขบัญชีธนาคารรับโอนเงิน (แสดงท้ายใบวางบิล A4)
+            </label>
+            <input
+              className={inputCls}
+              value={companyForm.bankAccount}
+              onChange={(e) =>
+                setCompanyForm((p) => ({ ...p, bankAccount: e.target.value }))
+              }
+              placeholder="ธ.กสิกรไทย เลขบัญชี xxx-x-xxxxx-x ชื่อบัญชี บจก. ..."
+            />
+          </div>
+        </div>
+      </form>
 
       {/* User & Department Role Management */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">

@@ -3,6 +3,13 @@ import { offsetDay } from "./calculations";
 
 export function createSeedState(): TMSState {
   return {
+    companyProfile: {
+      name: "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด",
+      address: "88/9 ถ.สุขุมวิท ต.ทุ่งสุขลา อ.ศรีราชา จ.ชลบุรี 20230",
+      taxId: "0205564008899",
+      phone: "038-123-456",
+      bankAccount: "ธ.กสิกรไทย สาขาแหลมฉบัง เลขที่ 099-1-23456-7 ชื่อบัญชี บจก. ทรัค ทีเอ็มเอส ทรานสปอร์ต",
+    },
     masters: {
       drivers: [
         {

@@ -17,15 +17,23 @@ import {
   Navigation,
   Send,
   ArrowLeft,
+  Receipt,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
+  EXPENSE_TYPES,
   INCIDENT_TYPES,
   TRIP_STAGES,
+  type ExpenseType,
   type IncidentType,
   type TripStage,
 } from "@/types/tms";
-import { formatRoute, formatThaiDate } from "@/lib/calculations";
+import {
+  formatMoney,
+  formatRoute,
+  formatThaiDate,
+  todayISO,
+} from "@/lib/calculations";
 
 const timeFmt = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
@@ -37,8 +45,14 @@ const timeFmt = new Intl.DateTimeFormat("th-TH", {
 
 function DriverAppContent() {
   const searchParams = useSearchParams();
-  const { state, ready, updateTripStage, reportTripIncident, showToast } =
-    useTMS();
+  const {
+    state,
+    ready,
+    updateTripStage,
+    reportTripIncident,
+    saveExpense,
+    showToast,
+  } = useTMS();
 
   const linkBookingId = searchParams.get("booking") || "";
   const linkTripId = searchParams.get("trip") || "";
@@ -49,6 +63,12 @@ function DriverAppContent() {
   const [issueType, setIssueType] = useState<IncidentType>(INCIDENT_TYPES[0]);
   const [issueDetail, setIssueDetail] = useState("");
   const [issuePhoto, setIssuePhoto] = useState("");
+
+  const [expenseTripId, setExpenseTripId] = useState<string | null>(null);
+  const [expType, setExpType] = useState<ExpenseType>("ค่าผ่านท่า");
+  const [expAmount, setExpAmount] = useState<string>("");
+  const [expNote, setExpNote] = useState("");
+  const [expReceipt, setExpReceipt] = useState("");
 
   const activeDriver = useMemo(() => {
     if (!selectedDriverId && state.masters.drivers.length > 0) {
@@ -135,6 +155,44 @@ function DriverAppContent() {
     setIncidentTripId(null);
     setIssueDetail("");
     setIssuePhoto("");
+  };
+
+  const handleExpensePhoto = (file?: File) => {
+    if (!file) return;
+    if (file.size > 900 * 1024) {
+      showToast("รูปใบเสร็จต้องขนาดไม่เกิน 900 KB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setExpReceipt(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const submitExpense = (
+    e: React.FormEvent,
+    bookingId: string,
+    tripId: string,
+    driverName: string
+  ) => {
+    e.preventDefault();
+    const amt = Number(expAmount);
+    if (!amt || amt <= 0) {
+      showToast("กรุณาระบุจำนวนเงินให้ถูกต้อง");
+      return;
+    }
+    saveExpense(bookingId, tripId, {
+      type: expType,
+      date: todayISO(),
+      paid: amt,
+      billed: amt,
+      status: "รอวางบิล",
+      receipt: expReceipt || undefined,
+      note: `[พขร. ${driverName}] ${expNote.trim()}`.trim(),
+    });
+    setExpenseTripId(null);
+    setExpAmount("");
+    setExpNote("");
+    setExpReceipt("");
   };
 
   if (!ready) {
@@ -367,11 +425,11 @@ function DriverAppContent() {
                   </div>
                 )}
 
-                {/* Action Row: Upload EIR/POD + Report Incident */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <label className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 cursor-pointer text-center">
+                {/* Action Row: Upload EIR/POD + Submit Expense Receipt + Report Incident */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <label className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-800 cursor-pointer text-center">
                     <Camera className="h-4 w-4 text-cyan-700 shrink-0" />
-                    <span>{trip.podImage ? "เปลี่ยนรูป EIR/POD" : "ถ่ายรูป EIR / POD"}</span>
+                    <span>{trip.podImage ? "เปลี่ยน EIR/POD" : "ถ่าย EIR / POD"}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -391,17 +449,127 @@ function DriverAppContent() {
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setIncidentTripId(null);
+                      setExpenseTripId(
+                        expenseTripId === trip.id ? null : trip.id
+                      );
+                    }}
+                    className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 text-center"
+                  >
+                    <Receipt className="h-4 w-4 shrink-0" />
+                    <span>ส่งบิลเบิก ({trip.expenses.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpenseTripId(null);
                       setIncidentTripId(
                         incidentTripId === trip.id ? null : trip.id
-                      )
-                    }
-                    className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700"
+                      );
+                    }}
+                    className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700 text-center"
                   >
                     <AlertOctagon className="h-4 w-4 shrink-0" />
-                    <span>แจ้งปัญหาหน้างาน</span>
+                    <span>แจ้งปัญหา</span>
                   </button>
                 </div>
+
+                {/* Expense Receipt Submission Form */}
+                {expenseTripId === trip.id && (
+                  <form
+                    onSubmit={(e) =>
+                      submitExpense(e, booking.id, trip.id, driverName)
+                    }
+                    className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3"
+                  >
+                    <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                      <Receipt className="h-4 w-4" />
+                      ส่งบิลค่าใช้จ่ายหน้างานเข้าฝ่ายบัญชีอัตโนมัติ
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        className="rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900"
+                        value={expType}
+                        onChange={(e) =>
+                          setExpType(e.target.value as ExpenseType)
+                        }
+                      >
+                        {EXPENSE_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        step="0.01"
+                        value={expAmount}
+                        onChange={(e) => setExpAmount(e.target.value)}
+                        placeholder="จำนวนเงิน (บาท) *"
+                        className="rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-xs text-slate-900"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={expNote}
+                      onChange={(e) => setExpNote(e.target.value)}
+                      placeholder="หมายเหตุ เช่น บิลท่าเรือ B4, ด่านมอเตอร์เวย์, ค่าน้ำมันปั๊ม ปตท."
+                      className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900"
+                    />
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer">
+                        <Camera className="h-3.5 w-3.5 text-emerald-700" />
+                        {expReceipt ? "แนบรูปบิลแล้ว ✓" : "ถ่ายรูปใบเสร็จ"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={(e) => handleExpensePhoto(e.target.files?.[0])}
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        ส่งบิลให้บัญชี
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {trip.expenses.length > 0 && (
+                  <div className="rounded-xl bg-emerald-50/40 border border-emerald-200/80 p-3 space-y-1.5">
+                    <div className="text-[11px] font-bold text-emerald-900">
+                      บิลค่าใช้จ่ายที่ส่งแล้ว ({trip.expenses.length} รายการ · รวม{" "}
+                      {formatMoney(
+                        trip.expenses.reduce((s, x) => s + Number(x.paid || 0), 0)
+                      )}
+                      )
+                    </div>
+                    {trip.expenses.map((ex) => (
+                      <div
+                        key={ex.id}
+                        className="flex items-center justify-between text-xs bg-white rounded-lg border border-emerald-100 px-2.5 py-1.5"
+                      >
+                        <span className="text-slate-700">
+                          <strong>{ex.type}</strong>{" "}
+                          {ex.note && (
+                            <span className="text-slate-500">· {ex.note}</span>
+                          )}
+                        </span>
+                        <span className="font-bold text-emerald-800 shrink-0 ml-2">
+                          {formatMoney(ex.paid)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {trip.podImage && (
                   <div className="text-center">
