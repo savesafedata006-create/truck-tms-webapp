@@ -77,6 +77,7 @@ export default function DriverPayrollPage() {
 
     for (const job of state.jobs) {
       for (const c of job.containers) {
+        if (c.isSubcontract) continue; // แยกรถร่วม Subcontract ไปตารางเจ้าหนี้รถร่วม (หัก 1%)
         if (c.legs && c.legs.length > 0) {
           for (const leg of c.legs) {
             if (!leg.driver) continue;
@@ -148,6 +149,33 @@ export default function DriverPayrollPage() {
     }
     return { base, trip, net };
   }, [rows, adjustments]);
+
+  const subcontractRows = useMemo(() => {
+    const map = new Map<
+      string,
+      { vendor: string; trips: number; gross: number; wht1: number; net: number }
+    >();
+    for (const job of state.jobs) {
+      for (const c of job.containers) {
+        if (!c.isSubcontract) continue;
+        const vendor = c.subcontractName?.trim() || "รถร่วม (ไม่ระบุชื่อ)";
+        const gross = Number(c.subcontractCost || 0);
+        const curr = map.get(vendor) || {
+          vendor,
+          trips: 0,
+          gross: 0,
+          wht1: 0,
+          net: 0,
+        };
+        curr.trips += 1;
+        curr.gross += gross;
+        curr.wht1 = curr.gross * 0.01;
+        curr.net = curr.gross - curr.wht1;
+        map.set(vendor, curr);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.gross - a.gross);
+  }, [state.jobs]);
 
   const exportPayrollCSV = () => {
     const headers = [
@@ -352,6 +380,64 @@ export default function DriverPayrollPage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Subcontract / Outsource AP Summary (WHT 1% per RD Order TP 104/2544) */}
+        <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden shadow-sm">
+          <div className="px-5 py-3.5 border-b border-amber-100 bg-amber-50/50 flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-amber-950">
+                สรุปเจ้าหนี้รถร่วม / Subcontract (หัก ณ ที่จ่าย 1% ตามคำสั่ง ท.ป.104/2544)
+              </h2>
+              <p className="text-[11px] text-amber-800">
+                ดึงอัตโนมัติจากตู้ที่ติ๊กโหมด &quot;จ้างรถร่วม&quot; แยกออกจากเงินเดือนพนักงานขับรถประจำ
+              </p>
+            </div>
+            <span className="text-xs font-bold text-amber-900">
+              {subcontractRows.length} เจ้า · รวมโอนสุทธิ ฿
+              {formatMoney(subcontractRows.reduce((s, r) => s + r.net, 0))}
+            </span>
+          </div>
+          {subcontractRows.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500">
+              ยังไม่มีรายการจ้างรถร่วม (Subcontract) ในระบบ — สามารถติ๊กเลือกได้ที่หน้าปล่อยงานตู้
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                  <tr>
+                    <th className="px-4 py-2.5">ชื่อบริษัทรถร่วม / เจ้าของรถ</th>
+                    <th className="px-4 py-2.5 text-center">จำนวนตู้</th>
+                    <th className="px-4 py-2.5 text-right">ค่าจ้างรวม (ยกเว้น VAT)</th>
+                    <th className="px-4 py-2.5 text-right text-rose-700">หัก ณ ที่จ่าย 1%</th>
+                    <th className="px-4 py-2.5 text-right text-emerald-700">ยอดโอนสุทธิ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {subcontractRows.map((sub) => (
+                    <tr key={sub.vendor}>
+                      <td className="px-4 py-2.5 font-semibold text-slate-900">
+                        {sub.vendor}
+                      </td>
+                      <td className="px-4 py-2.5 text-center text-xs font-bold">
+                        {sub.trips} ตู้
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        ฿{formatMoney(sub.gross)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-rose-700">
+                        −฿{formatMoney(sub.wht1)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-bold text-emerald-700">
+                        ฿{formatMoney(sub.net)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

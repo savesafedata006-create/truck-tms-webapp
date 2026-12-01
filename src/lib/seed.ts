@@ -131,6 +131,7 @@ export function createSeedState(): TMSState {
           engineNo: "6UZ1-991420",
           vehicleStatus: "กำลังวิ่ง",
           taxExpiry: offsetDay(210),
+          inspection6mExpiry: offsetDay(19),
           insuranceExpiry: offsetDay(22),
           insuranceInfo: "คุ้มภัยโตเกียวมารีน ชั้น 1",
           tireSpec: "10 ล้อ · 295/80R22.5",
@@ -366,6 +367,9 @@ export function createSeedState(): TMSState {
             pickup: offsetDay(-2) + "T08:00",
             returnDate: offsetDay(-1),
             seal: "SL-88201",
+            vgmKg: 24800,
+            portTimeSlot: "LCB-B4-14:00",
+            driverAdvance: 2500,
             cost: {
               heavy: 110,
               light: 85,

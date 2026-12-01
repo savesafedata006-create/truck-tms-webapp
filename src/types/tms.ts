@@ -76,6 +76,7 @@ export interface MasterEntry {
   engineNo?: string; // เลขเครื่อง (หัวลาก)
   vehicleStatus?: VehicleStatus;
   taxExpiry?: string; // วันหมดอายุภาษี/พ.ร.บ.
+  inspection6mExpiry?: string; // วันครบกำหนดตรวจสภาพ 6 เดือน (ตรอ./กรมขนส่ง)
   insuranceExpiry?: string; // วันหมดอายุประกันภัย
   insuranceInfo?: string; // บริษัทประกัน/ชั้นประกัน
   tireSpec?: string; // สรุปจำนวนล้อ/ขนาดยาง
@@ -183,6 +184,8 @@ export interface TripCost {
   diesel: number; // บาท/ลิตร
   driverFee: number; // ค่าเที่ยวคนขับ (บาท)
   freightRevenue: number; // ค่าขนส่งเรียกเก็บลูกค้า (บาท)
+  waitingFee?: number; // ค่ารอคอย / ค่าค้างคืน / ค่าบริการเสริม (บาท)
+  waitingFeeHasVat?: boolean; // true = คิดเป็นบริการเสริม (VAT 7% + หัก 3%)
 }
 
 export interface TripExpense {
@@ -217,6 +220,12 @@ export interface ContainerTrip {
   delivery?: string; // datetime-local
   returnDate?: string; // YYYY-MM-DD
   seal?: string;
+  vgmKg?: number; // น้ำหนักรวมตู้สินค้า VGM (กก.) ตามกฎ SOLAS
+  portTimeSlot?: string; // รหัสจองคิวเข้าท่าเรือ (e-Matching / Time Slot)
+  driverAdvance?: number; // เงินทดรองจ่ายที่โอนให้ พขร. ก่อนออกรถ (บาท)
+  isSubcontract?: boolean; // โหมดจ้างรถร่วม (Outsource / Subcontract)
+  subcontractName?: string; // ชื่อบริษัทรถร่วม / เจ้าของรถร่วม
+  subcontractCost?: number; // ค่าจ้างรถร่วม (หัก ณ ที่จ่าย 1% ท.ป.104/2544)
   extra?: string;
   cost?: TripCost;
   expenses: TripExpense[];

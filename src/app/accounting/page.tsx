@@ -146,20 +146,38 @@ export default function AccountingVaultPage() {
     };
   }, [state.jobs]);
 
-  // Selected Booking Financial Summary
+  // Selected Booking Financial Summary (3 Thai Tax Sections + Driver Petty Cash Clearing)
   const bookingSummary = useMemo(() => {
     if (!activeBooking) return null;
     let freight = 0;
+    let serviceFee = 0;
     let totalCost = 0;
     let tripReimburse = 0;
+    let totalDriverAdvance = 0;
+    let totalDriverSpent = 0;
 
     if (activeBooking.containers.length > 0) {
       for (const c of activeBooking.containers) {
-        const calc = calculateTripCost(c.cost, activeBooking.freightRate);
-        freight += calc.revenue;
+        const calc = calculateTripCost(c.cost, activeBooking.freightRate, {
+          isSubcontract: c.isSubcontract,
+          subcontractCost: c.subcontractCost,
+        });
+        const wFee = Number(c.cost?.waitingFee || 0);
+        const wHasVat = c.cost?.waitingFeeHasVat ?? true;
+        if (wFee > 0 && wHasVat) {
+          freight += calc.freightRevenue;
+          serviceFee += wFee;
+        } else {
+          freight += calc.revenue;
+        }
         totalCost += calc.totalCost;
+        totalDriverAdvance += Number(c.driverAdvance || 0);
         tripReimburse += (c.expenses || []).reduce(
           (sum, e) => sum + Number(e.billed || 0),
+          0
+        );
+        totalDriverSpent += (c.expenses || []).reduce(
+          (sum, e) => sum + Number(e.paid || 0),
           0
         );
       }
@@ -173,19 +191,29 @@ export default function AccountingVaultPage() {
       .filter((d) => d.expenseScope === "เบิกคืนลูกค้า")
       .reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
-    const wht1 =
-      activeBooking.wht50TawiStatus === "ไม่หัก" ? 0 : freight * 0.01;
+    const noWht = activeBooking.wht50TawiStatus === "ไม่หัก";
+    const wht1 = noWht ? 0 : freight * 0.01;
+    const serviceVat7 = serviceFee * 0.07;
+    const serviceWht3 = noWht ? 0 : serviceFee * 0.03;
     const totalReimburse = Math.max(tripReimburse, docReimburse);
-    const netReceivable = freight - wht1 + totalReimburse;
-    const grossProfit = freight - totalCost;
+    const netReceivable =
+      freight - wht1 + serviceFee + serviceVat7 - serviceWht3 + totalReimburse;
+    const grossProfit = freight + serviceFee - totalCost;
+    const driverAdvanceDiff = totalDriverAdvance - totalDriverSpent;
 
     return {
       freight,
       wht1,
+      serviceFee,
+      serviceVat7,
+      serviceWht3,
       totalReimburse,
       netReceivable,
       totalCost,
       grossProfit,
+      totalDriverAdvance,
+      totalDriverSpent,
+      driverAdvanceDiff,
     };
   }, [activeBooking]);
 
@@ -530,6 +558,42 @@ export default function AccountingVaultPage() {
                   </div>
                 </div>
               </div>
+
+              {(bookingSummary.serviceFee > 0 ||
+                bookingSummary.totalDriverAdvance > 0) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {bookingSummary.serviceFee > 0 && (
+                    <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3">
+                      <div className="font-bold text-indigo-900">
+                        หมวดบริการเสริม / ค่ารอคอย (VAT 7% • หัก 3%)
+                      </div>
+                      <div className="text-indigo-800 mt-1">
+                        ฐานบริการ ฿{formatMoney(bookingSummary.serviceFee)} · +VAT
+                        7% ฿{formatMoney(bookingSummary.serviceVat7)} · −หัก 3% ฿
+                        {formatMoney(bookingSummary.serviceWht3)}
+                      </div>
+                    </div>
+                  )}
+                  {bookingSummary.totalDriverAdvance > 0 && (
+                    <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3">
+                      <div className="font-bold text-amber-900">
+                        เคลียร์เงินทดรอง พขร. (Petty Cash)
+                      </div>
+                      <div className="text-amber-800 mt-1">
+                        โอนไป ฿{formatMoney(bookingSummary.totalDriverAdvance)} ·
+                        บิลจริง ฿{formatMoney(bookingSummary.totalDriverSpent)} →{" "}
+                        <strong>
+                          {bookingSummary.driverAdvanceDiff > 0
+                            ? `พขร. คืนเงินทอน ฿${formatMoney(bookingSummary.driverAdvanceDiff)}`
+                            : bookingSummary.driverAdvanceDiff < 0
+                            ? `โอนคืน พขร. เพิ่ม ฿${formatMoney(Math.abs(bookingSummary.driverAdvanceDiff))}`
+                            : "เคลียร์ลงตัว ฿0.00"}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* 2. Document Completeness Checklist */}
@@ -1117,11 +1181,42 @@ export default function AccountingVaultPage() {
                 </table>
               </div>
 
-              {/* Table 2: Reimbursable Advance Payments (No VAT, No WHT) */}
+              {/* Table 2: Extra Services / Waiting Fee (VAT 7%, WHT 3%) */}
+              {bookingSummary.serviceFee > 0 && (
+                <div>
+                  <div className="font-bold mb-1.5">
+                    ส่วนที่ 2: ค่ารอคอย / ค่าค้างคืน / ค่าบริการเสริม (รวม VAT 7% • หัก ณ ที่จ่าย 3%)
+                  </div>
+                  <table className="w-full border-collapse border border-slate-800">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-800">
+                        <th className="p-2 text-left border-r border-slate-400">รายการบริการเสริม</th>
+                        <th className="p-2 text-right w-32">จำนวนเงิน (บาท)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-300">
+                      {activeBooking.containers
+                        .filter((c) => Number(c.cost?.waitingFee || 0) > 0 && (c.cost?.waitingFeeHasVat ?? true))
+                        .map((c, idx) => (
+                          <tr key={c.id}>
+                            <td className="p-2 border-r border-slate-400">
+                              ค่ารอคอย / บริการเสริม ({c.number || `ตู้ที่ ${idx + 1}`})
+                            </td>
+                            <td className="p-2 text-right font-semibold">
+                              {formatMoney(c.cost?.waitingFee)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Table 3: Reimbursable Advance Payments (No VAT, No WHT) */}
               {bookingSummary.totalReimburse > 0 && (
                 <div>
                   <div className="font-bold mb-1.5">
-                    ส่วนที่ 2: ค่าสำรองจ่ายแทนลูกค้า (ตามบิลแนบ • ไม่รวม VAT และไม่หัก ณ ที่จ่าย)
+                    ส่วนที่ {bookingSummary.serviceFee > 0 ? "3" : "2"}: ค่าสำรองจ่ายแทนลูกค้า (ตามบิลแนบ • ไม่รวม VAT และไม่หัก ณ ที่จ่าย)
                   </div>
                   <table className="w-full border-collapse border border-slate-800">
                     <thead>
@@ -1167,9 +1262,25 @@ export default function AccountingVaultPage() {
                     <span className="font-semibold">฿{formatMoney(bookingSummary.freight)}</span>
                   </div>
                   <div className="flex justify-between text-rose-700">
-                    <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
+                    <span>หัก ภาษี ณ ที่จ่าย 1% (ค่าขนส่ง)</span>
                     <span>−฿{formatMoney(bookingSummary.wht1)}</span>
                   </div>
+                  {bookingSummary.serviceFee > 0 && (
+                    <>
+                      <div className="flex justify-between">
+                        <span>บวก ค่ารอคอย/บริการเสริม</span>
+                        <span>+฿{formatMoney(bookingSummary.serviceFee)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>บวก ภาษีมูลค่าเพิ่ม VAT 7%</span>
+                        <span>+฿{formatMoney(bookingSummary.serviceVat7)}</span>
+                      </div>
+                      <div className="flex justify-between text-rose-700">
+                        <span>หัก ภาษี ณ ที่จ่าย 3% (ค่าบริการ)</span>
+                        <span>−฿{formatMoney(bookingSummary.serviceWht3)}</span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between">
                     <span>บวก ค่าสำรองจ่ายตามบิลแนบ</span>
                     <span>+฿{formatMoney(bookingSummary.totalReimburse)}</span>

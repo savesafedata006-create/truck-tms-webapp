@@ -194,6 +194,19 @@ export function ExecutiveDashboardPanel({ now }: { now: string }) {
           href: "/masters/vehicles",
         });
       }
+      const insp6mDays = daysUntil(v.inspection6mExpiry, now);
+      if (insp6mDays !== null && insp6mDays <= 45) {
+        complianceAlerts.push({
+          id: `insp6m-${v.id}`,
+          text: `${v.vehicleType} ${v.name}: ${
+            insp6mDays < 0
+              ? "เลยรอบตรวจสภาพ 6 เดือน (กรมขนส่ง)!"
+              : `ครบตรวจสภาพ 6 เดือนใน ${insp6mDays} วัน`
+          }`,
+          urgent: insp6mDays < 0,
+          href: "/masters/vehicles",
+        });
+      }
       const insDays = daysUntil(v.insuranceExpiry, now);
       if (insDays !== null && insDays <= 45) {
         complianceAlerts.push({

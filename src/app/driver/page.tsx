@@ -359,6 +359,25 @@ function DriverAppContent() {
                       {formatThaiDate(booking.cutoffDate)}
                     </div>
                   )}
+                  {(trip.portTimeSlot || trip.vgmKg) && (
+                    <div className="flex items-center gap-3 flex-wrap text-cyan-900 font-semibold">
+                      {trip.portTimeSlot && (
+                        <span>🎫 Time Slot ท่าเรือ: {trip.portTimeSlot}</span>
+                      )}
+                      {trip.vgmKg ? (
+                        <span>⚖️ VGM: {trip.vgmKg.toLocaleString()} กก.</span>
+                      ) : null}
+                    </div>
+                  )}
+                  {Number(trip.driverAdvance || 0) > 0 && (
+                    <div className="text-amber-800 font-semibold">
+                      💵 เงินทดรองหน้างาน: ฿{formatMoney(trip.driverAdvance)} ·
+                      ส่งบิลแล้ว ฿
+                      {formatMoney(
+                        trip.expenses.reduce((s, x) => s + Number(x.paid || 0), 0)
+                      )}
+                    </div>
+                  )}
                   {mapsUrl && (
                     <div className="pt-1.5">
                       <a

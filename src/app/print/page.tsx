@@ -262,6 +262,20 @@ function PrintContent() {
                 : [booking.ship, booking.voyage].filter(Boolean).join(" / ") || "—"}
             </div>
             <div>
+              <span className="font-semibold">Time Slot เข้าท่า / น้ำหนัก VGM:</span>{" "}
+              {isBlank
+                ? "....................... / ................ กก."
+                : `${trip.portTimeSlot || "—"} / ${trip.vgmKg ? `${trip.vgmKg.toLocaleString()} กก.` : "—"}`}
+            </div>
+            <div>
+              <span className="font-semibold">เงินทดรองจ่ายก่อนออกรถ:</span>{" "}
+              {isBlank
+                ? ".................................... บาท"
+                : trip.driverAdvance
+                ? `${trip.driverAdvance.toLocaleString()} บาท (เก็บใบเสร็จเคลียร์บัญชี)`
+                : "ไม่มี"}
+            </div>
+            <div>
               <span className="font-semibold">
                 {jobType === "Import" ? "กำหนด Free Time คืนตู้:" : "กำหนด Cut-off ท่าเรือ:"}
               </span>{" "}

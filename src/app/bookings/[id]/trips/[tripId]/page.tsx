@@ -108,6 +108,12 @@ export default function TripWorkspacePage() {
     delivery: existing?.delivery || "",
     returnDate: existing?.returnDate || "",
     seal: existing?.seal || "",
+    vgmKg: existing?.vgmKg ?? 0,
+    portTimeSlot: existing?.portTimeSlot || "",
+    driverAdvance: existing?.driverAdvance ?? 0,
+    isSubcontract: Boolean(existing?.isSubcontract),
+    subcontractName: existing?.subcontractName || "",
+    subcontractCost: existing?.subcontractCost ?? 0,
     extra: existing?.extra || "",
   });
 
@@ -119,6 +125,8 @@ export default function TripWorkspacePage() {
     driverFee: existing?.cost?.driverFee ?? 0,
     freightRevenue:
       existing?.cost?.freightRevenue ?? booking?.freightRate ?? 0,
+    waitingFee: existing?.cost?.waitingFee ?? 0,
+    waitingFeeHasVat: existing?.cost?.waitingFeeHasVat ?? true,
   });
 
   // Tab 3: Expense Form
@@ -163,7 +171,10 @@ export default function TripWorkspacePage() {
     );
   }
 
-  const calc = calculateTripCost(costForm, booking.freightRate);
+  const calc = calculateTripCost(costForm, booking.freightRate, {
+    isSubcontract: tripForm.isSubcontract,
+    subcontractCost: Number(tripForm.subcontractCost) || 0,
+  });
 
   const handleSaveTrip = (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +200,20 @@ export default function TripWorkspacePage() {
 
     const savedId = saveTrip(
       booking.id,
-      { ...tripForm, number: normalizedNo },
+      {
+        ...tripForm,
+        number: normalizedNo,
+        vgmKg: Number(tripForm.vgmKg) || undefined,
+        portTimeSlot: tripForm.portTimeSlot.trim() || undefined,
+        driverAdvance: Number(tripForm.driverAdvance) || 0,
+        isSubcontract: Boolean(tripForm.isSubcontract),
+        subcontractName: tripForm.isSubcontract
+          ? tripForm.subcontractName.trim()
+          : undefined,
+        subcontractCost: tripForm.isSubcontract
+          ? Number(tripForm.subcontractCost) || 0
+          : 0,
+      },
       existing?.id
     );
     if (isNew && savedId) {
@@ -208,6 +232,8 @@ export default function TripWorkspacePage() {
       diesel: Number(costForm.diesel) || 0,
       driverFee: Number(costForm.driverFee) || 0,
       freightRevenue: Number(costForm.freightRevenue) || 0,
+      waitingFee: Number(costForm.waitingFee) || 0,
+      waitingFeeHasVat: Boolean(costForm.waitingFeeHasVat),
     });
   };
 
@@ -658,6 +684,118 @@ export default function TripWorkspacePage() {
               />
             </div>
 
+            {/* Port VGM, Time Slot & Driver Petty Cash Advance */}
+            <div className="md:col-span-2 rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <div className="text-xs font-bold text-[#195c72]">
+                ข้อมูลหน้าท่าเรือ (VGM / Time Slot) & เงินทดรองจ่ายให้ พขร. ก่อนออกรถ
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls}>น้ำหนักรวมตู้ VGM (กก.)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className={inputCls}
+                    value={tripForm.vgmKg || ""}
+                    onChange={(e) =>
+                      setTripForm((p) => ({
+                        ...p,
+                        vgmKg: Number(e.target.value),
+                      }))
+                    }
+                    placeholder="เช่น 24800"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>รหัสคิวเข้าท่า (Time Slot)</label>
+                  <input
+                    className={inputCls}
+                    value={tripForm.portTimeSlot}
+                    onChange={(e) =>
+                      setTripForm((p) => ({
+                        ...p,
+                        portTimeSlot: e.target.value,
+                      }))
+                    }
+                    placeholder="เช่น LCB-B4-14:00"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    เงินทดรองจ่ายให้ พขร. ล่วงหน้า (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    className={inputCls}
+                    value={tripForm.driverAdvance || ""}
+                    onChange={(e) =>
+                      setTripForm((p) => ({
+                        ...p,
+                        driverAdvance: Number(e.target.value),
+                      }))
+                    }
+                    placeholder="เช่น 3000"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Subcontract / Outsource Truck Mode */}
+            <div className="md:col-span-2 rounded-xl bg-amber-50/60 border border-amber-200 p-4 space-y-3">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tripForm.isSubcontract}
+                  onChange={(e) =>
+                    setTripForm((p) => ({
+                      ...p,
+                      isSubcontract: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 rounded border-amber-400"
+                />
+                จ้างรถร่วม / Subcontract วิ่งแทน (ไม่คิดค่าน้ำมัน-ค่าเสื่อมบริษัท & ไม่โผล่ในเงินเดือน พขร. ประจำ)
+              </label>
+              {tripForm.isSubcontract && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className={labelCls}>ชื่อบริษัทรถร่วม / เจ้าของรถร่วม *</label>
+                    <input
+                      className={inputCls}
+                      value={tripForm.subcontractName}
+                      onChange={(e) =>
+                        setTripForm((p) => ({
+                          ...p,
+                          subcontractName: e.target.value,
+                        }))
+                      }
+                      placeholder="เช่น หจก. บูรพาขนส่งรถร่วม"
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>
+                      ค่าจ้างรถร่วม (บาท) — หัก ณ ที่จ่าย 1%: ฿
+                      {formatMoney((Number(tripForm.subcontractCost) || 0) * 0.01)}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      className={inputCls}
+                      value={tripForm.subcontractCost || ""}
+                      onChange={(e) =>
+                        setTripForm((p) => ({
+                          ...p,
+                          subcontractCost: Number(e.target.value),
+                        }))
+                      }
+                      placeholder="เช่น 5500"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="md:col-span-2">
               <label className={labelCls}>งานเพิ่ม / หมายเหตุ</label>
               <textarea
@@ -1003,9 +1141,9 @@ export default function TripWorkspacePage() {
                 }
               />
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <label className={labelCls}>
-                ค่าขนส่งเรียกเก็บลูกค้า (รายได้เที่ยวนี้ — บาท)
+                ค่าขนส่งเรียกเก็บลูกค้า (ยกเว้น VAT 0% — บาท)
               </label>
               <input
                 type="number"
@@ -1020,6 +1158,39 @@ export default function TripWorkspacePage() {
                   }))
                 }
               />
+            </div>
+            <div>
+              <label className={labelCls}>
+                ค่ารอคอย / ค่าค้างคืน / บริการเสริม (บาท)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                className={inputCls}
+                value={costForm.waitingFee}
+                onChange={(e) =>
+                  setCostForm((p) => ({
+                    ...p,
+                    waitingFee: Number(e.target.value),
+                  }))
+                }
+                placeholder="เช่น 1500"
+              />
+              <label className="inline-flex items-center gap-1.5 mt-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={costForm.waitingFeeHasVat}
+                  onChange={(e) =>
+                    setCostForm((p) => ({
+                      ...p,
+                      waitingFeeHasVat: e.target.checked,
+                    }))
+                  }
+                  className="h-3.5 w-3.5 rounded border-slate-300"
+                />
+                แยกหมวดค่าบริการเสริม (VAT 7% • หัก ณ ที่จ่าย 3% ตามหลักกรมสรรพากร)
+              </label>
             </div>
           </div>
 
@@ -1109,6 +1280,51 @@ export default function TripWorkspacePage() {
                 เพิ่มรายการเบิกคืน
               </button>
             </div>
+
+            {/* Driver Petty Cash Advance Clearing Box */}
+            {(() => {
+              const advance = Number(existing.driverAdvance || 0);
+              const spent = (existing.expenses || []).reduce(
+                (s, e) => s + Number(e.paid || 0),
+                0
+              );
+              const diff = advance - spent;
+              if (advance <= 0 && spent <= 0) return null;
+              return (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <div className="text-slate-500">เงินทดรองโอนให้ พขร. ล่วงหน้า</div>
+                    <div className="font-bold text-slate-900 text-sm mt-0.5">
+                      ฿{formatMoney(advance)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">ยอดบิลจ่ายจริงที่ พขร. ส่งมา</div>
+                    <div className="font-bold text-cyan-800 text-sm mt-0.5">
+                      ฿{formatMoney(spent)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">สรุปเคลียร์เงินทดรอง (Petty Cash)</div>
+                    <div
+                      className={`font-bold text-sm mt-0.5 ${
+                        diff > 0
+                          ? "text-amber-700"
+                          : diff < 0
+                          ? "text-rose-700"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {diff > 0
+                        ? `พขร. คืนเงินทอน ฿${formatMoney(diff)}`
+                        : diff < 0
+                        ? `บริษัทโอนคืน พขร. เพิ่ม ฿${formatMoney(Math.abs(diff))}`
+                        : "เคลียร์ลงตัวพอดี (฿0.00)"}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {(existing.expenses || []).length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-6">

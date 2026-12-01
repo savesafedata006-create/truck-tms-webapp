@@ -106,31 +106,48 @@ export const FUEL_RATE_HEAVY = 2.6; // km/L
 export const FUEL_RATE_LIGHT = 3.4; // km/L
 export const DEPRECIATION_PER_KM = 5; // THB/km
 
-export function calculateTripCost(cost?: Partial<TripCost>, fallbackRevenue = 0) {
+export function calculateTripCost(
+  cost?: Partial<TripCost>,
+  fallbackRevenue = 0,
+  subcontract?: { isSubcontract?: boolean; subcontractCost?: number }
+) {
   const heavy = Number(cost?.heavy || 0);
   const light = Number(cost?.light || 0);
   const diesel = Number(cost?.diesel || 0);
   const driverFee = Number(cost?.driverFee || 0);
-  const revenue =
+  const freightRevenue =
     cost?.freightRevenue !== undefined && cost.freightRevenue !== null
       ? Number(cost.freightRevenue)
       : Number(fallbackRevenue || 0);
+  const waitingFee = Number(cost?.waitingFee || 0);
+  const revenue = freightRevenue + waitingFee;
 
-  const liters = heavy / FUEL_RATE_HEAVY + light / FUEL_RATE_LIGHT;
-  const fuelCost = liters * diesel;
-  const depreciation = (heavy + light) * DEPRECIATION_PER_KM;
-  const totalCost = fuelCost + depreciation + driverFee;
+  const isSub = Boolean(subcontract?.isSubcontract);
+  const subcontractCost = isSub ? Number(subcontract?.subcontractCost || 0) : 0;
+
+  const liters = isSub
+    ? 0
+    : heavy / FUEL_RATE_HEAVY + light / FUEL_RATE_LIGHT;
+  const fuelCost = isSub ? 0 : liters * diesel;
+  const depreciation = isSub ? 0 : (heavy + light) * DEPRECIATION_PER_KM;
+  const totalCost = isSub
+    ? subcontractCost
+    : fuelCost + depreciation + driverFee;
   const netProfit = revenue - totalCost;
 
   return {
     heavy,
     light,
     diesel,
-    driverFee,
+    driverFee: isSub ? 0 : driverFee,
+    freightRevenue,
+    waitingFee,
     revenue,
     liters,
     fuelCost,
     depreciation,
+    subcontractCost,
+    subcontractWht1: subcontractCost * 0.01,
     totalCost,
     netProfit,
   };
@@ -174,6 +191,11 @@ export function buildDriverLineMessage(
     `📍 รับตู้: ${b.pickupYard || "-"}${c.pickup ? ` (${c.pickup.replace("T", " ")})` : ""}`,
     `🏭 จุดบรรจุ/ลงของ: ${[c.loading, c.district, c.province].filter(Boolean).join(" ") || "-"}${c.delivery ? ` (${c.delivery.replace("T", " ")})` : ""}`,
     `⚓ คืนตู้: ${b.returnYard || "-"}`,
+    c.portTimeSlot ? `🎫 Time Slot ท่าเรือ: ${c.portTimeSlot}` : "",
+    c.vgmKg ? `⚖️ น้ำหนัก VGM: ${c.vgmKg.toLocaleString()} กก.` : "",
+    c.driverAdvance
+      ? `💵 เงินทดรองหน้างาน: ฿${formatMoney(c.driverAdvance)} (เก็บใบเสร็จมาเคลียร์บัญชี)`
+      : "",
     b.cutoffDate ? `⏰ ${deadlineLabel}: ${formatThaiDate(b.cutoffDate)}` : "",
     c.extra ? `📝 หมายเหตุ: ${c.extra}` : "",
     driverLink ? `📲 กดลิงก์อัปเดตสถานะ/แจ้งปัญหา/ส่งรูป: ${driverLink}` : "",

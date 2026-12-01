@@ -52,6 +52,7 @@ const EMPTY_FORM = {
   engineNo: "",
   vehicleStatus: "พร้อมใช้งาน" as VehicleStatus,
   taxExpiry: "",
+  inspection6mExpiry: "",
   insuranceExpiry: "",
   insuranceInfo: "",
   tireSpec: "10 ล้อ · 11R22.5",
@@ -146,7 +147,12 @@ export function VehiclesMasterView() {
     for (const v of vehicles) {
       const t = expiryStatus(v.taxExpiry, now);
       const ins = expiryStatus(v.insuranceExpiry, now);
-      if ((t && t.level !== "ok") || (ins && ins.level !== "ok")) {
+      const insp6m = expiryStatus(v.inspection6mExpiry, now);
+      if (
+        (t && t.level !== "ok") ||
+        (ins && ins.level !== "ok") ||
+        (insp6m && insp6m.level !== "ok")
+      ) {
         expiryAlerts++;
       }
     }
@@ -184,6 +190,7 @@ export function VehiclesMasterView() {
       engineNo: v.engineNo || "",
       vehicleStatus: v.vehicleStatus || "พร้อมใช้งาน",
       taxExpiry: v.taxExpiry || "",
+      inspection6mExpiry: v.inspection6mExpiry || "",
       insuranceExpiry: v.insuranceExpiry || "",
       insuranceInfo: v.insuranceInfo || "",
       tireSpec: v.tireSpec || `${defaultWheels} ล้อ · ${defaultSize}`,
@@ -280,6 +287,7 @@ export function VehiclesMasterView() {
       ["สถานะปัจจุบัน / ตำแหน่งจอด", v ? `${v.vehicleStatus || "พร้อมใช้งาน"} · ${v.currentLocation || "—"}` : ""],
       ["จำนวนล้อ / ขนาดยาง", v?.tireSpec || ""],
       ["วันหมดอายุภาษี / พ.ร.บ.", v?.taxExpiry ? formatThaiDate(v.taxExpiry) : ""],
+      ["รอบตรวจสภาพ 6 เดือน (ตรอ./ขนส่ง)", v?.inspection6mExpiry ? formatThaiDate(v.inspection6mExpiry) : ""],
       ["ประกันภัย / วันหมดอายุ", v ? `${v.insuranceInfo || "—"} ${v.insuranceExpiry ? `(หมด ${formatThaiDate(v.insuranceExpiry)})` : ""}` : ""],
     ];
 
@@ -572,6 +580,20 @@ export function VehiclesMasterView() {
                   value={form.taxExpiry}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, taxExpiry: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ครบกำหนดตรวจสภาพ 6 เดือน (กรมขนส่ง)</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.inspection6mExpiry}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      inspection6mExpiry: e.target.value,
+                    }))
                   }
                 />
               </div>
@@ -973,6 +995,7 @@ export function VehiclesMasterView() {
           {filtered.map((v) => {
             const isTractor = v.vehicleType === "หัวลาก";
             const taxExp = expiryStatus(v.taxExpiry, now);
+            const insp6mExp = expiryStatus(v.inspection6mExpiry, now);
             const insExp = expiryStatus(v.insuranceExpiry, now);
             const st = v.vehicleStatus || "พร้อมใช้งาน";
 
@@ -1025,6 +1048,14 @@ export function VehiclesMasterView() {
                         {taxExp.level === "expired"
                           ? "ภาษี/พ.ร.บ. หมดอายุ!"
                           : `ภาษีหมดใน ${taxExp.daysLeft} วัน`}
+                      </span>
+                    )}
+                    {insp6mExp && insp6mExp.level !== "ok" && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 border border-orange-300">
+                        <AlertTriangle className="h-3 w-3" />
+                        {insp6mExp.level === "expired"
+                          ? "เลยรอบตรวจสภาพ 6 เดือน!"
+                          : `ตรวจสภาพ 6 ด. ใน ${insp6mExp.daysLeft} วัน`}
                       </span>
                     )}
                     {insExp && insExp.level !== "ok" && (
@@ -1145,6 +1176,7 @@ export function VehiclesMasterView() {
                     </div>
                     <div>ตัวถัง: {v.chassisNo || "—"}</div>
                     <div>ภาษี/พ.ร.บ.: {formatThaiDate(v.taxExpiry)}</div>
+                    <div>ตรวจสภาพ 6 ด.: {formatThaiDate(v.inspection6mExpiry)}</div>
                     <div>
                       ประกัน: {v.insuranceInfo || "—"}{" "}
                       {v.insuranceExpiry && `(${formatThaiDate(v.insuranceExpiry)})`}
