@@ -20,6 +20,7 @@ import { useTMS } from "./TMSProvider";
 import {
   DRIVER_LICENSE_TYPES,
   DRIVER_STATUSES,
+  generateNextEmployeeCode,
   THAI_BANKS,
   type DriverLicenseType,
   type DriverStatus,
@@ -136,7 +137,10 @@ export function DriversMasterView() {
 
   const openNew = () => {
     setEditing(null);
-    const nextCode = `DRV-${String(drivers.length + 1).padStart(3, "0")}`;
+    const nextCode = generateNextEmployeeCode(
+      "driver",
+      drivers.map((d) => d.employeeCode)
+    );
     setForm({ ...EMPTY_FORM, employeeCode: nextCode });
     setShowForm(true);
   };

@@ -10,6 +10,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import { DEPARTMENT_ROLES } from "@/types/tms";
 import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
 
 interface DriverTripLine {
@@ -149,6 +150,23 @@ export default function DriverPayrollPage() {
     }
     return { base, trip, net };
   }, [rows, adjustments]);
+
+  const officeRows = useMemo<DriverPayrollRow[]>(() => {
+    return (state.users || [])
+      .filter((u) => u.role !== "driver" && u.active)
+      .map((u) => ({
+        driverId: u.id,
+        employeeCode: u.employeeCode,
+        name: `${u.name} (${DEPARTMENT_ROLES[u.role]?.shortLabel || u.role})`,
+        bankName: u.bankName || "—",
+        bankAccountNo: u.bankAccountNo || "—",
+        baseSalary: Number(u.baseSalary || 0),
+        lines: [],
+        totalTripFee: 0,
+        totalAllowance: 0,
+      }))
+      .sort((a, b) => a.employeeCode.localeCompare(b.employeeCode, "th"));
+  }, [state.users]);
 
   const subcontractRows = useMemo(() => {
     const map = new Map<
@@ -365,6 +383,106 @@ export default function DriverPayrollPage() {
                         ฿{formatMoney(net)}
                       </td>
                       <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSlipTarget(r)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          สลิป
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Office Staff Payroll Table */}
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                เงินเดือนพนักงานออฟฟิศ (Office Staff — รันรหัสตามแผนก ADM / SLS / DSP / FLT / ACC / HR / IT)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                ดึงจากทะเบียนพนักงานในเมนู ไอที & ระบบ (ตั้งค่าเงินเดือนและเลขบัญชีได้ในหน้า /it)
+              </p>
+            </div>
+            <span className="text-xs font-bold text-[#195c72]">
+              {officeRows.length} คน · รวมสุทธิ ฿
+              {formatMoney(
+                officeRows.reduce((s, r) => {
+                  const adj = getAdj(r.name);
+                  return s + r.baseSalary + adj.bonus - adj.deduction;
+                }, 0)
+              )}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                <tr>
+                  <th className="px-4 py-2.5">รหัส / พนักงานออฟฟิศ</th>
+                  <th className="px-4 py-2.5">บัญชีรับเงิน</th>
+                  <th className="px-4 py-2.5 text-right">เงินเดือนฐาน</th>
+                  <th className="px-4 py-2.5 text-right">โบนัส / OT (+)</th>
+                  <th className="px-4 py-2.5 text-right">หัก ปกส./อื่น (−)</th>
+                  <th className="px-4 py-2.5 text-right">ยอดโอนสุทธิ</th>
+                  <th className="px-4 py-2.5 text-right">สลิป A4</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {officeRows.map((r) => {
+                  const adj = getAdj(r.name);
+                  const net = r.baseSalary + adj.bonus - adj.deduction;
+                  return (
+                    <tr key={r.driverId} className="hover:bg-slate-50/60">
+                      <td className="px-4 py-2.5">
+                        <div className="font-bold text-slate-900">{r.name}</div>
+                        <div className="text-xs font-mono text-slate-500">
+                          {r.employeeCode}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-slate-600">
+                        <div>{r.bankName}</div>
+                        <div className="font-mono text-slate-500">
+                          {r.bankAccountNo}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        ฿{formatMoney(r.baseSalary)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <input
+                          type="number"
+                          min={0}
+                          value={adj.bonus || ""}
+                          placeholder="0"
+                          onChange={(e) =>
+                            setAdj(r.name, "bonus", Number(e.target.value))
+                          }
+                          className="w-24 text-right rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <input
+                          type="number"
+                          min={0}
+                          value={adj.deduction || ""}
+                          placeholder="0"
+                          onChange={(e) =>
+                            setAdj(r.name, "deduction", Number(e.target.value))
+                          }
+                          className="w-24 text-right rounded border border-slate-300 px-2 py-1 text-xs text-rose-700"
+                        />
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-bold text-sm text-emerald-700">
+                        ฿{formatMoney(net)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => setSlipTarget(r)}

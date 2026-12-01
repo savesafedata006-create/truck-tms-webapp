@@ -20,6 +20,9 @@ import {
 import { useTMS } from "@/components/TMSProvider";
 import {
   DEPARTMENT_ROLES,
+  generateNextEmployeeCode,
+  ROLE_CODE_PREFIX,
+  THAI_BANKS,
   type DepartmentRole,
   type SystemUser,
   type TMSState,
@@ -77,6 +80,10 @@ export default function ITAdminPage() {
     role: "dispatch" as DepartmentRole,
     pin: "1234",
     active: true,
+    phone: "",
+    baseSalary: 20000,
+    bankName: THAI_BANKS[0],
+    bankAccountNo: "",
   });
 
   const users = state.users || [];
@@ -84,12 +91,20 @@ export default function ITAdminPage() {
 
   const openNewUser = () => {
     setEditingUser(null);
+    const defaultRole: DepartmentRole = "dispatch";
     setForm({
-      employeeCode: `EMP${String(users.length + 1).padStart(2, "0")}`,
+      employeeCode: generateNextEmployeeCode(
+        defaultRole,
+        users.map((u) => u.employeeCode)
+      ),
       name: "",
-      role: "dispatch",
+      role: defaultRole,
       pin: "1234",
       active: true,
+      phone: "",
+      baseSalary: 20000,
+      bankName: THAI_BANKS[0],
+      bankAccountNo: "",
     });
     setShowUserForm(true);
   };
@@ -102,6 +117,10 @@ export default function ITAdminPage() {
       role: u.role,
       pin: u.pin,
       active: u.active,
+      phone: u.phone || "",
+      baseSalary: Number(u.baseSalary || 0),
+      bankName: u.bankName || THAI_BANKS[0],
+      bankAccountNo: u.bankAccountNo || "",
     });
     setShowUserForm(true);
   };
@@ -116,6 +135,10 @@ export default function ITAdminPage() {
         role: form.role,
         pin: form.pin.trim() || "1234",
         active: form.active,
+        phone: form.phone.trim() || undefined,
+        baseSalary: Number(form.baseSalary) || 0,
+        bankName: form.bankName || undefined,
+        bankAccountNo: form.bankAccountNo.trim() || undefined,
       },
       editingUser?.id
     );
@@ -364,7 +387,15 @@ export default function ITAdminPage() {
               จัดการบัญชีผู้ใช้งาน & สิทธิ์ 8 แผนก (RBAC)
             </h2>
             <p className="text-xs text-slate-500">
-              กำหนดรหัสพนักงาน แผนกที่สังกัด และสถานะการใช้งาน (เตรียมเชื่อม Supabase Auth ใน Production)
+              รันรหัสพนักงานอัตโนมัติตามแผนก 3 หลัก (ออฟฟิศ:{" "}
+              <span className="font-mono font-semibold text-slate-700">
+                ADM / SLS / DSP / FLT / ACC / HR / IT-001
+              </span>{" "}
+              · พขร.:{" "}
+              <span className="font-mono font-semibold text-slate-700">
+                DRV-001
+              </span>
+              ) พร้อมเชื่อมข้อมูลเงินเดือนเข้าหน้า /payroll
             </p>
           </div>
           <button
@@ -428,16 +459,23 @@ export default function ITAdminPage() {
                 <select
                   className={inputCls}
                   value={form.role}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextRole = e.target.value as DepartmentRole;
                     setForm((p) => ({
                       ...p,
-                      role: e.target.value as DepartmentRole,
-                    }))
-                  }
+                      role: nextRole,
+                      employeeCode: editingUser
+                        ? p.employeeCode
+                        : generateNextEmployeeCode(
+                            nextRole,
+                            users.map((u) => u.employeeCode)
+                          ),
+                    }));
+                  }}
                 >
                   {roleKeys.map((rk) => (
                     <option key={rk} value={rk}>
-                      {DEPARTMENT_ROLES[rk].label}
+                      [{ROLE_CODE_PREFIX[rk]}] {DEPARTMENT_ROLES[rk].label}
                     </option>
                   ))}
                 </select>
@@ -452,6 +490,67 @@ export default function ITAdminPage() {
                   onChange={(e) =>
                     setForm((p) => ({ ...p, pin: e.target.value }))
                   }
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  เบอร์โทรติดต่อ
+                </label>
+                <input
+                  className={inputCls}
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, phone: e.target.value }))
+                  }
+                  placeholder="08x-xxx-xxxx"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  เงินเดือนพื้นฐาน (บาท/เดือน)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  className={inputCls}
+                  value={form.baseSalary || ""}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      baseSalary: Number(e.target.value),
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  ธนาคารรับเงินเดือน
+                </label>
+                <select
+                  className={inputCls}
+                  value={form.bankName}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, bankName: e.target.value }))
+                  }
+                >
+                  {THAI_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  เลขบัญชีรับเงินเดือน
+                </label>
+                <input
+                  className={inputCls}
+                  value={form.bankAccountNo}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, bankAccountNo: e.target.value }))
+                  }
+                  placeholder="xxx-x-xxxxx-x"
                 />
               </div>
             </div>

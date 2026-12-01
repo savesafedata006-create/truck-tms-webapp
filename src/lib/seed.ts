@@ -583,14 +583,14 @@ export function createSeedState(): TMSState {
       },
     ],
     users: [
-      { id: "U1", employeeCode: "ADM01", name: "เจ้าของกิจการ (Admin)", role: "admin", pin: "1234", active: true },
-      { id: "U2", employeeCode: "SLS01", name: "เซลล์ก้อง (ฝ่ายขาย)", role: "sales", pin: "1234", active: true },
-      { id: "U3", employeeCode: "DSP01", name: "แอดมินจัดรถ (กะเช้า)", role: "dispatch", pin: "1234", active: true },
-      { id: "U4", employeeCode: "FLT01", name: "หัวหน้าช่าง & คุมน้ำมัน", role: "fleet_fuel", pin: "1234", active: true },
-      { id: "U5", employeeCode: "ACC01", name: "ฝ่ายบัญชีและการเงิน", role: "accounting", pin: "1234", active: true },
-      { id: "U6", employeeCode: "HR01", name: "เจ้าหน้าที่ฝ่ายบุคคล (HR)", role: "hr", pin: "1234", active: true },
-      { id: "U7", employeeCode: "IT01", name: "ผู้ดูแลระบบไอที (IT)", role: "it", pin: "1234", active: true },
-      { id: "U8", employeeCode: "DRV01", name: "สมชาย ขับดี (พขร.)", role: "driver", pin: "1234", active: true },
+      { id: "U1", employeeCode: "ADM-001", name: "เจ้าของกิจการ (Admin)", role: "admin", pin: "1234", active: true, phone: "081-900-0001", baseSalary: 65000, bankName: "กสิกรไทย (KBANK)", bankAccountNo: "011-8-00001-1" },
+      { id: "U2", employeeCode: "SLS-001", name: "เซลล์ก้อง (ฝ่ายขาย)", role: "sales", pin: "1234", active: true, phone: "081-900-0002", baseSalary: 24000, bankName: "กสิกรไทย (KBANK)", bankAccountNo: "011-8-00002-2" },
+      { id: "U3", employeeCode: "DSP-001", name: "แอดมินจัดรถ (กะเช้า)", role: "dispatch", pin: "1234", active: true, phone: "081-900-0003", baseSalary: 22000, bankName: "ไทยพาณิชย์ (SCB)", bankAccountNo: "402-1-00003-3" },
+      { id: "U4", employeeCode: "FLT-001", name: "หัวหน้าช่าง & คุมน้ำมัน", role: "fleet_fuel", pin: "1234", active: true, phone: "081-900-0004", baseSalary: 26000, bankName: "กรุงไทย (KTB)", bankAccountNo: "204-0-00004-4" },
+      { id: "U5", employeeCode: "ACC-001", name: "ฝ่ายบัญชีและการเงิน", role: "accounting", pin: "1234", active: true, phone: "081-900-0005", baseSalary: 25000, bankName: "กสิกรไทย (KBANK)", bankAccountNo: "011-8-00005-5" },
+      { id: "U6", employeeCode: "HR-001", name: "เจ้าหน้าที่ฝ่ายบุคคล (HR)", role: "hr", pin: "1234", active: true, phone: "081-900-0006", baseSalary: 22000, bankName: "ไทยพาณิชย์ (SCB)", bankAccountNo: "402-1-00006-6" },
+      { id: "U7", employeeCode: "IT-001", name: "ผู้ดูแลระบบไอที (IT)", role: "it", pin: "1234", active: true, phone: "081-900-0007", baseSalary: 28000, bankName: "กสิกรไทย (KBANK)", bankAccountNo: "011-8-00007-7" },
+      { id: "U8", employeeCode: "DRV-001", name: "สมชาย ขับดี (พขร.)", role: "driver", pin: "1234", active: true, phone: "081-234-5678" },
     ],
   };
 }

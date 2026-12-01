@@ -377,6 +377,39 @@ export interface SystemUser {
   role: DepartmentRole;
   pin: string;
   active: boolean;
+  phone?: string;
+  baseSalary?: number;
+  bankName?: string;
+  bankAccountNo?: string;
+}
+
+export const ROLE_CODE_PREFIX: Record<DepartmentRole, string> = {
+  admin: "ADM",
+  sales: "SLS",
+  dispatch: "DSP",
+  fleet_fuel: "FLT",
+  accounting: "ACC",
+  hr: "HR",
+  it: "IT",
+  driver: "DRV",
+};
+
+export function generateNextEmployeeCode(
+  role: DepartmentRole,
+  existingCodes: Array<string | undefined>
+): string {
+  const prefix = ROLE_CODE_PREFIX[role] || "EMP";
+  const regex = new RegExp(`^${prefix}-?(\\d+)$`, "i");
+  let maxNum = 0;
+  for (const raw of existingCodes) {
+    if (!raw) continue;
+    const match = raw.trim().match(regex);
+    if (match) {
+      const n = Number(match[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
 }
 
 export interface TMSState {
