@@ -14,6 +14,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import { ExecutiveDashboardPanel } from "@/components/ExecutiveDashboardPanel";
 import {
   calcPendingReimbursable,
   calculateTripCost,
@@ -250,57 +251,8 @@ export default function HomePage() {
         </Link>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>บุ๊กกิ้งกำลังวิ่ง</span>
-            <Container className="h-4 w-4 text-rose-500" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900 mt-1.5">
-            {stats.activeBookings}{" "}
-            <span className="text-xs font-normal text-slate-500">บุ๊กกิ้ง</span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>ตู้คืนแล้ว / ทั้งหมด</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900 mt-1.5">
-            {stats.returnedContainers}
-            <span className="text-sm font-normal text-slate-400">
-              {" "}
-              / {stats.totalContainers} ตู้
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>ยอดรอเบิกคืนลูกค้า</span>
-            <Wallet className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="text-xl md:text-2xl font-bold text-amber-700 mt-1.5">
-            ฿{formatMoney(stats.pendingReimburse)}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>กำไรสุทธิสะสม (ที่ลงต้นทุน)</span>
-            <TrendingUp className="h-4 w-4 text-cyan-600" />
-          </div>
-          <div
-            className={`text-xl md:text-2xl font-bold mt-1.5 ${
-              stats.estimatedProfit >= 0 ? "text-emerald-700" : "text-rose-600"
-            }`}
-          >
-            ฿{formatMoney(stats.estimatedProfit)}
-          </div>
-        </div>
-      </div>
+      {/* Executive 5-Pillar Dashboard (Financial, Fleet P&L, Red Alerts, Top Customers, Sales Forecast) */}
+      <ExecutiveDashboardPanel now={now} />
 
       {/* Search */}
       <div className="relative">
