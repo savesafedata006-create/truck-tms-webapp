@@ -29,6 +29,8 @@ import {
   Server,
   Shield,
   Lock,
+  Bell,
+  AlertTriangle,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { canAccessPath } from "@/lib/permissions";
@@ -51,9 +53,22 @@ const masterIcons: Record<MasterKind, React.ReactNode> = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { mode, syncing, toast, activeRole, setActiveRole, resetDemoData } =
-    useTMS();
+  const {
+    mode,
+    syncing,
+    toast,
+    activeRole,
+    setActiveRole,
+    resetDemoData,
+    alerts,
+    activePopups,
+    dismissPopup,
+    markAllAlertsRead,
+    pushAlert,
+  } = useTMS();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const unreadCount = alerts.filter((a) => !a.read).length;
 
   const roleKeys = Object.keys(DEPARTMENT_ROLES) as DepartmentRole[];
 
@@ -420,6 +435,99 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {mode === "supabase" ? "Cloud" : "Local"}
             </span>
+
+            {/* Real-Time Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setBellOpen((p) => !p);
+                  if (!bellOpen && unreadCount > 0) markAllAlertsRead();
+                }}
+                className="relative p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                title="แจ้งเตือนเรียลไทม์"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center animate-pulse">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-slate-900">
+                      ศูนย์แจ้งเตือนเรียลไทม์ ({alerts.length})
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          pushAlert({
+                            level: "urgent",
+                            title: "🚨 ทดสอบ Popup ด่วน: รถเสียหน้างาน",
+                            message:
+                              "BK-2026-001 · พขร. สมชาย แจ้งยางหลังขวาแตก กม.45 ต้องการสลับหัวลาก",
+                            href: "/dispatch",
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[#195c72] hover:underline"
+                      >
+                        ทดสอบเด้ง Popup
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBellOpen(false)}
+                        className="text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    {alerts.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-400">
+                        ยังไม่มีการแจ้งเตือนใหม่ — เมื่อ พขร. อัปเดตงานหรือแจ้งปัญหา จะเด้งแจ้งที่นี่ทันที
+                      </div>
+                    ) : (
+                      alerts.map((al) => (
+                        <Link
+                          key={al.id}
+                          href={al.href || "/dispatch"}
+                          onClick={() => setBellOpen(false)}
+                          className="block px-4 py-3 hover:bg-slate-50 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-xs font-bold ${
+                                al.level === "urgent"
+                                  ? "text-rose-700"
+                                  : al.level === "success"
+                                  ? "text-emerald-700"
+                                  : "text-cyan-800"
+                              }`}
+                            >
+                              {al.title}
+                            </span>
+                            <span className="text-[10px] text-slate-400 shrink-0">
+                              {new Date(al.timestamp).toLocaleTimeString(
+                                "th-TH",
+                                { hour: "2-digit", minute: "2-digit" }
+                              )}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-600 mt-0.5">
+                            {al.message}
+                          </div>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
             <Link
               href="/bookings/new"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm transition-colors"
@@ -457,6 +565,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </main>
       </div>
+
+      {/* Real-Time Top-Right Popup Notification Stack */}
+      {activePopups.length > 0 && (
+        <div className="no-print fixed top-16 right-4 z-50 w-80 sm:w-96 space-y-2.5 pointer-events-none">
+          {activePopups.map((pop) => {
+            const isUrgent = pop.level === "urgent";
+            const isSuccess = pop.level === "success";
+            return (
+              <div
+                key={pop.id}
+                role="alert"
+                className={`pointer-events-auto rounded-2xl border-2 bg-white p-4 shadow-2xl transition-all ${
+                  isUrgent
+                    ? "border-rose-500 ring-4 ring-rose-500/15"
+                    : isSuccess
+                    ? "border-emerald-500"
+                    : "border-cyan-500"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div
+                      className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        isUrgent
+                          ? "bg-rose-100 text-rose-600"
+                          : isSuccess
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-cyan-100 text-cyan-700"
+                      }`}
+                    >
+                      {isUrgent ? (
+                        <AlertTriangle className="h-4 w-4" />
+                      ) : (
+                        <Bell className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-bold ${
+                          isUrgent
+                            ? "text-rose-700"
+                            : isSuccess
+                            ? "text-emerald-800"
+                            : "text-slate-900"
+                        }`}
+                      >
+                        {pop.title}
+                      </div>
+                      <div className="text-xs text-slate-600 mt-0.5 leading-snug">
+                        {pop.message}
+                      </div>
+                      {pop.href && (
+                        <Link
+                          href={pop.href}
+                          onClick={() => dismissPopup(pop.id)}
+                          className="inline-block mt-2 text-[11px] font-bold text-[#195c72] hover:underline"
+                        >
+                          เปิดดูรายละเอียดทันที →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => dismissPopup(pop.id)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+                    aria-label="ปิดแจ้งเตือน"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (

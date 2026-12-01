@@ -20,6 +20,7 @@ import type {
   MaintenanceLog,
   MasterEntry,
   MasterKind,
+  RealtimeAlert,
   SalesLead,
   SystemUser,
   TMSState,
@@ -108,6 +109,11 @@ interface TMSContextValue {
   activeRole: DepartmentRole;
   setActiveRole: (role: DepartmentRole) => void;
   showToast: (msg: string) => void;
+  alerts: RealtimeAlert[];
+  activePopups: RealtimeAlert[];
+  dismissPopup: (id: string) => void;
+  markAllAlertsRead: () => void;
+  pushAlert: (alert: Omit<RealtimeAlert, "id" | "timestamp" | "read">) => void;
   saveBooking: (
     data: Omit<Booking, "id" | "containers">,
     existingId?: string
@@ -240,6 +246,145 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [activeRole, setActiveRoleState] = useState<DepartmentRole>("admin");
+  const [alerts, setAlerts] = useState<RealtimeAlert[]>([]);
+  const [activePopups, setActivePopups] = useState<RealtimeAlert[]>([]);
+
+  const playAlertTone = useCallback((urgent: boolean) => {
+    if (typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = urgent ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(urgent ? 880 : 660, ctx.currentTime);
+      if (urgent) {
+        osc.frequency.setValueAtTime(1046, ctx.currentTime + 0.14);
+      }
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.34);
+    } catch {
+      // Browser autoplay policy may block audio until user interacts
+    }
+  }, []);
+
+  const dismissPopup = useCallback((id: string) => {
+    setActivePopups((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const markAllAlertsRead = useCallback(() => {
+    setAlerts((prev) => {
+      const next = prev.map((a) => ({ ...a, read: true }));
+      try {
+        window.localStorage.setItem("truck-tms-alerts-v1", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const receiveAlert = useCallback(
+    (item: RealtimeAlert) => {
+      setAlerts((prev) => {
+        if (prev.some((a) => a.id === item.id)) return prev;
+        const next = [item, ...prev].slice(0, 30);
+        try {
+          window.localStorage.setItem("truck-tms-alerts-v1", JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setActivePopups((prev) => {
+        if (prev.some((p) => p.id === item.id)) return prev;
+        return [item, ...prev].slice(0, 4);
+      });
+      playAlertTone(item.level === "urgent");
+      const ttl = item.level === "urgent" ? 18000 : 8000;
+      setTimeout(() => {
+        setActivePopups((prev) => prev.filter((p) => p.id !== item.id));
+      }, ttl);
+    },
+    [playAlertTone]
+  );
+
+  const pushAlert = useCallback(
+    (alert: Omit<RealtimeAlert, "id" | "timestamp" | "read">) => {
+      const item: RealtimeAlert = {
+        ...alert,
+        id: `AL-${generateId().slice(0, 8)}`,
+        timestamp: new Date().toISOString(),
+        read: false,
+      };
+      receiveAlert(item);
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        try {
+          const ch = new BroadcastChannel("truck-tms-realtime");
+          ch.postMessage({ type: "ALERT", payload: item });
+          ch.close();
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [receiveAlert]
+  );
+
+  // Cross-tab live sync (State + Real-Time Popup Alerts)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedAlerts = window.localStorage.getItem("truck-tms-alerts-v1");
+      if (savedAlerts) {
+        const parsed = JSON.parse(savedAlerts) as RealtimeAlert[];
+        if (Array.isArray(parsed)) setAlerts(parsed.slice(0, 30));
+      }
+    } catch {
+      // ignore
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "truck-tms-pro-state-v1" && e.newValue) {
+        try {
+          const incoming = JSON.parse(e.newValue) as TMSState;
+          if (incoming && incoming.masters && Array.isArray(incoming.jobs)) {
+            setState(incoming);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
+    let ch: BroadcastChannel | null = null;
+    if ("BroadcastChannel" in window) {
+      try {
+        ch = new BroadcastChannel("truck-tms-realtime");
+        ch.onmessage = (ev) => {
+          if (ev.data?.type === "ALERT" && ev.data?.payload) {
+            receiveAlert(ev.data.payload as RealtimeAlert);
+          }
+        };
+      } catch {
+        // ignore
+      }
+    }
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      ch?.close();
+    };
+  }, [receiveAlert]);
 
   const setActiveRole = useCallback((role: DepartmentRole) => {
     setActiveRoleState(role);
@@ -447,8 +592,14 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         }),
       }));
       showToast(`อัปเดตสถานะเป็น "${stage}" แล้ว`);
+      pushAlert({
+        level: stage === "คืนตู้" ? "success" : "info",
+        title: `🚛 อัปเดตสถานะงาน: ${stage}`,
+        message: `${bookingId}${by ? ` โดย ${by}` : ""}`,
+        href: stage === "คืนตู้" ? "/accounting" : "/dispatch",
+      });
     },
-    [commit, showToast]
+    [commit, showToast, pushAlert]
   );
 
   const reportTripIncident = useCallback(
@@ -479,8 +630,14 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
       showToast(`ส่งแจ้งปัญหา "${incident.issueType}" ไปยังออฟฟิศแล้ว`);
+      pushAlert({
+        level: "urgent",
+        title: `🚨 แจ้งปัญหาหน้างาน: ${incident.issueType}`,
+        message: `${bookingId} · พขร. ${incident.reportedBy}: ${incident.detail}`,
+        href: "/dispatch",
+      });
     },
-    [commit, showToast]
+    [commit, showToast, pushAlert]
   );
 
   const resolveTripIncident = useCallback(
@@ -1221,8 +1378,14 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         pod: "ใบเซ็นรับสินค้า POD",
       };
       showToast(`บันทึกรูป${labels[slot]} (ปั๊มเวลา/GPS) เรียบร้อย ✓`);
+      pushAlert({
+        level: "success",
+        title: `📷 พขร. ส่งรูปหลักฐาน: ${labels[slot]}`,
+        message: `บุ๊กกิ้ง ${bookingId} แนบภาพปั๊มเวลา/GPS เข้าแฟ้มงานเรียบร้อยแล้ว`,
+        href: "/accounting",
+      });
     },
-    [commit, showToast]
+    [commit, showToast, pushAlert]
   );
 
   const toggleTripWaitingTimer = useCallback(
@@ -1310,6 +1473,11 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         activeRole,
         setActiveRole,
         showToast,
+        alerts,
+        activePopups,
+        dismissPopup,
+        markAllAlertsRead,
+        pushAlert,
         saveBooking,
         deleteBooking,
         saveTrip,

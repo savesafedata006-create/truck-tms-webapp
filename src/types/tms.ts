@@ -443,6 +443,16 @@ export function generateNextEmployeeCode(
   return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
 }
 
+export interface RealtimeAlert {
+  id: string;
+  timestamp: string;
+  level: "urgent" | "success" | "info";
+  title: string;
+  message: string;
+  href?: string;
+  read?: boolean;
+}
+
 export interface TMSState {
   companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;
