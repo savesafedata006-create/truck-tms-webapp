@@ -46,10 +46,63 @@ type TabId = "trip" | "legs" | "cost" | "expense";
 
 export default function TripWorkspacePage() {
   const params = useParams<{ id: string; tripId: string }>();
+  const { state, ready } = useTMS();
+
+  const bookingId = decodeURIComponent(params.id || "");
+  const tripParam = decodeURIComponent(params.tripId || "");
+  const isNew = tripParam === "new";
+
+  if (!ready) {
+    return (
+      <div className="py-16 text-center text-slate-500 text-sm">
+        กำลังโหลด...
+      </div>
+    );
+  }
+
+  const booking = state.jobs.find((j) => j.id === bookingId);
+  if (!booking) {
+    return (
+      <div className="py-16 text-center text-slate-600">
+        ไม่พบบุ๊กกิ้ง {bookingId}
+      </div>
+    );
+  }
+
+  const existing = isNew
+    ? undefined
+    : booking.containers.find((c) => c.id === tripParam);
+  if (!isNew && !existing) {
+    return (
+      <div className="py-16 text-center text-slate-600">
+        ไม่พบข้อมูลตู้ในบุ๊กกิ้งนี้
+      </div>
+    );
+  }
+
+  return (
+    <TripWorkspaceInner
+      key={`${booking.id}::${existing?.id || "new"}`}
+      bookingId={booking.id}
+      tripParam={tripParam}
+      isNew={isNew}
+    />
+  );
+}
+
+function TripWorkspaceInner({
+  bookingId,
+  tripParam,
+  isNew,
+}: {
+  bookingId: string;
+  tripParam: string;
+  isNew: boolean;
+}) {
   const router = useRouter();
   const {
     state,
-    ready,
+    activeRole,
     saveTrip,
     deleteTrip,
     saveTripLeg,
@@ -60,14 +113,11 @@ export default function TripWorkspacePage() {
     showToast,
   } = useTMS();
 
-  const bookingId = decodeURIComponent(params.id || "");
-  const tripParam = decodeURIComponent(params.tripId || "");
-  const isNew = tripParam === "new";
-
-  const booking = state.jobs.find((j) => j.id === bookingId);
+  const booking = state.jobs.find((j) => j.id === bookingId)!;
   const existing = isNew
     ? undefined
-    : booking?.containers.find((c) => c.id === tripParam);
+    : booking.containers.find((c) => c.id === tripParam);
+  const canViewCostProfit = activeRole !== "dispatch";
 
   const [tab, setTab] = useState<TabId>("trip");
   const [errorMsg, setErrorMsg] = useState("");
@@ -150,26 +200,6 @@ export default function TripWorkspacePage() {
     () => state.masters.vehicles.filter((v) => v.vehicleType === "หางพ่วง"),
     [state.masters.vehicles]
   );
-
-  if (!ready) {
-    return <div className="py-16 text-center text-slate-500 text-sm">กำลังโหลด...</div>;
-  }
-
-  if (!booking) {
-    return (
-      <div className="py-16 text-center text-slate-600">
-        ไม่พบบุ๊กกิ้ง {bookingId}
-      </div>
-    );
-  }
-
-  if (!isNew && !existing) {
-    return (
-      <div className="py-16 text-center text-slate-600">
-        ไม่พบข้อมูลตู้ในบุ๊กกิ้งนี้
-      </div>
-    );
-  }
 
   const calc = calculateTripCost(costForm, booking.freightRate, {
     isSubcontract: tripForm.isSubcontract,
@@ -385,18 +415,20 @@ export default function TripWorkspacePage() {
               <Users className="h-4 w-4" />
               แบ่งขา / คนขับ 2 คน ({existing.legs?.length || 0})
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("cost")}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                tab === "cost"
-                  ? "bg-[#195c72] text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              <Calculator className="h-4 w-4" />
-              ต้นทุน & กำไร
-            </button>
+            {canViewCostProfit && (
+              <button
+                type="button"
+                onClick={() => setTab("cost")}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  tab === "cost"
+                    ? "bg-[#195c72] text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                <Calculator className="h-4 w-4" />
+                ต้นทุน & กำไร
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTab("expense")}
@@ -1073,8 +1105,8 @@ export default function TripWorkspacePage() {
         </div>
       )}
 
-      {/* TAB 2: Cost & Margin */}
-      {tab === "cost" && existing && (
+      {/* TAB 2: Cost & Margin (Hidden from Dispatch) */}
+      {tab === "cost" && existing && canViewCostProfit && (
         <form
           onSubmit={handleSaveCost}
           className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm space-y-5"

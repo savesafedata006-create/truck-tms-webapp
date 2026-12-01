@@ -284,14 +284,23 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const commit = useCallback((updater: (prev: TMSState) => TMSState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      setSyncing(true);
-      saveTMSState(next).finally(() => setSyncing(false));
-      return next;
-    });
-  }, []);
+  const commit = useCallback(
+    (updater: (prev: TMSState) => TMSState) => {
+      setState((prev) => {
+        const next = updater(prev);
+        setSyncing(true);
+        saveTMSState(next)
+          .then((res) => {
+            if (!res.ok && res.error) {
+              setToast(`⚠️ ${res.error}`);
+            }
+          })
+          .finally(() => setSyncing(false));
+        return next;
+      });
+    },
+    []
+  );
 
   const saveBooking = useCallback(
     (data: Omit<Booking, "id" | "containers">, existingId?: string) => {

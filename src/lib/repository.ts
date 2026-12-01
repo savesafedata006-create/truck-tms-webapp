@@ -40,12 +40,13 @@ function readLocalState(): TMSState | null {
   return null;
 }
 
-function writeLocalState(state: TMSState): void {
-  if (typeof window === "undefined") return;
+function writeLocalState(state: TMSState): boolean {
+  if (typeof window === "undefined") return true;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // Ignore quota errors
+    return false;
   }
 }
 
@@ -87,10 +88,18 @@ export async function saveTMSState(state: TMSState): Promise<{
   mode: StorageMode;
   error?: string;
 }> {
-  writeLocalState(state);
+  const localOk = writeLocalState(state);
 
   const supabase = getSupabaseClient();
   if (!supabase) {
+    if (!localOk) {
+      return {
+        ok: false,
+        mode: "local",
+        error:
+          "พื้นที่จัดเก็บในเบราว์เซอร์ (LocalStorage) เต็ม! แนะนำสำรองข้อมูล .json หรือเชื่อม Supabase Cloud",
+      };
+    }
     return { ok: true, mode: "local" };
   }
 

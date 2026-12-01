@@ -99,13 +99,15 @@ export function ExecutiveDashboardPanel({ now }: { now: string }) {
 
       if (job.containers.length > 0) {
         for (const c of job.containers) {
-          const calc = calculateTripCost(c.cost, job.freightRate);
+          const calc = calculateTripCost(c.cost, job.freightRate, {
+            isSubcontract: c.isSubcontract,
+            subcontractCost: c.subcontractCost,
+          });
           const pending = calcPendingReimbursable(c.expenses || []);
           totalRevenue += calc.revenue;
           totalCost += calc.totalCost;
           pendingReimburse += pending;
           jobRevenue += calc.revenue;
-          jobPendingReimburse += pending;
 
           // Truck P&L
           if (c.tractor) {

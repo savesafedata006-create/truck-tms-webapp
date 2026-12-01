@@ -255,7 +255,10 @@ export function buildBookingsCSV(jobs: Booking[]): string {
     }
 
     for (const c of job.containers) {
-      const calc = calculateTripCost(c.cost, job.freightRate);
+      const calc = calculateTripCost(c.cost, job.freightRate, {
+        isSubcontract: c.isSubcontract,
+        subcontractCost: c.subcontractCost,
+      });
       const pending = calcPendingReimbursable(c.expenses || []);
       rows.push([
         job.id,
@@ -282,7 +285,11 @@ export function buildBookingsCSV(jobs: Booking[]): string {
   }
 
   const escapeCell = (val: string) => {
-    const str = String(val ?? "");
+    let str = String(val ?? "");
+    // Prevent Excel CSV Formula Injection (=, +, -, @ at cell start unless pure negative number)
+    if (/^[=+@\t\r]/.test(str) || (/^-/.test(str) && !/^-\d+(\.\d+)?$/.test(str))) {
+      str = `'${str}`;
+    }
     if (/[",\n\r]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }

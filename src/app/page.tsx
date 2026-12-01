@@ -94,7 +94,10 @@ export default function HomePage() {
       for (const c of job.containers) {
         pendingReimburse += calcPendingReimbursable(c.expenses || []);
         if (c.cost) {
-          estimatedProfit += calculateTripCost(c.cost, job.freightRate).netProfit;
+          estimatedProfit += calculateTripCost(c.cost, job.freightRate, {
+            isSubcontract: c.isSubcontract,
+            subcontractCost: c.subcontractCost,
+          }).netProfit;
         }
       }
     }

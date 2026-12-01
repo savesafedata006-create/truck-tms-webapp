@@ -129,7 +129,10 @@ export default function AccountingVaultPage() {
       totalDocs += (j.documents || []).length;
       if (j.containers.length > 0) {
         for (const c of j.containers) {
-          totalFreight += calculateTripCost(c.cost, j.freightRate).revenue;
+          totalFreight += calculateTripCost(c.cost, j.freightRate, {
+            isSubcontract: c.isSubcontract,
+            subcontractCost: c.subcontractCost,
+          }).revenue;
           totalReimburse += calcPendingReimbursable(c.expenses || []);
           if (c.podImage) totalDocs++;
         }

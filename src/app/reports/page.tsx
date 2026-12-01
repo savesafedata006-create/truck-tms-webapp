@@ -19,7 +19,10 @@ export default function ReportsPage() {
   const rows = useMemo(() => {
     return state.jobs.flatMap((job) =>
       job.containers.map((c) => {
-        const calc = calculateTripCost(c.cost, job.freightRate);
+        const calc = calculateTripCost(c.cost, job.freightRate, {
+          isSubcontract: c.isSubcontract,
+          subcontractCost: c.subcontractCost,
+        });
         const pending = calcPendingReimbursable(c.expenses || []);
         return {
           bookingId: job.id,
