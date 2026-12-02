@@ -54,7 +54,7 @@ export default function DispatchSchedulePage() {
   } = useTMS();
   const [now, setNow] = useState("");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"ALL" | "UNASSIGNED" | TripStage>("ALL");
+  const [filter, setFilter] = useState<"ALL" | "UNASSIGNED" | "IN_TRANSIT" | TripStage>("ALL");
   const [selectedRow, setSelectedRow] = useState<JobRow | null>(null);
   const [chosenTrailer, setChosenTrailer] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -133,10 +133,12 @@ export default function DispatchSchedulePage() {
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allRows.filter(({ booking, trip }) => {
-      if (filter === "UNASSIGNED" && trip.driver) return false;
+      if (filter === "UNASSIGNED" && (trip.driver || trip.stage === "คืนตู้")) return false;
+      if (filter === "IN_TRANSIT" && (!trip.driver || trip.stage === "คืนตู้")) return false;
       if (
         filter !== "ALL" &&
         filter !== "UNASSIGNED" &&
+        filter !== "IN_TRANSIT" &&
         trip.stage !== filter
       ) {
         return false;
@@ -291,50 +293,81 @@ export default function DispatchSchedulePage() {
         </button>
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>ตู้รอจ่ายคนขับ</span>
-            <Clock className="h-4 w-4 text-rose-500" />
+      {/* Compact Clickable KPIs (Click to Filter!) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "UNASSIGNED" ? "ALL" : "UNASSIGNED")}
+          className={`text-left bg-white rounded-xl border p-3 shadow-sm transition-all ${
+            filter === "UNASSIGNED"
+              ? "border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/40"
+              : "border-slate-200 hover:border-rose-300"
+          }`}
+        >
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>🔴 ตู้รอจ่ายคนขับ</span>
+            <Clock className="h-3.5 w-3.5 text-rose-500" />
           </div>
-          <div className="text-2xl font-bold text-rose-700 mt-1">
+          <div className="text-xl font-extrabold text-rose-700 mt-0.5">
             {stats.unassigned}{" "}
-            <span className="text-xs font-normal text-slate-500">ตู้</span>
+            <span className="text-[11px] font-normal text-slate-500">ตู้</span>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>กำลังวิ่งงาน</span>
-            <Truck className="h-4 w-4 text-sky-600" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "IN_TRANSIT" ? "ALL" : "IN_TRANSIT")}
+          className={`text-left bg-white rounded-xl border p-3 shadow-sm transition-all ${
+            filter === "IN_TRANSIT"
+              ? "border-sky-500 ring-2 ring-sky-500/20 bg-sky-50/40"
+              : "border-slate-200 hover:border-sky-300"
+          }`}
+        >
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>🚚 กำลังวิ่งงาน</span>
+            <Truck className="h-3.5 w-3.5 text-sky-600" />
           </div>
-          <div className="text-2xl font-bold text-sky-700 mt-1">
+          <div className="text-xl font-extrabold text-sky-700 mt-0.5">
             {stats.inTransit}{" "}
-            <span className="text-xs font-normal text-slate-500">ตู้</span>
+            <span className="text-[11px] font-normal text-slate-500">ตู้</span>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>คืนตู้เรียบร้อย</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "คืนตู้" ? "ALL" : "คืนตู้")}
+          className={`text-left bg-white rounded-xl border p-3 shadow-sm transition-all ${
+            filter === "คืนตู้"
+              ? "border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/40"
+              : "border-slate-200 hover:border-emerald-300"
+          }`}
+        >
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>✅ คืนตู้เรียบร้อย</span>
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold text-emerald-700 mt-1">
+          <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
             {stats.returned}{" "}
-            <span className="text-xs font-normal text-slate-500">ตู้</span>
+            <span className="text-[11px] font-normal text-slate-500">ตู้</span>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>พขร. ว่างพร้อมรับงาน</span>
-            <UserCheck className="h-4 w-4 text-cyan-700" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter("ALL")}
+          className="text-left bg-white rounded-xl border border-slate-200 hover:border-cyan-300 p-3 shadow-sm transition-all"
+        >
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>👤 พขร. ว่างพร้อมรับงาน</span>
+            <UserCheck className="h-3.5 w-3.5 text-cyan-700" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
+          <div className="text-xl font-extrabold text-slate-900 mt-0.5">
             {stats.availableDrivers}{" "}
-            <span className="text-xs font-normal text-slate-500">
+            <span className="text-[11px] font-normal text-slate-500">
               / {state.masters.drivers.length} คน
             </span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Live Driver Incident Alerts Banner */}
@@ -422,8 +455,8 @@ export default function DispatchSchedulePage() {
         </div>
       )}
 
-      {/* Search & Filter */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      {/* Search & Clean 4-Tab Filter */}
+      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -431,26 +464,23 @@ export default function DispatchSchedulePage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ค้นหาเลขบุ๊กกิ้ง, ลูกค้า, เบอร์ตู้, คนขับ หรือทะเบียนรถ..."
-            className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+            className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
           />
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
           {(
             [
-              ["ALL", "ทั้งหมด"],
-              ["UNASSIGNED", "รอจ่ายคนขับ"],
-              ["รอบรรจุ", "รอบรรจุ"],
-              ["รับตู้แล้ว", "รับตู้แล้ว"],
-              ["ถึงหน้างาน", "ถึงหน้างาน"],
-              ["กำลังวิ่ง", "กำลังวิ่ง"],
-              ["คืนตู้", "คืนตู้แล้ว"],
+              ["ALL", `ทั้งหมด (${allRows.length})`],
+              ["UNASSIGNED", `รอจ่ายรถ (${stats.unassigned})`],
+              ["IN_TRANSIT", `กำลังวิ่ง (${stats.inTransit})`],
+              ["คืนตู้", `คืนตู้แล้ว (${stats.returned})`],
             ] as const
           ).map(([val, label]) => (
             <button
               key={val}
               type="button"
               onClick={() => setFilter(val)}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
                 filter === val
                   ? "bg-[#195c72] text-white border-[#195c72]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -459,18 +489,6 @@ export default function DispatchSchedulePage() {
               {label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => setCompactMode((v) => !v)}
-            className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-              compactMode
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
-            }`}
-            title="สลับความกระชับของตารางจัดคิว"
-          >
-            {compactMode ? "โหมดตารางกระชับ" : "โหมดปกติ"}
-          </button>
         </div>
       </div>
 
@@ -508,7 +526,16 @@ export default function DispatchSchedulePage() {
                     booking.jobType === "Import" ? "Free Time" : "Cut-off";
 
                   return (
-                    <tr key={trip.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={trip.id}
+                      className={`transition-colors ${
+                        !trip.driver
+                          ? "bg-rose-50/35 hover:bg-rose-50/70"
+                          : trip.stage === "คืนตู้"
+                          ? "bg-emerald-50/20 hover:bg-emerald-50/40"
+                          : "hover:bg-slate-50/70"
+                      }`}
+                    >
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <Link
@@ -549,12 +576,20 @@ export default function DispatchSchedulePage() {
                         <div className="font-semibold text-slate-900">
                           {trip.number || "(ยังไม่ระบุเบอร์ตู้)"}
                         </div>
-                        <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-                          <span>{trip.size}</span>
+                        <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span>{booking.containerSize || trip.size}</span>
                           {booking.temperature && (
                             <span className="inline-flex items-center gap-0.5 text-sky-700 font-semibold">
                               <Snowflake className="h-3 w-3" />
                               {booking.temperature}°C
+                              {booking.ventilationValue
+                                ? ` · Vent ${booking.ventilationValue}${booking.ventilationUnit || "%"}`
+                                : ""}
+                            </span>
+                          )}
+                          {booking.needGenset && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">
+                              Genset
                             </span>
                           )}
                         </div>
