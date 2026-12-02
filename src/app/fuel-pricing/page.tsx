@@ -1047,9 +1047,9 @@ export default function FuelAndPricingPage() {
                           setLightKm(oneWayKm);
                           setRouteLabel(`${originPt.name} ⇄ ${destPt.name}`);
                         }}
-                        className="w-full py-2.5 px-3 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white font-bold text-xs shadow-sm"
+                        className="w-full h-10 px-3 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white font-bold text-xs shadow-sm whitespace-nowrap truncate"
                       >
-                        ดึงระยะ {oneWayKm} กม./เที่ยว (ไป-กลับ {oneWayKm * 2} กม.)
+                        ดึงระยะ {oneWayKm} กม. (ไป-กลับ {oneWayKm * 2})
                       </button>
                     </div>
                   </div>

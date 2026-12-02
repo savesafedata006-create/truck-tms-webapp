@@ -149,6 +149,7 @@ html[data-font="xlarge"] {
   input,
   select,
   textarea {
+    max-width: 100%;
     transition: border-color 0.12s ease, background-color 0.12s ease;
   }
 
@@ -753,10 +754,16 @@ body {
     font-size: 16px !important;
   }
 
-  /* Comfortable tap height for main form fields on phones (skip tiny inline table inputs) */
+  /* Comfortable tap height for main form fields & buttons on phones */
   main form input:not([type="checkbox"]):not([type="radio"]),
   main form select {
     min-height: 42px;
+  }
+
+  main button:not(.tms-btn-compact),
+  main a[href].rounded-lg,
+  main a[href].rounded-xl {
+    min-height: 36px;
   }
 
   main table th,

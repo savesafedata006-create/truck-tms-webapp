@@ -862,7 +862,7 @@ export default function MyPortalPage() {
 
         {/* Employee Switcher — Only for Admin / HR to inspect staff */}
         {canApprove && (
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 w-full sm:w-auto">
           <label className="text-xs font-semibold text-slate-500 whitespace-nowrap">
             ดูแทนพนักงาน (HR/Admin):
           </label>
@@ -870,7 +870,7 @@ export default function MyPortalPage() {
             aria-label="เลือกรหัสพนักงาน"
             value={currentUser.employeeCode}
             onChange={(e) => setSelectedEmpCode(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
           >
             {officeStaff.map((u) => (
               <option key={u.id} value={u.employeeCode}>
