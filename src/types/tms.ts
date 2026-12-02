@@ -451,6 +451,7 @@ export interface RealtimeAlert {
   message: string;
   href?: string;
   read?: boolean;
+  targetRoles?: DepartmentRole[];
 }
 
 export interface TMSState {

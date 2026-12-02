@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -31,8 +31,17 @@ import {
   Lock,
   Bell,
   AlertTriangle,
+  Search,
+  Sun,
+  Moon,
+  BookOpen,
+  Type,
+  Layers,
+  LogIn,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
+import { CommandPalette } from "./CommandPalette";
+import { PortalLoginModal } from "./PortalLoginModal";
 import { canAccessPath } from "@/lib/permissions";
 import {
   DEPARTMENT_ROLES,
@@ -68,7 +77,94 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useTMS();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
-  const unreadCount = alerts.filter((a) => !a.read).length;
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [startupMode, setStartupMode] = useState(false);
+  const [themeMode, setThemeMode] = useState<"light" | "warm" | "dark">("light");
+  const [fontMode, setFontMode] = useState<"normal" | "large" | "xlarge">("normal");
+
+  // Role-Aware Smart Alerts (Never disturb unrelated departments!)
+  const roleAlerts = alerts.filter(
+    (a) => !a.targetRoles || a.targetRoles.includes(activeRole)
+  );
+  const rolePopups = activePopups.filter(
+    (p) => !p.targetRoles || p.targetRoles.includes(activeRole)
+  );
+  const unreadCount = roleAlerts.filter((a) => !a.read).length;
+
+  // Load theme/font/startup preferences & bind Cmd+K / Ctrl+K shortcut
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const savedTheme = window.localStorage.getItem("tms-theme") as
+      | "light"
+      | "warm"
+      | "dark"
+      | null;
+    const savedFont = window.localStorage.getItem("tms-font") as
+      | "normal"
+      | "large"
+      | "xlarge"
+      | null;
+    const savedStartup = window.localStorage.getItem("tms-startup-mode");
+    if (savedTheme) {
+      setThemeMode(savedTheme);
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+    if (savedFont) {
+      setFontMode(savedFont);
+      document.documentElement.setAttribute("data-font", savedFont);
+    }
+    if (savedStartup === "1") setStartupMode(true);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const cycleTheme = () => {
+    const order: Array<"light" | "warm" | "dark"> = ["light", "warm", "dark"];
+    const next = order[(order.indexOf(themeMode) + 1) % order.length];
+    setThemeMode(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      window.localStorage.setItem("tms-theme", next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const cycleFont = () => {
+    const order: Array<"normal" | "large" | "xlarge"> = [
+      "normal",
+      "large",
+      "xlarge",
+    ];
+    const next = order[(order.indexOf(fontMode) + 1) % order.length];
+    setFontMode(next);
+    document.documentElement.setAttribute("data-font", next);
+    try {
+      window.localStorage.setItem("tms-font", next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleStartupMode = () => {
+    setStartupMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("tms-startup-mode", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const roleKeys = Object.keys(DEPARTMENT_ROLES) as DepartmentRole[];
 
@@ -212,11 +308,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
+  const STARTUP_CORE_PATHS = new Set([
+    "/",
+    "/bookings/new",
+    "/dispatch",
+    "/driver",
+    "/accounting",
+    "/payroll",
+    "/sales",
+    "/fuel-pricing",
+    "/masters/drivers",
+    "/it",
+  ]);
+
   const visibleGroups = departmentGroups
     .map((g) => ({
       ...g,
       items: g.items.filter(
-        (i) => !i.roles || i.roles.includes(activeRole)
+        (i) =>
+          (!i.roles || i.roles.includes(activeRole)) &&
+          (!startupMode || STARTUP_CORE_PATHS.has(i.href))
       ),
     }))
     .filter((g) => g.items.length > 0);
@@ -354,6 +465,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-3 border-t border-slate-800/80 space-y-2">
+          <button
+            type="button"
+            onClick={toggleStartupMode}
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              startupMode
+                ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/30"
+                : "bg-slate-900/60 text-slate-300 hover:bg-slate-800"
+            }`}
+            title="สลับระหว่างโหมดบริษัทเริ่มต้น (10 เมนูหลัก) กับโหมดเต็มระบบ"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5" />
+              {startupMode ? "โหมดเริ่มต้น (10 เมนู)" : "โหมดเต็มระบบ"}
+            </span>
+            <span className="text-[10px] opacity-80">สลับ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLoginOpen(true)}
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold border border-cyan-400/20 transition-colors"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            หน้าล็อกอิน 8 แผนก
+          </button>
+
           <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-900/60 text-xs">
             <span className="flex items-center gap-1.5 text-slate-300">
               {mode === "supabase" ? (
@@ -405,7 +542,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ระบบบริหารและติดตามงานขนส่งตู้คอนเทนเนอร์
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Global Search Cmd+K Button */}
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-600"
+              title="ค้นหาด่วน (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">ค้นหา</span>
+              <span className="hidden md:inline font-mono text-[10px] px-1 rounded bg-white border border-slate-200 text-slate-500">
+                Ctrl+K
+              </span>
+            </button>
+
+            {/* 3 Eye-Care Themes Switcher */}
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700"
+              title="สลับโหมดถนอมสายตา (สว่าง / กระดาษอุ่น / กะดึก)"
+            >
+              {themeMode === "light" ? (
+                <Sun className="h-3.5 w-3.5 text-amber-500" />
+              ) : themeMode === "warm" ? (
+                <BookOpen className="h-3.5 w-3.5 text-amber-700" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-cyan-400" />
+              )}
+              <span className="hidden xl:inline text-[11px] font-medium">
+                {themeMode === "light"
+                  ? "สว่าง"
+                  : themeMode === "warm"
+                  ? "กระดาษอุ่น"
+                  : "กะดึก"}
+              </span>
+            </button>
+
+            {/* 3 Font Sizes Switcher */}
+            <button
+              type="button"
+              onClick={cycleFont}
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+              title="ปรับขนาดตัวอักษร (ปกติ / ใหญ่ / ใหญ่พิเศษ)"
+            >
+              <Type className="h-3.5 w-3.5 text-slate-500" />
+              <span className="text-[11px]">
+                {fontMode === "normal" ? "ก" : fontMode === "large" ? "ก+" : "ก++"}
+              </span>
+            </button>
+
             {/* 8-Department Role Switcher */}
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
               <Shield className="h-3.5 w-3.5 text-[#195c72] shrink-0" />
@@ -459,7 +646,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-900">
-                      ศูนย์แจ้งเตือนเรียลไทม์ ({alerts.length})
+                      แจ้งเตือนแผนกฉัน ({roleAlerts.length})
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -487,12 +674,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </div>
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                    {alerts.length === 0 ? (
+                    {roleAlerts.length === 0 ? (
                       <div className="p-6 text-center text-xs text-slate-400">
-                        ยังไม่มีการแจ้งเตือนใหม่ — เมื่อ พขร. อัปเดตงานหรือแจ้งปัญหา จะเด้งแจ้งที่นี่ทันที
+                        ยังไม่มีการแจ้งเตือนสำหรับแผนกนี้ — ระบบกรองแจ้งเตือนแยกเฉพาะแผนกไม่กวนข้ามฝ่าย
                       </div>
                     ) : (
-                      alerts.map((al) => (
+                      roleAlerts.map((al) => (
                         <Link
                           key={al.id}
                           href={al.href || "/dispatch"}
@@ -566,10 +753,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Real-Time Top-Right Popup Notification Stack */}
-      {activePopups.length > 0 && (
+      {/* Real-Time Top-Right Popup Notification Stack (Role-Aware) */}
+      {rolePopups.length > 0 && (
         <div className="no-print fixed top-16 right-4 z-50 w-80 sm:w-96 space-y-2.5 pointer-events-none">
-          {activePopups.map((pop) => {
+          {rolePopups.map((pop) => {
             const isUrgent = pop.level === "urgent";
             const isSuccess = pop.level === "success";
             return (
@@ -641,6 +828,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       )}
+
+      {/* Command Palette (Ctrl+K) & Portal Login Modal */}
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <PortalLoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
 
       {/* Toast Notification */}
       {toast && (

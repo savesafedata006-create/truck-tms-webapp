@@ -4,17 +4,84 @@
   --font-sans: var(--font-noto-thai), "Noto Sans Thai", system-ui, Tahoma, sans-serif;
 }
 
+html[data-font="large"] {
+  font-size: 17px;
+}
+
+html[data-font="xlarge"] {
+  font-size: 18.5px;
+}
+
 body {
   background-color: #f1f5f9;
   color: #0f172a;
   font-family: var(--font-noto-thai), "Noto Sans Thai", system-ui, Tahoma, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Eye-Care Theme 2: Warm Paper (กระดาษอุ่น ลดแสงสีฟ้า) */
+html[data-theme="warm"] body,
+html[data-theme="warm"] .bg-slate-100 {
+  background-color: #f3ede0 !important;
+  color: #292524 !important;
+}
+html[data-theme="warm"] .bg-white {
+  background-color: #fcfaf4 !important;
+}
+html[data-theme="warm"] .bg-slate-50 {
+  background-color: #f6f1e6 !important;
+}
+html[data-theme="warm"] .border-slate-200 {
+  border-color: #e2d9c5 !important;
+}
+
+/* Eye-Care Theme 3: Night Shift Dark (โหมดกะดึก) */
+html[data-theme="dark"] body,
+html[data-theme="dark"] .bg-slate-100 {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .bg-white {
+  background-color: #111827 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-50\/70 {
+  background-color: #1e293b !important;
+}
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-300 {
+  border-color: #334155 !important;
+}
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
 }
 
 @media print {
   .no-print {
     display: none !important;
   }
-  body {
+  html,
+  body,
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100 {
     background: #ffffff !important;
     color: #000000 !important;
   }

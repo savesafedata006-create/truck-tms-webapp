@@ -597,6 +597,10 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         title: `🚛 อัปเดตสถานะงาน: ${stage}`,
         message: `${bookingId}${by ? ` โดย ${by}` : ""}`,
         href: stage === "คืนตู้" ? "/accounting" : "/dispatch",
+        targetRoles:
+          stage === "คืนตู้"
+            ? ["admin", "dispatch", "accounting"]
+            : ["admin", "dispatch"],
       });
     },
     [commit, showToast, pushAlert]
@@ -635,6 +639,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         title: `🚨 แจ้งปัญหาหน้างาน: ${incident.issueType}`,
         message: `${bookingId} · พขร. ${incident.reportedBy}: ${incident.detail}`,
         href: "/dispatch",
+        targetRoles: ["admin", "dispatch", "fleet_fuel"],
       });
     },
     [commit, showToast, pushAlert]
@@ -1383,6 +1388,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         title: `📷 พขร. ส่งรูปหลักฐาน: ${labels[slot]}`,
         message: `บุ๊กกิ้ง ${bookingId} แนบภาพปั๊มเวลา/GPS เข้าแฟ้มงานเรียบร้อยแล้ว`,
         href: "/accounting",
+        targetRoles: ["admin", "accounting", "dispatch"],
       });
     },
     [commit, showToast, pushAlert]
