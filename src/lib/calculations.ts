@@ -40,6 +40,55 @@ export function formatMoney(amount?: number): string {
   });
 }
 
+/**
+ * Convert numeric THB amount to official Thai Baht text
+ * e.g. 2302.10 -> "สองพันสามร้อยสองบาทสิบสตางค์", 7500 -> "เจ็ดพันห้าร้อยบาทถ้วน"
+ */
+export function numberToThaiBahtText(amount?: number): string {
+  const num = Number(amount || 0);
+  if (!Number.isFinite(num) || Math.abs(num) < 0.005) return "ศูนย์บาทถ้วน";
+  const isNeg = num < 0;
+  const totalSatang = Math.round(Math.abs(num) * 100);
+  const baht = Math.floor(totalSatang / 100);
+  const satang = totalSatang % 100;
+
+  const digits = ["", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const positions = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"];
+
+  const readInt = (n: number): string => {
+    if (n === 0) return "";
+    if (n >= 1_000_000) {
+      return readInt(Math.floor(n / 1_000_000)) + "ล้าน" + readInt(n % 1_000_000);
+    }
+    const str = String(n);
+    let out = "";
+    for (let i = 0; i < str.length; i++) {
+      const d = Number(str[i]);
+      const pos = str.length - 1 - i;
+      if (d === 0) continue;
+      if (pos === 0 && d === 1 && str.length > 1) {
+        out += "เอ็ด";
+      } else if (pos === 1 && d === 2) {
+        out += "ยี่สิบ";
+      } else if (pos === 1 && d === 1) {
+        out += "สิบ";
+      } else {
+        out += digits[d] + positions[pos];
+      }
+    }
+    return out;
+  };
+
+  let result = "";
+  if (baht > 0) result += readInt(baht) + "บาท";
+  if (satang === 0) {
+    result += "ถ้วน";
+  } else {
+    result += readInt(satang) + "สตางค์";
+  }
+  return (isNeg ? "ลบ" : "") + result;
+}
+
 export function generateId(): string {
   if (typeof globalThis !== "undefined" && globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID();

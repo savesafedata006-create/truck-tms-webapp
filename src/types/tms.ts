@@ -170,9 +170,12 @@ export interface StatusHistoryEntry {
 }
 
 export type ExpenseType =
+  | "ค่า Gate Charge"
+  | "ค่า Lift on-off"
+  | "ค่าชั่งตู้หนัก"
+  | "ค่าผ่านท่า"
   | "ค่ารับตู้"
   | "ค่าคืนตู้"
-  | "ค่าผ่านท่า"
   | "ค่าทางด่วน"
   | "อื่น ๆ";
 
@@ -778,9 +781,12 @@ export const CONTAINER_SIZES = [
 ];
 
 export const EXPENSE_TYPES: ExpenseType[] = [
+  "ค่า Gate Charge",
+  "ค่า Lift on-off",
+  "ค่าชั่งตู้หนัก",
+  "ค่าผ่านท่า",
   "ค่ารับตู้",
   "ค่าคืนตู้",
-  "ค่าผ่านท่า",
   "ค่าทางด่วน",
   "อื่น ๆ",
 ];

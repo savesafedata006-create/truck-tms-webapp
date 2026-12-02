@@ -27,7 +27,12 @@ import {
   type SalesLead,
   type SalesStage,
 } from "@/types/tms";
-import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
+import {
+  formatMoney,
+  formatThaiDate,
+  numberToThaiBahtText,
+  todayISO,
+} from "@/lib/calculations";
 
 const EMPTY_FORM = {
   companyName: "",
@@ -803,81 +808,102 @@ export default function SalesPipelinePage() {
                     </div>
                   )}
                   <div className="text-[11px] text-slate-500">
-                    {state.companyProfile?.taxId ? `เลขผู้เสียภาษี: ${state.companyProfile.taxId}` : ""}
-                    {state.companyProfile?.phone ? ` · โทร: ${state.companyProfile.phone}` : ""}
+                    {state.companyProfile?.taxId ? `ID Tax: ${state.companyProfile.taxId}` : ""}
+                    {state.companyProfile?.phone ? ` · Tel: ${state.companyProfile.phone}` : ""}
                   </div>
-                  <h2 className="text-2xl font-bold mt-1">ใบเสนอราคาค่าขนส่ง (QUOTATION)</h2>
+                  <h2 className="text-xl font-bold mt-1">
+                    QUOTATION / ใบเสนอราคา
+                  </h2>
                 </div>
                 <div className="text-right text-xs">
-                  <div className="font-bold text-sm">{quotePreview.quoteNo}</div>
-                  <div>วันที่: {formatThaiDate(quotePreview.createdAt)}</div>
-                  <div>ยืนราคา: 30 วัน</div>
+                  <div className="font-bold text-sm">Ref No: {quotePreview.quoteNo}</div>
+                  <div>Quotation Date: {formatThaiDate(quotePreview.createdAt)}</div>
+                  <div>Valid Period: 30 Days</div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4 text-xs border border-slate-300 rounded-lg p-3">
                 <div>
-                  <div><strong>เรียน:</strong> {quotePreview.companyName}</div>
-                  <div><strong>ผู้ติดต่อ:</strong> {quotePreview.contactPerson || "—"}</div>
-                  <div><strong>โทร:</strong> {quotePreview.phone || "—"}</div>
+                  <div><strong>Customer / ลูกค้า:</strong> {quotePreview.companyName}</div>
+                  <div><strong>Attention / ผู้ติดต่อ:</strong> {quotePreview.contactPerson || "—"}</div>
+                  <div><strong>Tel / โทร:</strong> {quotePreview.phone || "—"}</div>
                 </div>
                 <div>
-                  <div><strong>ประเภทงาน:</strong> {quotePreview.jobType}</div>
-                  <div><strong>เครดิตเทอม:</strong> {quotePreview.creditTermDays ?? 30} วัน</div>
-                  <div><strong>ผู้เสนอราคา:</strong> {quotePreview.ownerName || "ฝ่ายขาย"}</div>
+                  <div><strong>Job Type / ประเภทงาน:</strong> {quotePreview.jobType}</div>
+                  <div><strong>Credit Terms / เครดิต:</strong> {quotePreview.creditTermDays ? `${quotePreview.creditTermDays} Days` : "Cash"}</div>
+                  <div><strong>Issue By / ผู้เสนอราคา:</strong> {quotePreview.ownerName || "Marketing / Sales"}</div>
                 </div>
               </div>
 
-              <table className="w-full border-collapse border border-slate-800 text-xs">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-800">
-                    <th className="p-2 text-left border-r border-slate-400">รายการขนส่ง & เส้นทาง</th>
-                    <th className="p-2 text-center border-r border-slate-400 w-28">ประเภทตู้</th>
-                    <th className="p-2 text-right w-36">อัตราค่าขนส่ง (บาท/ตู้)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="p-3 border-r border-slate-400">
-                      <div className="font-semibold">
-                        ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
-                      </div>
-                      <div className="text-slate-600 mt-1">
-                        เส้นทาง:{" "}
-                        {[
-                          quotePreview.pickupYard,
-                          quotePreview.loadingPlace,
-                          quotePreview.returnYard,
-                        ]
-                          .filter(Boolean)
-                          .join(" → ") || "ตามตกลง"}
-                      </div>
-                    </td>
-                    <td className="p-3 text-center border-r border-slate-400">
-                      {quotePreview.containerSpec || "40'"}
-                    </td>
-                    <td className="p-3 text-right font-bold text-sm">
-                      ฿{formatMoney(quotePreview.quotedRate)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div className="space-y-3">
+                <div className="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded">
+                  THAILAND LOCAL CHARGE / ค่าบริการขนส่งในประเทศไทย
+                </div>
+                <table className="w-full border-collapse border border-slate-800 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-800">
+                      <th className="p-2 text-center border-r border-slate-400 w-16">Item</th>
+                      <th className="p-2 text-left border-r border-slate-400">Detail / รายละเอียดเส้นทาง</th>
+                      <th className="p-2 text-center border-r border-slate-400 w-24">Size Cont.</th>
+                      <th className="p-2 text-center border-r border-slate-400 w-20">Unit</th>
+                      <th className="p-2 text-right w-32">Total THB</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="p-3 text-center font-mono border-r border-slate-400">TLC-1</td>
+                      <td className="p-3 border-r border-slate-400">
+                        <div className="font-semibold">
+                          ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
+                        </div>
+                        <div className="text-slate-600 mt-0.5">
+                          เส้นทาง:{" "}
+                          {[
+                            quotePreview.pickupYard,
+                            quotePreview.loadingPlace,
+                            quotePreview.returnYard,
+                          ]
+                            .filter(Boolean)
+                            .join(" → ") || "ตามตกลง"}
+                        </div>
+                      </td>
+                      <td className="p-3 text-center border-r border-slate-400">
+                        {quotePreview.containerSpec || "40'"}
+                      </td>
+                      <td className="p-3 text-center border-r border-slate-400">ต่อตู้</td>
+                      <td className="p-3 text-right font-bold text-sm">
+                        ฿{formatMoney(quotePreview.quotedRate)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className="border border-slate-800 rounded px-3 py-1.5 text-center text-xs font-bold bg-slate-50">
+                  # {numberToThaiBahtText(quotePreview.quotedRate)} #
+                </div>
+              </div>
 
               <div className="text-xs border border-slate-300 rounded-lg p-3 space-y-1">
-                <div className="font-bold">เงื่อนไขการให้บริการและภาษี:</div>
+                <div className="font-bold">Term & Condition / เงื่อนไขการให้บริการและภาษี:</div>
                 <div>• ค่าขนส่งในประเทศได้รับยกเว้นภาษีมูลค่าเพิ่ม (VAT 0%) และหักภาษี ณ ที่จ่าย 1% (50 ทวิ)</div>
-                <div>• ค่าผ่านท่า, ค่ายกตู้, ค่าคืนตู้ และค่าใช้จ่ายหน้าท่าเรือ เรียกเก็บตามใบเสร็จตัวจริงแยกต่างหาก</div>
+                <div>• ราคานี้ไม่รวม Local Charge สายเรือ และค่าสำรองจ่ายหน้าท่าเรือ (Gate Charge, Lift on-off, ค่าชั่งตู้หนัก, ค่าผ่านท่า) ซึ่งเรียกเก็บตามใบเสร็จตัวจริงแยกต่างหาก</div>
                 {quotePreview.note && <div>• หมายเหตุเพิ่มเติม: {quotePreview.note}</div>}
               </div>
 
-              <div className="grid grid-cols-2 gap-12 pt-10 text-center text-xs">
+              <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs">
                 <div>
                   <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  ผู้เสนอราคา ({quotePreview.ownerName || "ฝ่ายขาย"})
+                  <div className="font-semibold">Confirmed By / ยืนยันโดย</div>
+                  <div className="text-[10px] text-slate-500">{quotePreview.companyName}</div>
                 </div>
                 <div>
                   <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  ผู้อนุมัติสั่งจ้าง ({quotePreview.companyName})
+                  <div className="font-semibold">Prepare By / ผู้เสนอราคา</div>
+                  <div className="text-[10px] text-slate-500">{quotePreview.ownerName || "Sales Team"}</div>
+                </div>
+                <div>
+                  <div className="border-b border-slate-400 h-10 mb-1.5" />
+                  <div className="font-semibold">Authorized / ผู้อนุมัติ</div>
+                  <div className="text-[10px] text-slate-500">{state.companyProfile?.name || "Truck TMS Pro"}</div>
                 </div>
               </div>
             </div>

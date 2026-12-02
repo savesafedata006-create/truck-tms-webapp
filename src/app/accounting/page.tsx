@@ -36,6 +36,7 @@ import {
   formatMoney,
   formatRoute,
   formatThaiDate,
+  numberToThaiBahtText,
   todayISO,
 } from "@/lib/calculations";
 
@@ -74,7 +75,9 @@ export default function AccountingVaultPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobBillingStatus>("ALL");
   const [selectedBookingId, setSelectedBookingId] = useState<string>("");
   const [showBillingPreview, setShowBillingPreview] = useState(false);
-  const [printDocType, setPrintDocType] = useState<"BN" | "RC" | "WHT">("BN");
+  const [printDocType, setPrintDocType] = useState<
+    "IV" | "ADV" | "BN" | "RC" | "WHT"
+  >("IV");
 
   // Add Document Form
   const [showDocForm, setShowDocForm] = useState(false);
@@ -457,6 +460,28 @@ export default function AccountingVaultPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintDocType("IV");
+                      setShowBillingPreview(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    ใบแจ้งหนี้ (IV)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintDocType("ADV");
+                      setShowBillingPreview(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    สำรองจ่าย (ADV)
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1170,8 +1195,12 @@ export default function AccountingVaultPage() {
                     {state.companyProfile?.taxId ? `เลขผู้เสียภาษี: ${state.companyProfile.taxId}` : ""}
                     {state.companyProfile?.phone ? ` · โทร: ${state.companyProfile.phone}` : ""}
                   </div>
-                  <h2 className="text-2xl font-bold mt-1">
-                    {printDocType === "RC"
+                  <h2 className="text-xl font-bold mt-1">
+                    {printDocType === "IV"
+                      ? "ใบแจ้งหนี้ค่าขนส่ง (INVOICE)"
+                      : printDocType === "ADV"
+                      ? "สรุปค่าใช้จ่ายทางเรือ / สำรองจ่าย (ADVANCE PAYMENT)"
+                      : printDocType === "RC"
                       ? "ใบเสร็จรับเงิน (RECEIPT)"
                       : printDocType === "WHT"
                       ? "หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ — 1%)"
@@ -1181,7 +1210,11 @@ export default function AccountingVaultPage() {
                 <div className="text-right">
                   <div className="font-bold text-sm">
                     เลขที่:{" "}
-                    {printDocType === "RC"
+                    {printDocType === "IV"
+                      ? `IV-${activeBooking.id}`
+                      : printDocType === "ADV"
+                      ? `ADV-${activeBooking.id}`
+                      : printDocType === "RC"
                       ? `RC-${activeBooking.id}`
                       : printDocType === "WHT"
                       ? `WHT-${activeBooking.id}`
@@ -1220,53 +1253,84 @@ export default function AccountingVaultPage() {
                 );
               })()}
 
-              {/* Table 1: Freight (Exempt VAT, WHT 1%) */}
-              <div>
-                <div className="font-bold mb-1.5">
-                  ส่วนที่ 1: ค่าบริการขนส่งตู้คอนเทนเนอร์ (ยกเว้น VAT 0% • หัก ณ ที่จ่าย 1%)
-                </div>
-                <table className="w-full border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 border-b border-slate-800">
-                      <th className="p-2 text-left border-r border-slate-400">เบอร์ตู้ / เส้นทาง</th>
-                      <th className="p-2 text-center border-r border-slate-400 w-24">ขนาด</th>
-                      <th className="p-2 text-right w-32">จำนวนเงิน (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-300">
-                    {activeBooking.containers.length > 0 ? (
-                      activeBooking.containers.map((c, idx) => (
-                        <tr key={c.id}>
-                          <td className="p-2 border-r border-slate-400">
-                            {c.number || `ตู้ที่ ${idx + 1}`} · {formatRoute(activeBooking)}
+              {/* Table 1: 10-Column Freight Table (Hidden in ADV-only mode) */}
+              {printDocType !== "ADV" && (
+                <div>
+                  <div className="font-bold mb-1.5">
+                    ส่วนที่ 1: ค่าบริการขนส่งตู้คอนเทนเนอร์ (ยกเว้น VAT 0% • หัก ณ ที่จ่าย 1%)
+                  </div>
+                  <table className="w-full border-collapse border border-slate-800 text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-800">
+                        <th className="p-1.5 text-center border-r border-slate-400">NO.</th>
+                        <th className="p-1.5 text-left border-r border-slate-400">BOOKING NO.</th>
+                        <th className="p-1.5 text-center border-r border-slate-400">วันที่บรรจุ</th>
+                        <th className="p-1.5 text-left border-r border-slate-400">สถานที่บรรจุ</th>
+                        <th className="p-1.5 text-left border-r border-slate-400">อำเภอ/จังหวัด</th>
+                        <th className="p-1.5 text-center border-r border-slate-400">Size/Type</th>
+                        <th className="p-1.5 text-center border-r border-slate-400">ทะเบียนรถ</th>
+                        <th className="p-1.5 text-left border-r border-slate-400">เลขตู้</th>
+                        <th className="p-1.5 text-center border-r border-slate-400">สถานะ</th>
+                        <th className="p-1.5 text-right">จำนวนเงิน</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-300">
+                      {activeBooking.containers.length > 0 ? (
+                        activeBooking.containers.map((c, idx) => (
+                          <tr key={c.id}>
+                            <td className="p-1.5 text-center border-r border-slate-400">{idx + 1}</td>
+                            <td className="p-1.5 font-mono border-r border-slate-400">
+                              {activeBooking.refDocNo || activeBooking.id}
+                            </td>
+                            <td className="p-1.5 text-center border-r border-slate-400">
+                              {formatThaiDate(c.pickup?.slice(0, 10) || activeBooking.plannedPickup)}
+                            </td>
+                            <td className="p-1.5 border-r border-slate-400">
+                              {c.loading || formatRoute(activeBooking)}
+                            </td>
+                            <td className="p-1.5 border-r border-slate-400">
+                              {[c.district, c.province].filter(Boolean).join("/") || "—"}
+                            </td>
+                            <td className="p-1.5 text-center border-r border-slate-400">
+                              {c.size}
+                            </td>
+                            <td className="p-1.5 text-center border-r border-slate-400">
+                              {c.tractor || "—"}
+                            </td>
+                            <td className="p-1.5 font-mono border-r border-slate-400">
+                              {c.number || `ตู้ที่ ${idx + 1}`}
+                            </td>
+                            <td className="p-1.5 text-center border-r border-slate-400">
+                              {c.stage}
+                            </td>
+                            <td className="p-1.5 text-right font-semibold">
+                              {formatMoney(
+                                calculateTripCost(c.cost, activeBooking.freightRate, {
+                                  isSubcontract: c.isSubcontract,
+                                  subcontractCost: c.subcontractCost,
+                                }).freightRevenue
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td className="p-1.5 text-center border-r border-slate-400">1</td>
+                          <td className="p-1.5 font-mono border-r border-slate-400" colSpan={8}>
+                            ค่าขนส่ง ({activeBooking.quantity} ตู้) · {formatRoute(activeBooking)}
                           </td>
-                          <td className="p-2 text-center border-r border-slate-400">
-                            {c.size}
-                          </td>
-                          <td className="p-2 text-right font-semibold">
-                            {formatMoney(
-                              calculateTripCost(c.cost, activeBooking.freightRate).revenue
-                            )}
+                          <td className="p-1.5 text-right font-semibold">
+                            {formatMoney(bookingSummary.freight)}
                           </td>
                         </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td className="p-2 border-r border-slate-400">
-                          ค่าขนส่ง ({activeBooking.quantity} ตู้) · {formatRoute(activeBooking)}
-                        </td>
-                        <td className="p-2 text-center border-r border-slate-400">—</td>
-                        <td className="p-2 text-right font-semibold">
-                          {formatMoney(bookingSummary.freight)}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* Table 2: Extra Services / Waiting Fee (VAT 7%, WHT 3%) */}
-              {bookingSummary.serviceFee > 0 && (
+              {printDocType !== "ADV" && bookingSummary.serviceFee > 0 && (
                 <div>
                   <div className="font-bold mb-1.5">
                     ส่วนที่ 2: ค่ารอคอย / ค่าค้างคืน / ค่าบริการเสริม (รวม VAT 7% • หัก ณ ที่จ่าย 3%)
@@ -1326,6 +1390,17 @@ export default function AccountingVaultPage() {
                   </table>
                 </div>
               )}
+
+              {/* Thai Baht-Text Official Box */}
+              <div className="border border-slate-800 rounded-lg px-4 py-2 text-center font-bold text-slate-900 bg-slate-50">
+                #{" "}
+                {numberToThaiBahtText(
+                  printDocType === "ADV"
+                    ? bookingSummary.totalReimburse
+                    : bookingSummary.netReceivable
+                )}{" "}
+                #
+              </div>
 
               {/* Bank Transfer Info + Totals */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">

@@ -77,3 +77,12 @@
 5. **Split-Pane Sticky (`accounting`, `fuel-pricing`):** ใส่ `lg:sticky lg:top-20` ที่คอลัมน์สรุปกำไรสด (`fuel-pricing`) และรายการงานด้านซ้าย (`accounting`)
 6. **หลัก Enterprise TMS (Flexport / Samsara / Linear):** เน้นป้ายสีสดเฉพาะ **Exception / งานด่วน / งานเลย Cut-off** ส่วนสถานะปกติให้ใช้โทนเบา (จุดสี + ข้อความ) เพื่อลดอาการ "สายรุ้งลายตา" และใส่ `tms-kpi-value` บนตัวเลข KPI ทุกใบเพื่อให้เลขตรงแนวคอลัมน์
 
+---
+
+## 6. กฎความลื่นสำหรับคอมออฟฟิศสเปกไม่แรง (Low-Spec PC Guardrails)
+
+- **งด `backdrop-filter: blur()` บนแถบเลื่อนหรือการ์ดจำนวนมาก** — ใช้พื้นทึบหรือกึ่งทึบ (`rgba(15,23,42,0.94)`) แทน เพื่อไม่ให้ Intel HD / การ์ดจอออนบอร์ดกระตุกเวลาเลื่อนตาราง
+- **งด Animate `box-shadow`, `width`, `height`** — ใช้เฉพาะ `opacity`, `transform`, `background-color`, `border-color` ที่เวลาสั้น `100–180ms`
+- **ใช้เงาชั้นเดียวบางๆ (`--tms-shadow-sm`) และขอบบาง `1px`** — หน้าจอสะอาด สบายตาแบบงานฝีมือมนุษย์ และกินแรม/GPU ต่ำที่สุด
+
+
