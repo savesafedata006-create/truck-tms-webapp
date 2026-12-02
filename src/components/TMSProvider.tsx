@@ -1149,13 +1149,70 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
       lead: Omit<SalesLead, "id" | "quoteNo" | "createdAt">,
       existingId?: string
     ) => {
+      let autoCreatedCustomer = false;
       commit((prev) => {
         const list = prev.salesLeads || [];
+        const customers = prev.masters.customers || [];
+        const cleanCompany = lead.companyName.trim();
+        const customerExists =
+          !cleanCompany ||
+          customers.some(
+            (c) => c.name.trim().toLowerCase() === cleanCompany.toLowerCase()
+          );
+
+        let nextCustomers = customers;
+        let nextAuditLogs = prev.auditLogs || [];
+        let assignedCustomerCode = lead.customerCode;
+
+        if (!customerExists) {
+          autoCreatedCustomer = true;
+          const maxCusNum = customers.reduce((max, c) => {
+            const m = (c.customerCode || "").match(/(\d+)$/);
+            const n = m ? Number(m[1]) : 0;
+            return n > max ? n : max;
+          }, customers.length);
+          assignedCustomerCode = `CUS-${String(maxCusNum + 1).padStart(3, "0")}`;
+          const newCustomer: MasterEntry = {
+            id: `C-${generateId().slice(0, 6)}`,
+            customerCode: assignedCustomerCode,
+            name: cleanCompany,
+            contactPerson: lead.contactPerson || undefined,
+            phone: lead.phone || undefined,
+            taxId: lead.customerTaxId || undefined,
+            creditTermDays: lead.creditTermDays ?? 30,
+            customerGrade: "B",
+            receiptName: cleanCompany,
+            note: `สร้างอัตโนมัติจากฝ่ายขาย (${lead.ownerName || "Sales"})`,
+          };
+          nextCustomers = [newCustomer, ...customers];
+          nextAuditLogs = [
+            {
+              id: `LOG-${generateId().slice(0, 6)}`,
+              timestamp: new Date().toISOString(),
+              entityType: "customers" as const,
+              entityId: newCustomer.id,
+              entityName: cleanCompany,
+              action: "CREATE" as const,
+              summary: `เพิ่มลูกค้าใหม่อัตโนมัติจากหน้าฝ่ายขาย (${assignedCustomerCode})`,
+            },
+            ...nextAuditLogs,
+          ].slice(0, 120);
+        }
+
         if (existingId) {
           return {
             ...prev,
+            masters: { ...prev.masters, customers: nextCustomers },
+            auditLogs: nextAuditLogs,
             salesLeads: list.map((item) =>
-              item.id === existingId ? { ...item, ...lead } : item
+              item.id === existingId
+                ? {
+                    ...item,
+                    ...lead,
+                    customerCode: assignedCustomerCode || item.customerCode,
+                    revision: (item.revision || 0) + 1,
+                  }
+                : item
             ),
           };
         }
@@ -1163,16 +1220,25 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         const ym = todayISO().slice(0, 7).replace("-", "");
         const created: SalesLead = {
           ...lead,
+          customerCode: assignedCustomerCode,
           id: generateId(),
           quoteNo: `QT-${ym}-${String(nextNum).padStart(3, "0")}`,
           createdAt: new Date().toISOString(),
         };
         return {
           ...prev,
+          masters: { ...prev.masters, customers: nextCustomers },
+          auditLogs: nextAuditLogs,
           salesLeads: [created, ...list],
         };
       });
-      showToast(existingId ? "อัปเดตข้อมูลงานขายแล้ว" : "สร้างใบเสนอราคาใหม่แล้ว");
+      showToast(
+        existingId
+          ? "อัปเดตใบเสนอราคาแล้ว (เพิ่มรอบแก้ไข Rev.)"
+          : autoCreatedCustomer
+          ? "สร้างใบเสนอราคา & เพิ่มลูกค้าใหม่เข้าทะเบียนกลางอัตโนมัติแล้ว ✓"
+          : "สร้างใบเสนอราคาใหม่แล้ว"
+      );
     },
     [commit, showToast]
   );
