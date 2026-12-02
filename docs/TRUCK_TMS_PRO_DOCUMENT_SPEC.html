@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truck TMS Pro — คู่มือรายละเอียดเอกสาร A4 และฟิลด์ข้อมูลภายในระบบ (ฉบับตรวจรับหน้างาน)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 14mm 14mm 15mm 14mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body {
+      font-family: 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+      color: #0f172a;
+      background: #f1f5f9;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .doc {
+      max-width: 210mm;
+      margin: 16px auto;
+      background: #ffffff;
+      padding: 18mm 16mm;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.12);
+    }
+    @media print {
+      body { background: #ffffff; }
+      .doc { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+      .page-break { page-break-before: always; break-before: page; }
+      .keep { page-break-inside: avoid; break-inside: avoid; }
+    }
+    .cover-bar {
+      background: linear-gradient(135deg, #0b2533, #195c72);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .cover-bar h1 { font-size: 20px; font-weight: 800; line-height: 1.25; }
+    .cover-bar p { font-size: 11.5px; color: #bae6fd; margin-top: 6px; }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.2);
+      font-size: 10.5px;
+      color: #e2e8f0;
+    }
+    h2 {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #195c72;
+      border-bottom: 2px solid #195c72;
+      padding-bottom: 4px;
+      margin: 18px 0 10px;
+    }
+    h3 {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 12px 0 6px;
+    }
+    .doc-card {
+      border: 1.2px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+      background: #ffffff;
+    }
+    .doc-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 5px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #075985;
+    }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+    }
+    th {
+      background: #195c72;
+      color: #ffffff;
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1px solid #134758;
+    }
+    td {
+      padding: 5.5px 8px;
+      border: 1px solid #cbd5e1;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .box {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 1.2px solid #475569;
+      border-radius: 2px;
+      margin-right: 3px;
+      vertical-align: -1.5px;
+      background: #fff;
+    }
+    .chk { white-space: nowrap; font-size: 10px; color: #334155; font-weight: 600; }
+    ul.mini { list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #334155; }
+    ul.mini li::before { content: "• "; color: #195c72; font-weight: 800; }
+    .formula-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 11px;
+      color: #0c4a6e;
+      margin: 6px 0 10px;
+    }
+    .sign-box {
+      border: 1.2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      margin-top: 12px;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="cover-bar">
+    <h1>คู่มือรายละเอียดเอกสาร A4 &amp; ฟิลด์ข้อมูลภายในระบบ (Truck TMS Pro)</h1>
+    <p>เอกสารฉบับละเอียดสำหรับเปิดตรวจสอบทีละแบบฟอร์ม ทีละคอลัมน์ และทีละสูตรคำนวณ ร่วมกับฝ่ายขาย จัดรถ บัญชี และ HR เพื่อปรับให้ตรงหน้างาน 100%</p>
+    <div class="meta-row">
+      <span><strong>เว็บใช้งานจริง:</strong> https://truck-tms-webapp.vercel.app</span>
+      <span><strong>ขอบเขต:</strong> เอกสาร A4 ทั้ง 9 แบบ + ฟิลด์ข้อมูลหลัก 8 ตาราง + สูตรภาษีขนส่งไทย</span>
+    </div>
+  </div>
+
+  <!-- SECTION 1 -->
+  <h2>ส่วนที่ 1: รายละเอียดเอกสาร A4 &amp; ไฟล์ส่งออกทั้งหมดในระบบ (9 แบบ)</h2>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>1. ใบเสนอราคา 2 ภาษา ไทย–อังกฤษ (Quotation — QT)</strong> <span class="badge">/sales</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>เลขที่เอกสารอัตโนมัติ:</strong> <code>QT-YYYYMM-001</code> พร้อมเลขรอบแก้ไข <code>Rev.1 / Rev.2</code> และลายน้ำสีแดง <code>CANCELLED / ยกเลิก</code> เมื่อปิดดีลไม่ผ่าน</li>
+      <li><strong>ข้อมูลบนหัวกระดาษ:</strong> ชื่อบริษัท-ที่อยู่-Tax ID (ดึงจากตั้งค่ากลาง), ข้อมูลลูกค้า (รหัส <code>CUS-00x</code>, Tax ID, ผู้ติดต่อ, เบอร์โทร, เครดิตเทอม), วันที่ออก, วันหมดอายุใบเสนอราคา</li>
+      <li><strong>ตารางรายการ:</strong> รองรับหลายบรรทัด (<code>Line Items</code>: รหัสบริการ, รายละเอียดเส้นทาง/สเปกตู้, หน่วย, จำนวน, ราคา/หน่วย, รวมเงิน) + แสดงตัวอักษรภาษาไทย</li>
+      <li><strong>ความปลอดภัย:</strong> ซ่อนต้นทุนบริษัท, กำไร, และ <code>โน้ตภายในบริษัท</code> ไม่ให้แสดงบนเอกสารลูกค้า 100%</li>
+      <li><strong>บล็อกลายเซ็นถูกกฎหมาย 3 ช่อง (5 จุดครบ):</strong> Confirmed By (ผู้สั่งจ้าง + ประทับตราบริษัท), Prepared By (ผู้เสนอราคา + วันที่), Authorized Signature (ผู้อนุมัติ + ประทับตรา)</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>2. ใบแจ้งหนี้ / Invoice 10 คอลัมน์ (Accord-BPT / ICL Standard — IV)</strong> <span class="badge">/sales &amp; /accounting</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>โครงสร้าง 10 คอลัมน์มาตรฐานงานตู้คอนเทนเนอร์:</strong> ลำดับ | วันที่วิ่ง | เลขที่ Booking/D/O | เบอร์ตู้ (Container No.) | ขนาดตู้ | เส้นทาง (รับ–โหลด–คืน) | ค่าขนส่ง | ค่าจอดรอ/บริการ | สำรองจ่าย | รวมเงิน</li>
+      <li><strong>สูตรภาษี:</strong> ค่าขนส่งยกเว้น VAT 0% และระบุยอดหัก ณ ที่จ่าย 1% (ท.ป.104/2544) + ยอดรับเงินสุทธิ + แปลงเป็น <strong>ตัวอักษรภาษาไทย (บาทถ้วน/สตางค์)</strong> อัตโนมัติ</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>3. ใบสำรองจ่ายท่าเรือแยกใบ (Advance Payment — ADV)</strong> <span class="badge">/accounting</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>เหตุผลที่ต้องแยกใบ:</strong> ค่าสำรองจ่ายแทนลูกค้า (เช่น <code>ค่า Gate Charge</code>, <code>ค่า Lift on-off</code>, <code>ค่าชั่งตู้หนัก</code>, <code>ค่าผ่านท่า</code>, <code>ค่าซ่อมตู้/ล้างตู้ตามบิลจริง</code>) <strong>ไม่นำมารวมคำนวณ VAT 7% และไม่ถูกหัก ณ ที่จ่าย 1%</strong></li>
+      <li><strong>การเชื่อมโยง:</strong> ดึงรายการจากค่าใช้จ่ายหมวด "เบิกคืนลูกค้า" ที่บันทึกในแต่ละ Trip และแนบบิลตัวจริงจากคลังเอกสารได้</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>4. ใบวางบิลรวมหลายเที่ยว + Line-Item VAT/WHT + CN/DN (BL / INV / CN / DN)</strong> <span class="badge badge-green">/accounting (FlowAccount Style)</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>รวมหลายจ๊อบในใบเดียว:</strong> เลือกลูกค้าแล้วติ๊กหลาย Booking ที่วิ่งเสร็จแล้ว รวมออกเป็นใบวางบิลรวม <code>BL</code>, ใบกำกับภาษี <code>INV</code>, ใบลดหนี้ <code>CN</code>, หรือใบเพิ่มหนี้ <code>DN</code></li>
+      <li><strong>แยกอัตราภาษีรายบรรทัดอัตโนมัติ:</strong></li>
+    </ul>
+    <div class="formula-box">
+      <strong>สูตรคำนวณภาษีขนส่งไทยอัตโนมัติใน 1 ใบ:</strong><br/>
+      • <strong>ค่าขนส่ง:</strong> ยกเว้น VAT 0% | หัก ณ ที่จ่าย <strong>1%</strong> &nbsp;|&nbsp;
+      • <strong>ค่าจอดรอ / บริการเสริม:</strong> คิด <strong>VAT 7%</strong> | หัก ณ ที่จ่าย <strong>3%</strong> &nbsp;|&nbsp;
+      • <strong>สำรองจ่ายท่าเรือ:</strong> VAT 0% | ไม่หัก WHT<br/>
+      <strong>ยอดรับสุทธิ</strong> = (ค่าขนส่ง + ค่าบริการ + VAT 7% + สำรองจ่าย ± CN/DN) − (WHT 1% + WHT 3%)
+    </div>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>5. ใบเสร็จรับเงิน (Receipt — RC) &amp; 6. หนังสือรับรองหัก ณ ที่จ่าย 50 ทวิ (1%) + RD Prep .txt</strong> <span class="badge">/accounting</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>ใบเสร็จรับเงิน (RC):</strong> อ้างอิงเลขที่ Booking / ใบวางบิล, ยอดรับเงินจริงหลังหัก 1%, วิธีรับชำระ (โอนธนาคาร/เช็ค), ลายเซ็นผู้รับเงิน</li>
+      <li><strong>50 ทวิ (1% ท.ป.104/2544):</strong> สำหรับหัก ณ ที่จ่ายบริษัทรถร่วม Subcontract พร้อมปุ่ม <strong>Export ไฟล์ `.txt` (Pipe-delimited)</strong> นำเข้าโปรแกรม <strong>RD Prep (ภ.ง.ด.53)</strong> ของกรมสรรพากรได้ทันที</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>7. ใบงานคนขับรถ A4 (Driver Worksheet — /print)</strong> <span class="badge">/print</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>ข้อมูลหน้างานครบ:</strong> เลข Booking / Ref D/O, ประเภทงาน, ชื่อลูกค้า, ลานรับตู้เปล่า, สถานที่โหลด (พร้อมที่อยู่/จังหวัด), ท่าเรือคืนตู้, วันเวลา Cut-off, อุณหภูมิตู้เย็น (°C), เบอร์ตู้, เบอร์ซีล, น้ำหนัก <strong>VGM (SOLAS กก.)</strong>, รหัสจองคิวท่าเรือ (<strong>Port Time Slot / e-Matching</strong>), ทะเบียนหัวลาก–หางพ่วง, ชื่อ พขร., และยอดเงินทดรองจ่ายก่อนออกรถ</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>8. สลิปค่าเที่ยว พขร. / เงินเดือนออฟฟิศ / ใบจ่ายรถร่วม (/payroll &amp; /my-portal)</strong> <span class="badge">/payroll</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>สลิป พขร.:</strong> สรุปจำนวนเที่ยว + ค่าเที่ยววิ่งยาว + ค่าทอยตู้ + โบนัสประหยัดน้ำมัน − เงินเบิกล่วงหน้า/ค่าน้ำมันเกินโควตา = ยอดโอนสุทธิ</li>
+      <li><strong>E-Payslip พนักงานออฟฟิศ (/my-portal):</strong> เงินเดือนฐาน + ค่าโทรศัพท์/น้ำมัน + ค่าคอมมิชชันเซลล์ (เฉพาะบิลที่รับเงินแล้ว) − ประกันสังคม (5% สูงสุด 750 บ.) = ยอดรับสุทธิ</li>
+      <li><strong>ใบเตรียมจ่ายรถร่วม (Subcontract AP):</strong> แยกรายเจ้า + ยอดจ้างรวม − หัก ณ ที่จ่าย 1% = ยอดโอนจ่ายจริง</li>
+    </ul>
+  </div>
+
+  <div class="doc-card keep">
+    <div class="doc-card-head">
+      <div><strong>9. คลังเอกสารแนบรายจ๊อบ 6 หมวด &amp; ใบตรวจบิล OCR กันอ่านมั่ว (/accounting/ocr)</strong> <span class="badge badge-amber">/accounting/ocr</span></div>
+      <div class="chk"><span class="box"></span>ตรงแล้ว <span class="box"></span>ขอปรับแก้</div>
+    </div>
+    <ul class="mini">
+      <li><strong>เช็กลิสต์เอกสารบังคับ 6 หมวดต่อจ๊อบ:</strong> (1) Booking/D/O (2) EIR รับ–คืนตู้ (3) POD ใบเซ็นรับสินค้า (4) ใบเสร็จค่าผ่านท่า/ยกตู้ (5) ใบวางบิล/ใบเสร็จ BN/RC (6) 50 ทวิ 1%</li>
+      <li><strong>ระบบตรวจบิล OCR 3 สี:</strong> 🟢 ผ่านอัตโนมัติ (ตัวเลขตรง 100%) • 🟡 ควรตรวจซ้ำ • 🔴 เลขขัดแย้ง (บังคับตรวจเลข Tax ID 13 หลัก และยอดก่อน VAT + 7% = ยอดสุทธิ)</li>
+    </ul>
+  </div>
+
+  <!-- PAGE BREAK FOR DATA FIELDS DICTIONARY -->
+  <div class="page-break"></div>
+
+  <h2>ส่วนที่ 2: ตารางรายละเอียดฟิลด์ข้อมูลภายในระบบ (Data Fields Audit Checklist)</h2>
+  <p style="font-size:11px; color:#475569; margin-bottom:10px;">
+    ใช้ตารางนี้ตรวจร่วมกับแต่ละแผนกว่า <strong>ช่องข้อมูลไหนจำเป็น ช่องไหนขาด หรือช่องไหนควรซ่อน</strong> เพื่อปรับจูนให้ทำงานไวที่สุด
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%;">หน้าจอ / ตารางข้อมูล</th>
+        <th style="width:54%;">ฟิลด์ข้อมูลทั้งหมดที่มีอยู่ในระบบตอนนี้</th>
+        <th style="width:28%;">ตรวจรับ (ปรับ / เพิ่ม / ลด)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1. ใบจองงาน (Booking)</strong><br/><code>/bookings/new</code></td>
+        <td>เลข <code>BK-xxxx</code>, ประเภทงาน 7 แบบ (Export/Import/ย้ายตู้เปล่า/ในประเทศ/ข้ามแดน/วางหาง/เหมาคัน), เลข Ref สายเรือ/D/O, ลูกค้า, จำนวนตู้ (แตกแถวอัตโนมัติ), วันรับตู้, วัน Cut-off/Free Time, ลานรับตู้, ท่าเรือคืนตู้, อุณหภูมิ (°C), ชื่อสินค้า, ชิปเปอร์, ชื่อเรือ/Voyage, เรทค่าขนส่ง/ตู้, สถานะวางบิล, เลข BN, สถานะ 50 ทวิ, ยกเลิกแบบ Soft-Cancel + ค่าเสียเที่ยว (Dry Run)</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>2. ข้อมูลรายตู้ (Container Trip)</strong><br/><code>/bookings/[id]/trips/[tripId]</code></td>
+        <td>เบอร์ตู้, ขนาดตู้ (20'/40'/HC/RF), สถานะ 5 ขั้น (รอบรรจุ→รับตู้→ถึงหน้างาน→กำลังวิ่ง→คืนตู้), หัวลาก, หางพ่วง, พขร., เบอร์โทร, สถานที่โหลด, จังหวัด/อำเภอ/ที่อยู่, เวลาเข้าโหลด/ส่ง, วันคืนตู้, เบอร์ซีล, น้ำหนัก VGM (กก.), Port Time Slot, เงินทดรองจ่าย พขร., โหมดรถร่วม (ชื่อ/ค่าจ้าง), แบ่งขาวิ่ง (ทอยตู้/วิ่งยาว/มือ 1+2/สลับหัวฉุกเฉิน), เช็กลิสต์ก่อนออกรถ 5 จุด, จับเวลารอคิว (Waiting Fee), แจ้งเหตุฉุกเฉิน, รูปถ่าย 4 ช่อง (สภาพตู้/ซีล/EIR/POD)</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>3. งานขาย &amp; ใบเสนอราคา</strong><br/><code>/sales</code></td>
+        <td>เลข <code>QT</code> (Rev.1/2), ชื่อบริษัท, รหัสลูกค้า, Tax ID, ผู้ติดต่อ, เบอร์โทร, ประเภทงาน 7 แบบ, ลานรับ–โหลด–คืน, สเปกตู้, ปริมาณเที่ยว/เดือน, ราคาเสนอ/ตู้, รายการย่อย (Line Items), วันหมดอายุ QT, ต้นทุนประเมิน (ซ่อนจากลูกค้า), วันนัดติดตาม, เหตุผลไม่ผ่าน, เครดิตเทอม, สถานะงานขาย, เซลล์ผู้ดูแล (รหัส <code>SLS-00x</code>), หมายเหตุลูกค้า, โน้ตภายใน, ประวัติคุย (โทร/LINE/เข้าพบ/อีเมล), โอนงานทีม + กันชนลูกค้า</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>4. ทะเบียนลูกค้า (Master)</strong><br/><code>/masters/customers</code></td>
+        <td>รหัสลูกค้า (<code>CUS-001</code> อัตโนมัติ), ชื่อบริษัท, สาขา, เลขผู้เสียภาษี 13 หลัก, เกรดลูกค้า (A/B/C), เครดิตเทอม (วัน), ผู้ติดต่อ, เบอร์โทร, อีเมล, LINE ID, ที่อยู่/จังหวัด/อำเภอ, พิกัด Lat/Lng + Google Maps, ชื่อ–ที่อยู่–เบอร์โทรสำหรับออกใบเสร็จ, หมายเหตุ</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>5. ทะเบียนรถ &amp; หางพ่วง</strong><br/><code>/masters/vehicles</code></td>
+        <td>รหัสรถ, ทะเบียนรถ, ประเภท (หัวลาก/หางพ่วง), เรทกินน้ำมันตู้หนัก–ตู้เบา (กม./ลิตร), ชุดปั่นไฟตู้เย็น (Genset), ประเภทหาง/ขนาดตู้ที่รองรับ, จำนวน Twist Lock, น้ำหนักตัวรถ (Tare), ตำแหน่งจอดปัจจุบัน, อุปกรณ์ติดรถ, วันหมดอายุ พ.ร.บ. / ภาษี / ตรวจสภาพ 6 เดือน (แจ้งเตือน Red Alert), ประวัติซ่อมบำรุงรายคัน (วันที่, รายการ, อู่, ยอดเงิน, เลขไมล์)</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>6. ทะเบียน พขร. &amp; Blacklist</strong><br/><code>/masters/drivers</code></td>
+        <td>รหัส พขร. (<code>DRV-001</code>), ชื่อ–นามสกุล, เบอร์โทร, ประเภทใบขับขี่ (ท.3/ท.4), วันหมดอายุใบขับขี่, เลขบัญชีรับค่าเที่ยว, สถานะทำงาน + <strong>ทะเบียน Blacklist พขร. (PDPA ปิดเลขบัตร 1-xxxx-xxxxx-12-3)</strong> แจ้งเตือนทันทีหากรับคนเดิมซ้ำ</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>7. ออกพบลูกค้า &amp; ค่าใช้จ่าย</strong><br/><code>/my-portal</code></td>
+        <td>วันที่เข้าพบ, ชื่อบริษัทลูกค้า, ผู้ที่เข้าพบ/ตำแหน่ง, สถานที่/นิคม/จังหวัด, ลิงก์ Google Maps, โน้ตหน้างาน (ป้อมแลกบัตร/ที่จอดรถ), ระยะทางไป-กลับ (กม.), ค่าน้ำมัน, ค่าทางด่วน, ค่ารับรอง, ค่าจอดรถ/อื่นๆ, รวมค่าใช้จ่าย, สรุปผลเข้าพบ, ส่งเบิกบัญชีอัตโนมัติ + <strong>ระบบคำนวณงบเฉลี่ยรอบหน้าอัตโนมัติ</strong></td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+      <tr>
+        <td><strong>8. ปฏิทินงาน / ลา / OT / คำขอ</strong><br/><code>/my-portal</code></td>
+        <td>วันหยุดบริษัท/นักขัตฤกษ์ไทย, แพลนงานรายวัน (ช่วงเวลา/ลูกค้า/สถานะเสร็จ), คำขอทำ OT (ชั่วโมง + ตัวคูณ x1.5 ปกติ / x2 วันหยุด + อนุมัติ), ใบลา (ป่วย 30 / กิจ 6 / พักร้อน 6 / ออกพบลูกค้า, เต็มวัน/ครึ่งวัน), ยื่นขอเอกสาร (สลิปตัวจริง/รับรองงาน/50 ทวิ/ขอแก้ข้อมูลลูกค้า)</td>
+        <td class="chk"><span class="box"></span>ครบแล้ว <span class="box"></span>เพิ่มช่อง<br/>หมายเหตุ: ........................</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>ส่วนที่ 3: รายการสวิตช์เปิด / ปิด เมนูบัญชี (Module Visibility) &amp; ช่องจดมติปรับปรุง</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36%;">โมดูลที่สามารถเปิด/ปิดได้เองในหน้า /accounting</th>
+        <th style="width:16%;">ค่าเริ่มต้น</th>
+        <th style="width:24%;">เลือกสถานะสำหรับบริษัท</th>
+        <th style="width:24%;">หมายเหตุเพิ่มเติม</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1. ใบวางบิลรวมหลายเที่ยว + Line-Item VAT/WHT + CN/DN</td>
+        <td><span class="badge badge-green">เปิด (ON)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>2. รายงานอายุหนี้ AR Aging (30/60/90 วัน) + กำไรรายคัน</td>
+        <td><span class="badge badge-green">เปิด (ON)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>3. สแกนตรวจบิล OCR Anti-Hallucination (🟢/🟡/🔴)</td>
+        <td><span class="badge badge-green">เปิด (ON)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>4. ศูนย์ภาษีไทย (ภ.พ.30 + Export .txt RD Prep ภ.ง.ด.53)</td>
+        <td><span class="badge badge-green">เปิด (ON)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>5. ล็อกงวดบัญชีประจำเดือน (Period Lock)</td>
+        <td><span class="badge badge-green">เปิด (ON)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>6. ทะเบียนสินทรัพย์/ค่าเสื่อมราคารถ + กระทบยอดธนาคาร</td>
+        <td><span class="badge badge-amber">ซ่อน (OFF)</span></td>
+        <td class="chk"><span class="box"></span>เปิดใช้ &nbsp; <span class="box"></span>ซ่อนไว้</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sign-box keep">
+    <strong>บันทึกข้อเสนอแนะเพิ่มเติมจากหน้างาน (จดระหว่างประชุมแต่ละแผนก):</strong>
+    <div style="height:26px; border-bottom:1px dotted #94a3b8; margin-top:8px;"></div>
+    <div style="height:26px; border-bottom:1px dotted #94a3b8;"></div>
+    <div style="height:26px; border-bottom:1px dotted #94a3b8;"></div>
+    <div style="display:flex; justify-content:space-between; margin-top:14px; font-size:10.5px; color:#475569;">
+      <span>ผู้ตรวจทาน / แผนก: ....................................................</span>
+      <span>วันที่: ........ / ........ / ............</span>
+      <span>ผู้อนุมัติ: ....................................................</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
