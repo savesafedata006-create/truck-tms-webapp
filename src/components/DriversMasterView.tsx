@@ -15,6 +15,10 @@ import {
   Truck,
   UserCheck,
   Users,
+  ChevronDown,
+  ChevronUp,
+  Table2,
+  LayoutGrid,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import {
@@ -71,14 +75,19 @@ export function DriversMasterView() {
   const {
     state,
     ready,
+    activeRole,
     saveMaster,
     deleteMaster,
     addBlacklistEntry,
     deleteBlacklistEntry,
   } = useTMS();
+  const canViewSensitiveHR =
+    activeRole === "admin" || activeRole === "hr" || activeRole === "accounting";
   const [now, setNow] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ทั้งหมด");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [showHrExtra, setShowHrExtra] = useState(false);
   const [editing, setEditing] = useState<MasterEntry | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -250,6 +259,7 @@ export function DriversMasterView() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {canViewSensitiveHR && (
           <button
             type="button"
             onClick={() => setShowBlacklist((p) => !p)}
@@ -262,6 +272,7 @@ export function DriversMasterView() {
             <AlertTriangle className="h-4 w-4" />
             บัญชีดำคนขับ PDPA ({blacklist.length})
           </button>
+          )}
           <button
             type="button"
             onClick={openNew}
@@ -274,7 +285,7 @@ export function DriversMasterView() {
       </div>
 
       {/* Driver Blacklist PDPA Panel */}
-      {showBlacklist && (
+      {showBlacklist && canViewSensitiveHR && (
         <div className="bg-white rounded-2xl border-2 border-rose-200 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
@@ -645,7 +656,24 @@ export function DriversMasterView() {
             </div>
           </div>
 
-          {/* Section 3: Payroll & Bank */}
+          {/* Collapsible HR / Payroll / Guarantor Toggle */}
+          <div className="pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setShowHrExtra((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#195c72] hover:underline"
+            >
+              {showHrExtra ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {showHrExtra
+                ? "ซ่อนข้อมูลเพิ่มเติม (เงินเดือน • บัญชีธนาคาร • ผู้ค้ำประกัน)"
+                : "แสดงข้อมูลเพิ่มเติม (เงินเดือน • บัญชีธนาคาร • ผู้ค้ำประกัน / ฉุกเฉิน)"}
+            </button>
+          </div>
+
+          {showHrExtra && (
+          <>
+          {/* Section 3: Payroll & Bank (Hidden from Dispatch) */}
+          {canViewSensitiveHR && (
           <div className="space-y-3 pt-3 border-t border-slate-100">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#195c72]">
               3. เงินเดือน & บัญชีธนาคารสำหรับโอนค่าเที่ยว
@@ -696,6 +724,7 @@ export function DriversMasterView() {
               </div>
             </div>
           </div>
+          )}
 
           {/* Section 4: Emergency & Guarantor */}
           <div className="space-y-3 pt-3 border-t border-slate-100">
@@ -758,6 +787,8 @@ export function DriversMasterView() {
               </div>
             </div>
           </div>
+          </>
+          )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button
@@ -805,10 +836,160 @@ export function DriversMasterView() {
               {st}
             </button>
           ))}
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 ml-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold ${
+                viewMode === "table"
+                  ? "bg-[#195c72] text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              ตารางย่อ
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold ${
+                viewMode === "cards"
+                  ? "bg-[#195c72] text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              การ์ดละเอียด
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Driver Cards */}
+      {/* Compact Table View (Default — 1 row per driver, 6 daily essentials) */}
+      {viewMode === "table" ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          {filtered.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-500">
+              ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่ค้นหา
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="px-3.5 py-2.5 font-bold">รหัส / ชื่อ พขร.</th>
+                    <th className="px-3 py-2.5 font-bold">เบอร์โทร</th>
+                    <th className="px-3 py-2.5 font-bold">หัวลากประจำ</th>
+                    <th className="px-3 py-2.5 font-bold">ใบขับขี่</th>
+                    <th className="px-3 py-2.5 font-bold">บัตรผ่านท่าเรือ</th>
+                    <th className="px-3 py-2.5 font-bold">สถานะ</th>
+                    <th className="px-3 py-2.5 font-bold text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((d) => {
+                    const st = d.driverStatus || "พร้อมวิ่งงาน";
+                    const licExp = expiryStatus(d.licenseExpiry, now);
+                    const portExp = expiryStatus(d.portPassExpiry, now);
+                    const maskedId = d.idCardNo
+                      ? d.idCardNo.replace(/^(\d).+(\d{3})$/, "$1-xxxx-xxxxx-$2")
+                      : "";
+                    return (
+                      <tr key={d.id} className="hover:bg-slate-50/70">
+                        <td className="px-3.5 py-2.5">
+                          <div className="flex items-center gap-1.5">
+                            {d.employeeCode && (
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                                {d.employeeCode}
+                              </span>
+                            )}
+                            <span className="font-bold text-slate-900">
+                              {d.name}
+                              {d.nickname ? ` (${d.nickname})` : ""}
+                            </span>
+                          </div>
+                          {maskedId && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              บัตร ปชช. (PDPA): {maskedId}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
+                          {d.phone || "—"}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
+                          {d.assignedTractor || "—"}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-slate-800">
+                            {d.licenseType?.split(" ")[0] || "ท.3"} {d.licenseNo ? `· ${d.licenseNo}` : ""}
+                          </div>
+                          {licExp && licExp.level !== "ok" ? (
+                            <span className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${licExp.level === "expired" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"}`}>
+                              {licExp.level === "expired" ? "หมดอายุแล้ว!" : `อีก ${licExp.daysLeft} วัน`}
+                            </span>
+                          ) : d.licenseExpiry ? (
+                            <div className="text-[10px] text-slate-400">หมด {formatThaiDate(d.licenseExpiry)}</div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-slate-800">{d.portPassNo || "—"}</div>
+                          {portExp && portExp.level !== "ok" ? (
+                            <span className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${portExp.level === "expired" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"}`}>
+                              {portExp.level === "expired" ? "หมดอายุแล้ว!" : `อีก ${portExp.daysLeft} วัน`}
+                            </span>
+                          ) : d.portPassExpiry ? (
+                            <div className="text-[10px] text-slate-400">หมด {formatThaiDate(d.portPassExpiry)}</div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                              st === "พร้อมวิ่งงาน"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : st === "ลาหยุด"
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : "bg-rose-50 text-rose-700 border-rose-200"
+                            }`}
+                          >
+                            {st}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(d)}
+                              className="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              ดู/แก้ไข
+                            </button>
+                            {canViewSensitiveHR && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm(`ต้องการลบข้อมูล พขร. "${d.name}" ใช่ไหม?`)) {
+                                    deleteMaster("drivers", d.id);
+                                  }
+                                }}
+                                className="p-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                                title="ลบ"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Driver Cards */
       <div className="space-y-3">
         {filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
@@ -935,6 +1116,7 @@ export function DriversMasterView() {
                     </div>
                   </div>
 
+                  {canViewSensitiveHR && (
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                       <CreditCard className="h-3.5 w-3.5 text-cyan-700" />
@@ -956,6 +1138,7 @@ export function DriversMasterView() {
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
 
                 {d.note && (
@@ -968,6 +1151,7 @@ export function DriversMasterView() {
           })
         )}
       </div>
+      )}
     </div>
   );
 }
