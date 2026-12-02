@@ -374,22 +374,28 @@ export default function MyPortalPage() {
     });
   }, [officeStaff, activeRole]);
 
-  const currentUser = useMemo(
-    () =>
-      officeStaff.find((u) => u.employeeCode === selectedEmpCode) ||
-      officeStaff[0] || {
-        id: "u-default",
-        employeeCode: "SLS-001",
-        name: "เซลล์ก้อง",
-        role: activeRole,
-        department: DEPARTMENT_ROLES[activeRole].label,
-        active: true,
-        phone: "081-234-5678",
-        email: "sales@trucktms.co.th",
-        baseSalary: 18000,
-      },
-    [officeStaff, selectedEmpCode, activeRole]
-  );
+  const currentUser = useMemo(() => {
+    const isHrOrAdmin = activeRole === "admin" || activeRole === "hr";
+    const bySelected = selectedEmpCode
+      ? officeStaff.find((u) => u.employeeCode === selectedEmpCode)
+      : undefined;
+    if (bySelected && (isHrOrAdmin || bySelected.role === activeRole)) {
+      return bySelected;
+    }
+    const byRole = officeStaff.find((u) => u.role === activeRole);
+    if (byRole) return byRole;
+    return {
+      id: `u-${activeRole}`,
+      employeeCode: `${activeRole.slice(0, 3).toUpperCase()}-001`,
+      name: DEPARTMENT_ROLES[activeRole]?.shortLabel || "พนักงาน",
+      role: activeRole,
+      department: DEPARTMENT_ROLES[activeRole]?.label || activeRole,
+      active: true,
+      phone: "",
+      email: "",
+      baseSalary: 0,
+    };
+  }, [officeStaff, selectedEmpCode, activeRole]);
 
   const canApprove = activeRole === "admin" || activeRole === "hr";
 
@@ -836,7 +842,7 @@ export default function MyPortalPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-[#195c72] text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          <div className="h-12 w-12 shrink-0 rounded-2xl bg-[#195c72] text-white flex items-center justify-center font-bold text-lg shadow-sm">
             {currentUser.name.slice(0, 2)}
           </div>
           <div>
@@ -854,10 +860,11 @@ export default function MyPortalPage() {
           </div>
         </div>
 
-        {/* Employee Switcher (for demo / admin preview) */}
-        <div className="flex items-center gap-2">
+        {/* Employee Switcher — Only for Admin / HR to inspect staff */}
+        {canApprove && (
+        <div className="flex items-center gap-2 shrink-0">
           <label className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-            รหัสพนักงาน:
+            ดูแทนพนักงาน (HR/Admin):
           </label>
           <select
             aria-label="เลือกรหัสพนักงาน"
@@ -872,6 +879,7 @@ export default function MyPortalPage() {
             ))}
           </select>
         </div>
+        )}
       </div>
 
       {/* 6 Clean Underline Sub-Tabs */}
