@@ -534,21 +534,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print sticky top-0 z-20 h-15 bg-white/95 backdrop-blur border-b border-slate-200 px-4 md:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-20 min-h-[56px] py-2 bg-white border-b border-slate-200 px-3 sm:px-5 md:px-8 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50"
+              className="md:hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
             >
               <Menu className="h-4 w-4" />
-              เมนู
+              <span className="hidden xs:inline sm:inline">เมนู</span>
             </button>
-            <span className="font-semibold text-slate-800 text-sm md:text-base">
+            <span className="lg:hidden font-bold text-slate-800 text-sm truncate">
+              Truck TMS
+            </span>
+            <span className="hidden lg:inline font-semibold text-slate-800 text-sm xl:text-base truncate">
               ระบบบริหารและติดตามงานขนส่งตู้คอนเทนเนอร์
             </span>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Global Search Cmd+K Button */}
             <button
               type="button"
@@ -600,7 +603,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             {/* 8-Department Role Switcher */}
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+            <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
               <Shield className="h-3.5 w-3.5 text-[#195c72] shrink-0" />
               <select
                 aria-label="สลับมุมมองแผนก"
@@ -610,7 +613,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setActiveRole(nextRole);
                   router.push(DEPARTMENT_ROLES[nextRole].defaultPath);
                 }}
-                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[140px] md:max-w-none truncate"
               >
                 {roleKeys.map((rk) => (
                   <option key={rk} value={rk}>
@@ -649,7 +652,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden tms-modal-in">
                   <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-900">
                       แจ้งเตือนแผนกฉัน ({roleAlerts.length})
@@ -732,7 +735,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 py-6">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 md:px-8 py-4 sm:py-6 safe-bottom">
           {hasRouteAccess ? (
             children
           ) : (
@@ -761,7 +764,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Real-Time Top-Right Popup Notification Stack (Role-Aware) */}
       {rolePopups.length > 0 && (
-        <div className="no-print fixed top-16 right-4 z-50 w-80 sm:w-96 space-y-2.5 pointer-events-none">
+        <div className="no-print fixed top-16 right-3 sm:right-4 z-50 w-[calc(100vw-1.5rem)] max-w-sm space-y-2.5 pointer-events-none">
           {rolePopups.map((pop) => {
             const isUrgent = pop.level === "urgent";
             const isSuccess = pop.level === "success";
@@ -769,7 +772,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div
                 key={pop.id}
                 role="alert"
-                className={`pointer-events-auto rounded-2xl border-2 bg-white p-4 shadow-2xl transition-all ${
+                className={`pointer-events-auto tms-popup-in rounded-xl border-2 bg-white p-3.5 sm:p-4 shadow-xl ${
                   isUrgent
                     ? "border-rose-500 ring-4 ring-rose-500/15"
                     : isSuccess

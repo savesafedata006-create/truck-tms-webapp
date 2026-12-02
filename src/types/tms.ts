@@ -407,6 +407,7 @@ export interface SalesLead {
   note?: string; // เงื่อนไขสำหรับแสดงบนใบเสนอราคาลูกค้า
   internalNote?: string; // โน้ตภายในบริษัท (ไม่แสดงบนใบเสนอราคา)
   convertedBookingId?: string;
+  revision?: number; // รอบแก้ไขใบเสนอราคา เช่น Rev.1, Rev.2
   createdAt: string;
 }
 

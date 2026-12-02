@@ -1079,7 +1079,14 @@ export default function SalesPipelinePage() {
               </div>
             </div>
 
-            <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5">
+            <div className="relative p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5">
+              {quotePreview.stage === "ไม่ผ่าน" && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+                  <div className="-rotate-12 border-4 border-rose-600/70 text-rose-600/70 px-8 py-3 rounded-xl text-4xl font-black tracking-widest uppercase">
+                    CANCELLED / ยกเลิก
+                  </div>
+                </div>
+              )}
               <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
                 <div>
                   <div className="text-sm font-bold text-slate-800">
@@ -1104,7 +1111,9 @@ export default function SalesPipelinePage() {
                   <div className="font-bold text-sm">
                     {previewDocMode === "IV"
                       ? `Invoice No: IV-${quotePreview.quoteNo.replace(/^QT-/, "")}`
-                      : `Ref No: ${quotePreview.quoteNo}`}
+                      : `Ref No: ${quotePreview.quoteNo}${
+                          quotePreview.revision ? ` Rev.${quotePreview.revision}` : ""
+                        }`}
                   </div>
                   <div>Date: {formatThaiDate(quotePreview.createdAt)}</div>
                   <div>
@@ -1243,21 +1252,47 @@ export default function SalesPipelinePage() {
                 {quotePreview.note && <div>• หมายเหตุเพิ่มเติม: {quotePreview.note}</div>}
               </div>
 
-              <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs">
-                <div>
-                  <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  <div className="font-semibold">Confirmed By / ยืนยันโดย</div>
-                  <div className="text-[10px] text-slate-500">{quotePreview.companyName}</div>
+              <div className="grid grid-cols-3 gap-5 pt-6 text-center text-[11px]">
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    {previewDocMode === "IV"
+                      ? "Received By / ผู้รับวางบิล"
+                      : "Confirmed By / ยืนยันสั่งจ้าง"}
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">( ............................................ )</div>
+                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: ............................</div>
+                  <div className="text-[10px] text-slate-500">วันที่ / Date: ......../......../..............</div>
+                  <div className="text-[10px] text-slate-400 pt-0.5">
+                    {quotePreview.companyName} (ประทับตราบริษัท / Company Stamp)
+                  </div>
                 </div>
-                <div>
-                  <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  <div className="font-semibold">Prepare By / ผู้เสนอราคา</div>
-                  <div className="text-[10px] text-slate-500">{quotePreview.ownerName || "Sales Team"}</div>
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    {previewDocMode === "IV"
+                      ? "Prepared By / ผู้จัดทำ"
+                      : "Prepared By / ผู้เสนอราคา"}
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">
+                    ( {quotePreview.ownerName || "............................................"} )
+                  </div>
+                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: Sales / Marketing</div>
+                  <div className="text-[10px] text-slate-500">
+                    วันที่ / Date: {formatThaiDate(quotePreview.createdAt)}
+                  </div>
                 </div>
-                <div>
-                  <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  <div className="font-semibold">Authorized / ผู้อนุมัติ</div>
-                  <div className="text-[10px] text-slate-500">{state.companyProfile?.name || "Truck TMS Pro"}</div>
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    Authorized Signature / ผู้อนุมัติ
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">( ............................................ )</div>
+                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: ผู้มีอำนาจลงนาม</div>
+                  <div className="text-[10px] text-slate-500">วันที่ / Date: ......../......../..............</div>
+                  <div className="text-[10px] text-slate-400 pt-0.5">
+                    {state.companyProfile?.name || "Truck TMS Pro"} (Company Stamp)
+                  </div>
                 </div>
               </div>
             </div>

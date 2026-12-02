@@ -1180,7 +1180,14 @@ export default function AccountingVaultPage() {
               </div>
             </div>
 
-            <div className="p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5 text-xs">
+            <div className="relative p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5 text-xs">
+              {activeBooking.cancelled && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+                  <div className="-rotate-12 border-4 border-rose-600/75 text-rose-600/75 px-8 py-3 rounded-xl text-4xl font-black tracking-widest uppercase">
+                    CANCELLED / ยกเลิก
+                  </div>
+                </div>
+              )}
               <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
                 <div>
                   <div className="text-sm font-bold text-slate-800">
@@ -1451,14 +1458,33 @@ export default function AccountingVaultPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-12 pt-8 text-center">
-                <div>
-                  <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  ผู้วางบิล (ฝ่ายบัญชีและการเงิน)
+              <div className="grid grid-cols-3 gap-5 pt-6 text-center text-[11px]">
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    Received By / ผู้รับวางบิล
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">( ............................................ )</div>
+                  <div className="text-[10px] text-slate-500">วันที่รับ / Date: ......../......../..............</div>
+                  <div className="text-[10px] text-slate-500">วันนัดรับเช็ค-โอน: ......../......../..............</div>
                 </div>
-                <div>
-                  <div className="border-b border-slate-400 h-10 mb-1.5" />
-                  ผู้รับวางบิล / วันที่นัดรับเช็ค-โอนเงิน
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    Prepared By / ผู้วางบิล
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">( ............................................ )</div>
+                  <div className="text-[10px] text-slate-500">ฝ่ายบัญชีและการเงิน</div>
+                  <div className="text-[10px] text-slate-500">วันที่ / Date: {formatThaiDate(todayISO())}</div>
+                </div>
+                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-slate-900">
+                    Authorized Signature / ผู้อนุมัติ
+                  </div>
+                  <div className="border-b border-slate-400 h-10" />
+                  <div className="text-slate-600">( ............................................ )</div>
+                  <div className="text-[10px] text-slate-500">ผู้มีอำนาจลงนาม (ประทับตราบริษัท)</div>
+                  <div className="text-[10px] text-slate-500">วันที่ / Date: ......../......../..............</div>
                 </div>
               </div>
             </div>

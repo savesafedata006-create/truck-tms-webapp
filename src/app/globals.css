@@ -691,13 +691,25 @@ html[data-theme="dark"] .tms-ocr-red {
 }
 
 /* ==========================================================================
-   MOBILE & PWA ERGONOMICS (Apple HIG + Driver App Thumb-First UX)
+   MULTI-DEVICE RESPONSIVE ENGINE (Phone / Tablet iPad / Laptop / Desktop)
    ========================================================================== */
-.safe-bottom {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+html,
+body {
+  overflow-x: clip;
 }
 
-@media (max-width: 768px) {
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Smooth horizontal table scrolling on touch devices without page bounce */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Phone (< 640px): Thumb-first touch targets, anti-iOS-zoom, clean compact padding */
+@media (max-width: 639px) {
   html,
   body {
     overscroll-behavior-y: contain;
@@ -717,8 +729,29 @@ html[data-theme="dark"] .tms-ocr-red {
     font-size: 16px !important;
   }
 
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
+  /* Comfortable tap height for main form fields on phones (skip tiny inline table inputs) */
+  main form input:not([type="checkbox"]):not([type="radio"]),
+  main form select {
+    min-height: 42px;
+  }
+
+  main table th,
+  main table td {
+    white-space: nowrap;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+}
+
+/* Tablet / iPad (640px - 1023px): Balanced touch targets & readable tables */
+@media (min-width: 640px) and (max-width: 1023px) {
+  main form input:not([type="checkbox"]):not([type="radio"]),
+  main form select {
+    min-height: 40px;
+  }
+
+  main button {
+    min-height: 36px;
   }
 }
 
