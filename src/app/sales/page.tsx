@@ -22,6 +22,7 @@ import {
   Filter,
   History,
   Calendar,
+  FileText,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -134,6 +135,13 @@ export default function SalesPipelinePage() {
     "NEWEST"
   );
   const [historyCompany, setHistoryCompany] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"PIPELINE" | "DOCUMENTS">("PIPELINE");
+  const [docSearch, setDocSearch] = useState("");
+  const [docTypeFilter, setDocTypeFilter] = useState<
+    "ALL" | "QT_IV" | "INVOICE_BN" | "JOB_DOC"
+  >("ALL");
+  const [docDateFrom, setDocDateFrom] = useState("");
+  const [docDateTo, setDocDateTo] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<SalesLead | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -277,17 +285,128 @@ export default function SalesPipelinePage() {
         (sum, j) => sum + Number(j.freightRate || 0) * Number(j.quantity || 1),
         0
       );
+    const companyDocs = companyJobs
+      .flatMap((j) =>
+        (j.documents || []).map((d) => ({
+          ...d,
+          bookingId: j.id,
+          billingNoteNo: j.billingNoteNo,
+        }))
+      )
+      .sort((a, b) =>
+        (b.docDate || b.uploadedAt || "").localeCompare(
+          a.docDate || a.uploadedAt || ""
+        )
+      );
     return {
       name: historyCompany,
       master,
       companyLeads,
       companyJobs,
+      companyDocs,
       allActivities,
       wonCount: wonLeads.length,
       winRate,
       totalJobValue,
     };
   }, [historyCompany, leads, state.masters.customers, state.jobs]);
+
+  const unifiedDocuments = useMemo(() => {
+    type DocRow = {
+      id: string;
+      kind: "QT_IV" | "INVOICE_BN" | "JOB_DOC";
+      kindLabel: string;
+      docNo: string;
+      subNo?: string;
+      companyName: string;
+      date: string;
+      amount?: number;
+      status: string;
+      detail: string;
+      lead?: SalesLead;
+      bookingId?: string;
+      fileDataUrl?: string;
+      fileName?: string;
+    };
+
+    const rows: DocRow[] = [];
+
+    for (const l of leads) {
+      rows.push({
+        id: `qt-${l.id}`,
+        kind: "QT_IV",
+        kindLabel: "QT / Proforma IV",
+        docNo: l.quoteNo,
+        subNo: `IV-${l.quoteNo}`,
+        companyName: l.companyName,
+        date: (l.createdAt || "").slice(0, 10),
+        amount: Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1),
+        status: l.stage,
+        detail: `${l.jobType} • ${l.pickupYard || "—"} → ${l.returnYard || "—"} (${l.ownerName || "ฝ่ายขาย"})`,
+        lead: l,
+        bookingId: l.convertedBookingId,
+      });
+    }
+
+    for (const j of state.jobs || []) {
+      const invNo = j.billingNoteNo || `IV-${j.id}`;
+      rows.push({
+        id: `inv-${j.id}`,
+        kind: "INVOICE_BN",
+        kindLabel: "Invoice / ใบวางบิลจริง",
+        docNo: invNo,
+        subNo: [j.id, j.refDocNo].filter(Boolean).join(" • "),
+        companyName: j.customer || "—",
+        date: (j.plannedPickup || "").slice(0, 10),
+        amount: Number(j.freightRate || 0) * Number(j.quantity || 1),
+        status: j.cancelled ? "ยกเลิกแล้ว" : j.billingStatus || "ยังไม่วางบิล",
+        detail: `${j.jobType || "ขนส่ง"} • ${j.quantity} ตู้ • 50 ทวิ: ${j.wht50TawiStatus || "ยังไม่ได้รับ"}`,
+        bookingId: j.id,
+      });
+
+      for (const d of j.documents || []) {
+        rows.push({
+          id: `doc-${j.id}-${d.id}`,
+          kind: "JOB_DOC",
+          kindLabel: d.category,
+          docNo: d.docNo || d.title,
+          subNo: `${j.id}${j.billingNoteNo ? ` • ${j.billingNoteNo}` : ""}`,
+          companyName: j.customer || "—",
+          date: (d.docDate || d.uploadedAt || "").slice(0, 10),
+          amount: d.amount,
+          status: d.expenseScope || "เอกสารงาน",
+          detail: [d.title, d.fileName, d.note].filter(Boolean).join(" • "),
+          bookingId: j.id,
+          fileDataUrl: d.fileDataUrl,
+          fileName: d.fileName,
+        });
+      }
+    }
+
+    const q = docSearch.trim().toLowerCase();
+    return rows
+      .filter((r) => {
+        if (docTypeFilter !== "ALL" && r.kind !== docTypeFilter) return false;
+        if (docDateFrom && (!r.date || r.date < docDateFrom)) return false;
+        if (docDateTo && (!r.date || r.date > docDateTo)) return false;
+        if (q) {
+          const hay = [
+            r.docNo,
+            r.subNo,
+            r.companyName,
+            r.kindLabel,
+            r.status,
+            r.detail,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  }, [leads, state.jobs, docSearch, docTypeFilter, docDateFrom, docDateTo]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -519,6 +638,237 @@ export default function SalesPipelinePage() {
             เพิ่มลูกค้าเป้าหมาย / ใบเสนอราคา
           </button>
         </div>
+
+        {/* Mode Switcher: Pipeline vs Invoice & Document History */}
+        <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("PIPELINE")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === "PIPELINE"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Briefcase className="h-4 w-4" />
+            งานขาย & ใบเสนอราคา ({leads.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("DOCUMENTS")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === "DOCUMENTS"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            ค้นหาอินวอย & ประวัติเอกสาร ({unifiedDocuments.length})
+          </button>
+        </div>
+
+        {/* Invoice & Document History Panel (Read-Only Lookup for Sales) */}
+        {activeTab === "DOCUMENTS" && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-[#195c72]" />
+                  ค้นหาอินวอย (IV / ใบวางบิล) & คลังประวัติเอกสารสำหรับฝ่ายขาย
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  ค้นหาย้อนหลังได้ทั้งเลข QT, เลข Invoice/ใบวางบิล (BN/IV), เลข Booking, ชื่อบริษัท และเอกสารแนบ (POD / EIR / D/O / 50 ทวิ) — สิทธิ์ดูและส่งสำเนาให้ลูกค้า (แก้ไขยอดจริงได้ที่ฝ่ายบัญชีเท่านั้น)
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-slate-500">
+                พบ{" "}
+                <span className="font-bold text-[#195c72]">
+                  {unifiedDocuments.length}
+                </span>{" "}
+                เอกสาร
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+              <div className="md:col-span-5 relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={docSearch}
+                  onChange={(e) => setDocSearch(e.target.value)}
+                  placeholder="พิมพ์เลข Invoice, เลข QT, เลข BN, เลข Booking, ชื่อบริษัท, POD/EIR..."
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
+                />
+                {docSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setDocSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <div className="md:col-span-3">
+                <select
+                  aria-label="ประเภทเอกสาร"
+                  value={docTypeFilter}
+                  onChange={(e) =>
+                    setDocTypeFilter(
+                      e.target.value as "ALL" | "QT_IV" | "INVOICE_BN" | "JOB_DOC"
+                    )
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="ALL">เอกสารทุกประเภท</option>
+                  <option value="INVOICE_BN">Invoice / ใบวางบิลจริง (บัญชี)</option>
+                  <option value="QT_IV">ใบเสนอราคา (QT) / Proforma IV</option>
+                  <option value="JOB_DOC">เอกสารแนบงาน (POD / EIR / D/O / 50 ทวิ)</option>
+                </select>
+              </div>
+              <div className="md:col-span-4 flex items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="ตั้งแต่วันที่เอกสาร"
+                  value={docDateFrom}
+                  onChange={(e) => setDocDateFrom(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                />
+                <span className="text-xs text-slate-400">ถึง</span>
+                <input
+                  type="date"
+                  aria-label="ถึงวันที่เอกสาร"
+                  value={docDateTo}
+                  onChange={(e) => setDocDateTo(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                />
+                {(docSearch || docTypeFilter !== "ALL" || docDateFrom || docDateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDocSearch("");
+                      setDocTypeFilter("ALL");
+                      setDocDateFrom("");
+                      setDocDateTo("");
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap"
+                  >
+                    ล้าง
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {unifiedDocuments.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                ไม่พบเอกสารหรืออินวอยที่ตรงกับเงื่อนไขการค้นหา
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                {unifiedDocuments.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="p-3.5 flex items-center justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                            doc.kind === "INVOICE_BN"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : doc.kind === "QT_IV"
+                              ? "bg-cyan-100 text-cyan-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {doc.kindLabel}
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {doc.docNo}
+                        </span>
+                        {doc.subNo && (
+                          <span className="font-mono text-[11px] text-slate-500">
+                            ({doc.subNo})
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                          {doc.status}
+                        </span>
+                        {doc.date && (
+                          <span className="text-slate-400">
+                            วันที่ {formatThaiDate(doc.date)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-semibold text-slate-800">
+                        {doc.companyName}
+                        <span className="font-normal text-slate-500 ml-2">
+                          — {doc.detail}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {typeof doc.amount === "number" && doc.amount > 0 && (
+                        <span className="font-bold text-[#195c72] mr-1">
+                          ฿{formatMoney(doc.amount)}
+                        </span>
+                      )}
+                      {doc.lead && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDocMode("QT");
+                              setQuotePreview(doc.lead!);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#195c72] text-white font-semibold"
+                          >
+                            เปิด QT
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDocMode("IV");
+                              setQuotePreview(doc.lead!);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                          >
+                            เปิด IV
+                          </button>
+                        </>
+                      )}
+                      {doc.bookingId && (
+                        <Link
+                          href={`/bookings/${encodeURIComponent(doc.bookingId)}`}
+                          className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold"
+                        >
+                          ดูใบงาน {doc.bookingId}
+                        </Link>
+                      )}
+                      {doc.fileDataUrl && (
+                        <a
+                          href={doc.fileDataUrl}
+                          download={doc.fileName || `${doc.docNo}.png`}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold"
+                        >
+                          ดาวน์โหลดไฟล์
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setHistoryCompany(doc.companyName)}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold"
+                      >
+                        ประวัติบริษัท
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2213,6 +2563,17 @@ export default function SalesPipelinePage() {
                           >
                             เปิด QT
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHistoryCompany(null);
+                              setPreviewDocMode("IV");
+                              setQuotePreview(ql);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold"
+                          >
+                            เปิด IV
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -2298,6 +2659,54 @@ export default function SalesPipelinePage() {
                         </div>
                         <div className="text-[10px] text-slate-500 whitespace-nowrap">
                           {formatThaiDate(a.timestamp)} • {a.by}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Company Attached Documents Vault */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  4. ประวัติเอกสารแนบของบริษัทนี้ (POD / EIR / ใบวางบิล / 50 ทวิ) ({companyHistoryData.companyDocs.length})
+                </h3>
+                {companyHistoryData.companyDocs.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic">
+                    ยังไม่มีไฟล์เอกสารแนบในระบบ
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    {companyHistoryData.companyDocs.map((d) => (
+                      <div
+                        key={d.id}
+                        className="p-2.5 flex items-center justify-between gap-2 flex-wrap text-xs"
+                      >
+                        <div>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] mr-1.5">
+                            {d.category}
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {d.docNo || d.title}
+                          </span>
+                          <span className="text-slate-400 ml-1.5">
+                            ({d.bookingId}
+                            {d.billingNoteNo ? ` • ${d.billingNoteNo}` : ""})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-500">
+                            {formatThaiDate(d.docDate || d.uploadedAt)}
+                          </span>
+                          {d.fileDataUrl && (
+                            <a
+                              href={d.fileDataUrl}
+                              download={d.fileName || `${d.docNo || d.title}.png`}
+                              className="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold"
+                            >
+                              ดาวน์โหลด
+                            </a>
+                          )}
                         </div>
                       </div>
                     ))}
