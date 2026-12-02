@@ -482,7 +482,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                         item.active
-                          ? "bg-[#195c72] text-white font-semibold border-l-2 border-cyan-300"
+                          ? "bg-[#0f5e78] text-white font-semibold border-l-2 border-cyan-300"
                           : "text-slate-300 font-medium hover:bg-white/5 hover:text-white"
                       }`}
                     >
@@ -790,7 +790,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <Link
               href="/bookings/new"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#0f5e78] hover:bg-[#0c4d63] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4 shrink-0" />
               <span className="hidden lg:inline">ลงบุ๊กกิ้งใหม่</span>

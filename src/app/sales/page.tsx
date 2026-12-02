@@ -26,6 +26,9 @@ import {
   LayoutDashboard,
   Truck,
   Clock,
+  Users,
+  ArrowLeftRight,
+  AlertTriangle,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -139,8 +142,25 @@ export default function SalesPipelinePage() {
   );
   const [historyCompany, setHistoryCompany] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "DASHBOARD" | "PIPELINE" | "DOCUMENTS"
+    "DASHBOARD" | "PIPELINE" | "DOCUMENTS" | "TEAM"
   >("PIPELINE");
+  const [teamOwnerFilter, setTeamOwnerFilter] = useState("ALL");
+  const [teamSearch, setTeamSearch] = useState("");
+  const [handoverTarget, setHandoverTarget] = useState<{
+    companyName: string;
+    currentOwner: string;
+    leadIds: string[];
+  } | null>(null);
+  const [handoverNewOwner, setHandoverNewOwner] = useState("");
+  const [handoverMode, setHandoverMode] = useState<
+    "โอนถาวร (เปลี่ยนผู้ดูแลหลัก)" | "ฝากดูแลชั่วคราว (ช่วงลางาน)"
+  >("โอนถาวร (เปลี่ยนผู้ดูแลหลัก)");
+  const [handoverCommRule, setHandoverCommRule] = useState<
+    | "ยกให้ผู้รับช่วงต่อ 100%"
+    | "แบ่งค่าคอมฯ 50:50"
+    | "ดีลเดิมเป็นของคนเดิม (คนใหม่ดูแลงานใหม่)"
+  >("ยกให้ผู้รับช่วงต่อ 100%");
+  const [handoverNote, setHandoverNote] = useState("");
   const [dashJobSearch, setDashJobSearch] = useState("");
   const [dashBillingFilter, setDashBillingFilter] = useState("ALL");
   const [docSearch, setDocSearch] = useState("");
@@ -178,6 +198,7 @@ export default function SalesPipelinePage() {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam === "documents") setActiveTab("DOCUMENTS");
       else if (tabParam === "dashboard") setActiveTab("DASHBOARD");
+      else if (tabParam === "team") setActiveTab("TEAM");
     }
   }, []);
 
@@ -569,6 +590,188 @@ export default function SalesPipelinePage() {
     };
   }, [leads, state.jobs, dashJobSearch, dashBillingFilter]);
 
+  // Team Portfolio & Customer Ownership (Sales Manager View)
+  const teamPortfolio = useMemo(() => {
+    const todayMs = now ? new Date(now).getTime() : Date.now();
+    const companyMap = new Map<
+      string,
+      {
+        companyName: string;
+        customerCode?: string;
+        creditTermDays?: number;
+        ownerName: string;
+        leadIds: string[];
+        activeCount: number;
+        wonCount: number;
+        pipelineValue: number;
+        lastTouch: string;
+        dormantDays: number;
+      }
+    >();
+
+    // Seed from master customers first so unassigned companies are also visible
+    for (const c of state.masters.customers || []) {
+      const key = c.name.trim().toLowerCase();
+      if (!key) continue;
+      companyMap.set(key, {
+        companyName: c.name.trim(),
+        customerCode: c.customerCode,
+        creditTermDays: c.creditTermDays ?? 30,
+        ownerName: "ยังไม่ระบุผู้ดูแล",
+        leadIds: [],
+        activeCount: 0,
+        wonCount: 0,
+        pipelineValue: 0,
+        lastTouch: "",
+        dormantDays: 0,
+      });
+    }
+
+    for (const l of leads) {
+      const key = l.companyName.trim().toLowerCase();
+      if (!key) continue;
+      const existing = companyMap.get(key) || {
+        companyName: l.companyName.trim(),
+        customerCode: l.customerCode,
+        creditTermDays: l.creditTermDays ?? 30,
+        ownerName: "ยังไม่ระบุผู้ดูแล",
+        leadIds: [],
+        activeCount: 0,
+        wonCount: 0,
+        pipelineValue: 0,
+        lastTouch: "",
+        dormantDays: 0,
+      };
+      existing.leadIds.push(l.id);
+      if (l.ownerName?.trim()) existing.ownerName = l.ownerName.trim();
+      if (!existing.customerCode && l.customerCode) {
+        existing.customerCode = l.customerCode;
+      }
+      if (l.stage === "ปิดดีลได้งาน") {
+        existing.wonCount += 1;
+      } else if (l.stage !== "ไม่ผ่าน") {
+        existing.activeCount += 1;
+        existing.pipelineValue +=
+          Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1);
+      }
+      const actDates = (l.activities || []).map((a) => a.timestamp || "");
+      const latestForLead = [l.createdAt || "", ...actDates]
+        .filter(Boolean)
+        .sort()
+        .pop();
+      if (latestForLead && latestForLead > existing.lastTouch) {
+        existing.lastTouch = latestForLead;
+      }
+      companyMap.set(key, existing);
+    }
+
+    const companies = Array.from(companyMap.values()).map((c) => {
+      let dormantDays = 0;
+      if (c.lastTouch) {
+        const t = new Date(c.lastTouch.slice(0, 10)).getTime();
+        if (!Number.isNaN(t)) {
+          dormantDays = Math.max(
+            0,
+            Math.floor((todayMs - t) / (1000 * 60 * 60 * 24))
+          );
+        }
+      }
+      return { ...c, dormantDays };
+    });
+
+    // Per-rep workload summary
+    const repNames = new Set<string>();
+    for (const o of ownerFilterOptions) repNames.add(o);
+    for (const c of companies) repNames.add(c.ownerName);
+
+    const reps = Array.from(repNames).map((rep) => {
+      const mine = companies.filter((c) => c.ownerName === rep);
+      const repLeads = leads.filter(
+        (l) => (l.ownerName?.trim() || "ยังไม่ระบุผู้ดูแล") === rep
+      );
+      const won = repLeads.filter((l) => l.stage === "ปิดดีลได้งาน").length;
+      const active = repLeads.filter(
+        (l) => l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน"
+      ).length;
+      const value = mine.reduce((s, c) => s + c.pipelineValue, 0);
+      const winRate =
+        repLeads.length > 0 ? Math.round((won / repLeads.length) * 100) : 0;
+      return {
+        rep,
+        companyCount: mine.length,
+        activeCount: active,
+        wonCount: won,
+        winRate,
+        value,
+      };
+    });
+
+    const q = teamSearch.trim().toLowerCase();
+    const filteredCompanies = companies
+      .filter((c) => {
+        if (teamOwnerFilter !== "ALL" && c.ownerName !== teamOwnerFilter) {
+          return false;
+        }
+        if (q) {
+          const hay = `${c.companyName} ${c.customerCode || ""} ${c.ownerName}`
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.pipelineValue - a.pipelineValue || b.dormantDays - a.dormantDays);
+
+    return { reps, filteredCompanies, totalCompanies: companies.length };
+  }, [leads, state.masters.customers, ownerFilterOptions, now, teamOwnerFilter, teamSearch]);
+
+  // Account Conflict Lock: warn if quoting a company already owned by another Sales rep
+  const conflictOwner = useMemo(() => {
+    const key = form.companyName.trim().toLowerCase();
+    if (!key) return null;
+    const existing = leads.find(
+      (l) =>
+        l.id !== editing?.id &&
+        l.companyName.trim().toLowerCase() === key &&
+        l.ownerName?.trim() &&
+        l.ownerName.trim() !== form.ownerName.trim()
+    );
+    return existing?.ownerName?.trim() || null;
+  }, [form.companyName, form.ownerName, leads, editing?.id]);
+
+  const handleConfirmHandover = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!handoverTarget || !handoverNewOwner || !handoverNote.trim()) return;
+    const targetLeads = leads.filter((l) =>
+      handoverTarget.leadIds.includes(l.id)
+    );
+    for (const l of targetLeads) {
+      const { id: _id, quoteNo: _q, createdAt: _c, ...rest } = l;
+      void _id;
+      void _q;
+      void _c;
+      saveSalesLead({ ...rest, ownerName: handoverNewOwner }, l.id);
+    }
+    if (targetLeads.length > 0) {
+      addSalesActivity(targetLeads[0].id, {
+        channel: "เข้าพบ",
+        by: "หัวหน้าฝ่ายขาย / Admin",
+        note: `[โอนงานทีม] ${handoverTarget.currentOwner} → ${handoverNewOwner} (${handoverMode} | ${handoverCommRule}) — ${handoverNote.trim()}`,
+      });
+    }
+    pushAlert({
+      level: "urgent",
+      title: `🤝 ส่งต่อลูกค้าให้ดูแล: ${handoverTarget.companyName}`,
+      message: `โอนจาก ${handoverTarget.currentOwner} → ${handoverNewOwner} (${handoverMode}) — ${handoverNote.trim()}`,
+      href: "/sales",
+      targetRoles: ["admin", "sales"],
+    });
+    showToast(
+      `โอนลูกค้า "${handoverTarget.companyName}" ให้ ${handoverNewOwner} เรียบร้อยแล้ว ✓`
+    );
+    setHandoverTarget(null);
+    setHandoverNote("");
+  };
+
   const stats = useMemo(() => {
     const active = leads.filter(
       (l) => l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน"
@@ -763,7 +966,171 @@ export default function SalesPipelinePage() {
             <FileText className="h-4 w-4" />
             ค้นหาอินวอย & ประวัติเอกสาร ({unifiedDocuments.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("TEAM")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === "TEAM"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            หัวหน้าเซลล์ & โอนงานทีม ({teamPortfolio.totalCompanies})
+          </button>
         </div>
+
+        {/* Sales Manager: Team Customer Ownership & Handover Tab */}
+        {activeTab === "TEAM" && (
+          <div className="space-y-4">
+            {/* Per-Rep Workload Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {teamPortfolio.reps.map((r) => {
+                const selected = teamOwnerFilter === r.rep;
+                return (
+                  <button
+                    key={r.rep}
+                    type="button"
+                    onClick={() =>
+                      setTeamOwnerFilter(selected ? "ALL" : r.rep)
+                    }
+                    className={`text-left rounded-2xl border p-4 shadow-sm transition-all ${
+                      selected
+                        ? "bg-cyan-50 border-[#195c72] ring-2 ring-[#195c72]/20"
+                        : r.rep === "ยังไม่ระบุผู้ดูแล"
+                        ? "bg-amber-50/60 border-amber-200 hover:bg-amber-50"
+                        : "bg-white border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      {r.rep}
+                    </div>
+                    <div className="text-xl font-extrabold text-[#195c72] mt-1">
+                      {r.companyCount}{" "}
+                      <span className="text-xs font-semibold text-slate-500">
+                        บริษัท
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-0.5">
+                      กำลังตาม {r.activeCount} • ปิดดีล {r.wonCount} (Win {r.winRate}%)
+                    </div>
+                    <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                      Pipeline ฿{formatMoney(r.value)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Customer Ownership Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <Users className="h-4 w-4 text-[#195c72]" />
+                    ตารางคุมลูกค้ารายทีม — ใครดูแลบริษัทไหน & ส่งต่องาน ({teamPortfolio.filteredCompanies.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    คลิกการ์ดเซลล์ด้านบนเพื่อกรองดูพอร์ตของแต่ละคน หรือกดปุ่ม &quot;โอน / ส่งต่องาน&quot; เพื่อย้ายลูกค้าให้คนในทีมพร้อมเก็บประวัติอัตโนมัติ
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="relative">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={teamSearch}
+                      onChange={(e) => setTeamSearch(e.target.value)}
+                      placeholder="ค้นหาชื่อบริษัท หรือเซลล์..."
+                      className="rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  {teamOwnerFilter !== "ALL" && (
+                    <button
+                      type="button"
+                      onClick={() => setTeamOwnerFilter("ALL")}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold"
+                    >
+                      แสดงทุกเซลล์
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                {teamPortfolio.filteredCompanies.map((c) => (
+                  <div
+                    key={c.companyName}
+                    className="p-3.5 flex items-center justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {c.customerCode && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                            {c.customerCode}
+                          </span>
+                        )}
+                        <span className="font-bold text-slate-900 text-sm">
+                          {c.companyName}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                            c.ownerName === "ยังไม่ระบุผู้ดูแล"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-cyan-100 text-cyan-800"
+                          }`}
+                        >
+                          ผู้ดูแล: {c.ownerName}
+                        </span>
+                        {c.dormantDays >= 14 && (
+                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">
+                            เงียบเกิน {c.dormantDays} วัน
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-slate-500">
+                        ดีลกำลังตาม {c.activeCount} • ปิดดีลแล้ว {c.wonCount} • มูลค่า Pipeline ฿
+                        {formatMoney(c.pipelineValue)} • เครดิต {c.creditTermDays ?? 30} วัน
+                        {c.lastTouch
+                          ? ` • อัปเดตล่าสุด ${formatThaiDate(c.lastTouch)}`
+                          : ""}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setHistoryCompany(c.companyName)}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
+                      >
+                        ประวัติบริษัท
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHandoverTarget({
+                            companyName: c.companyName,
+                            currentOwner: c.ownerName,
+                            leadIds: c.leadIds,
+                          });
+                          setHandoverNewOwner(
+                            ownerFilterOptions.find((o) => o !== c.ownerName) ||
+                              ownerFilterOptions[0] ||
+                              ""
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white font-bold"
+                      >
+                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                        โอน / ส่งต่องาน
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Sales Overview & Live Job Status Dashboard (Customer-Facing Safe View) */}
         {activeTab === "DASHBOARD" && (
@@ -1566,6 +1933,13 @@ export default function SalesPipelinePage() {
                     setForm((p) => ({ ...p, companyName: e.target.value }))
                   }
                 />
+                {conflictOwner && (
+                  <div className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    แจ้งเตือนกันชนลูกค้า: บริษัทนี้อยู่ในความดูแลของ{" "}
+                    <strong>{conflictOwner}</strong> อยู่แล้ว (กรุณาประสานหัวหน้าทีมก่อนเสนอราคาซ้ำ)
+                  </div>
+                )}
               </div>
               <div>
                 <label className={labelCls}>สถานะงานขาย</label>
@@ -3060,6 +3434,147 @@ export default function SalesPipelinePage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Sales Manager Handover Modal (โอน / ส่งต่อลูกค้าให้คนในทีม) */}
+      {handoverTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 print:hidden">
+          <form
+            onSubmit={handleConfirmHandover}
+            className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200"
+          >
+            <div className="flex items-center justify-between px-5 py-4 bg-[#195c72] text-white">
+              <div className="flex items-center gap-2">
+                <ArrowLeftRight className="h-5 w-5" />
+                <div>
+                  <h2 className="text-sm font-bold">
+                    โอน / ส่งต่อลูกค้าให้คนในทีมดูแลต่อ
+                  </h2>
+                  <p className="text-[11px] text-cyan-100">
+                    {handoverTarget.companyName} (จำนวน {handoverTarget.leadIds.length} ดีล)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHandoverTarget(null)}
+                className="p-1 rounded-lg hover:bg-white/15"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <div className="text-slate-500">ผู้ดูแลปัจจุบัน</div>
+                <div className="font-bold text-slate-900 mt-0.5">
+                  {handoverTarget.currentOwner}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  เลือกเซลล์ผู้รับช่วงต่อ *
+                </label>
+                <select
+                  required
+                  value={handoverNewOwner}
+                  onChange={(e) => setHandoverNewOwner(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="">— เลือกพนักงานในทีม —</option>
+                  {ownerFilterOptions.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    รูปแบบการโอน
+                  </label>
+                  <select
+                    value={handoverMode}
+                    onChange={(e) =>
+                      setHandoverMode(
+                        e.target.value as
+                          | "โอนถาวร (เปลี่ยนผู้ดูแลหลัก)"
+                          | "ฝากดูแลชั่วคราว (ช่วงลางาน)"
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                  >
+                    <option value="โอนถาวร (เปลี่ยนผู้ดูแลหลัก)">
+                      โอนถาวร (เปลี่ยนผู้ดูแลหลัก)
+                    </option>
+                    <option value="ฝากดูแลชั่วคราว (ช่วงลางาน)">
+                      ฝากดูแลชั่วคราว (ช่วงลางาน)
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    กติกาค่าคอมมิชชัน
+                  </label>
+                  <select
+                    value={handoverCommRule}
+                    onChange={(e) =>
+                      setHandoverCommRule(
+                        e.target.value as
+                          | "ยกให้ผู้รับช่วงต่อ 100%"
+                          | "แบ่งค่าคอมฯ 50:50"
+                          | "ดีลเดิมเป็นของคนเดิม (คนใหม่ดูแลงานใหม่)"
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                  >
+                    <option value="ยกให้ผู้รับช่วงต่อ 100%">
+                      ยกให้ผู้รับช่วงต่อ 100%
+                    </option>
+                    <option value="แบ่งค่าคอมฯ 50:50">แบ่งค่าคอมฯ 50:50</option>
+                    <option value="ดีลเดิมเป็นของคนเดิม (คนใหม่ดูแลงานใหม่)">
+                      ดีลเดิมเป็นของคนเดิม (คนใหม่ดูแลงานใหม่)
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  เหตุผล / โน้ตส่งมอบงานให้คนใหม่ * (บันทึกเข้าประวัติอัตโนมัติ)
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={handoverNote}
+                  onChange={(e) => setHandoverNote(e.target.value)}
+                  placeholder="เช่น เซลล์ก้องลาพักร้อน ฝากตามใบเสนอราคา QT-001 และนัดส่งเรท 40'RF ให้คุณสมชาย"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setHandoverTarget(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white font-bold"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  ยืนยันโอน & แจ้งเตือนผู้รับช่วงต่อ
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -13,22 +13,23 @@
    3-Mode Circadian Eye-Care Engine: Light Crisp | Warm Paper | Night Shift
    ========================================================================== */
 :root {
-  --tms-bg-canvas: #f6f5f1;
+  /* Focused Workday Neutral: Alert & Crisp (Not Frantic, Not Sleepy) */
+  --tms-bg-canvas: #f4f6f8;
   --tms-bg-surface: #ffffff;
-  --tms-bg-subtle: #f8f7f4;
-  --tms-bg-hover: #efeee9;
-  --tms-border: #e3e2dc;
-  --tms-border-strong: #cccac2;
-  --tms-text-primary: #171a1f;
-  --tms-text-secondary: #475569;
+  --tms-bg-subtle: #f8fafc;
+  --tms-bg-hover: #edf2f7;
+  --tms-border: #dce3ea;
+  --tms-border-strong: #c2cdd8;
+  --tms-text-primary: #0f172a;
+  --tms-text-secondary: #334155;
   --tms-text-muted: #64748b;
 
   /* Maritime Logistics Brand Palette */
   --tms-brand-navy: #102336;
-  --tms-brand-teal: #195c72;
-  --tms-brand-teal-hover: #144b5e;
-  --tms-brand-cyan: #06b6d4;
-  --tms-brand-amber: #f59e0b;
+  --tms-brand-teal: #0f5e78;
+  --tms-brand-teal-hover: #0c4d63;
+  --tms-brand-cyan: #0891b2;
+  --tms-brand-amber: #d97706;
 
   /* Lightweight Single-Layer Elevation (Zero GPU Lag on Low-Spec PCs) */
   --tms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -220,6 +221,29 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ==========================================================================
+   FOCUSED WORKDAY DEFAULT (Light Mode — Alert & Crisp, Not Frantic/Sleepy)
+   ========================================================================== */
+html:not([data-theme="warm"]):not([data-theme="dark"]) .bg-slate-100 {
+  background-color: var(--tms-bg-canvas);
+}
+
+html:not([data-theme="warm"]):not([data-theme="dark"]) .border-slate-200 {
+  border-color: var(--tms-border);
+}
+
+html:not([data-theme="dark"]) .bg-\[\#195c72\] {
+  background-color: var(--tms-brand-teal) !important;
+}
+
+html:not([data-theme="dark"]) .hover\:bg-\[\#134758\]:hover {
+  background-color: var(--tms-brand-teal-hover) !important;
+}
+
+html:not([data-theme="dark"]) .text-\[\#195c72\] {
+  color: var(--tms-brand-teal) !important;
 }
 
 /* ==========================================================================
