@@ -23,7 +23,7 @@ interface BookingFormProps {
 
 export function BookingForm({ existing }: BookingFormProps) {
   const router = useRouter();
-  const { state, activeRole, saveBooking, showToast } = useTMS();
+  const { state, activeRole, saveBooking, saveMaster, showToast } = useTMS();
 
   const [showPicker, setShowPicker] = useState(false);
   const [showMoreDetails, setShowMoreDetails] = useState(
@@ -127,16 +127,62 @@ export function BookingForm({ existing }: BookingFormProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.customer.trim()) return;
+    const custName = form.customer.trim();
+    if (!custName) return;
+
+    // Auto-Save to Masters (Single Entry -> Auto-Split into Customers / Pickup / Returns Masters)
+    const autoSaved: string[] = [];
+    const hasCustomer = state.masters.customers.some(
+      (c) => c.name.trim().toLowerCase() === custName.toLowerCase()
+    );
+    if (!hasCustomer) {
+      saveMaster("customers", {
+        name: custName,
+        receiptName: form.receiptName.trim() || custName,
+        receiptAddress: form.receiptAddress.trim() || undefined,
+      });
+      autoSaved.push(`ลูกค้า "${custName}"`);
+    }
+
+    const pickupName = form.pickupYard.trim();
+    if (
+      pickupName &&
+      !state.masters.pickup.some(
+        (p) => p.name.trim().toLowerCase() === pickupName.toLowerCase()
+      )
+    ) {
+      saveMaster("pickup", { name: pickupName });
+      autoSaved.push(`ลานรับตู้ "${pickupName}"`);
+    }
+
+    const returnName = form.returnYard.trim();
+    if (
+      returnName &&
+      !state.masters.returns.some(
+        (r) => r.name.trim().toLowerCase() === returnName.toLowerCase()
+      )
+    ) {
+      saveMaster("returns", { name: returnName });
+      autoSaved.push(`ลานคืนตู้ "${returnName}"`);
+    }
+
     const id = saveBooking(
       {
         ...form,
-        customer: form.customer.trim(),
+        customer: custName,
+        pickupYard: pickupName,
+        returnYard: returnName,
         quantity: Math.max(Number(form.quantity) || 1, minQty),
         freightRate: Number(form.freightRate) || 0,
       },
       existing?.id
     );
+
+    if (autoSaved.length > 0) {
+      showToast(
+        `บันทึกบุ๊กกิ้ง ${id} + แยกเก็บเข้าฐานข้อมูลกลางอัตโนมัติ: ${autoSaved.join(", ")}`
+      );
+    }
     router.push(`/bookings/${encodeURIComponent(id)}`);
   };
 
