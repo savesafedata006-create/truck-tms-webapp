@@ -4,15 +4,105 @@ import React, { useState } from "react";
 import { Box, Package, Snowflake, AlertTriangle, X, Check } from "lucide-react";
 
 export const CONTAINER_SIZE_OPTIONS = [
-  { code: "20'GP", label: "20' GP (Dry)", desc: "ตู้แห้ง 20 ฟุต มาตรฐาน", isReefer: false },
-  { code: "40'GP", label: "40' GP (Dry)", desc: "ตู้แห้ง 40 ฟุต มาตรฐาน", isReefer: false },
-  { code: "40'HC", label: "40' HC (High Cube)", desc: "ตู้แห้ง 40 ฟุต สูงพิเศษ 9'6\"", isReefer: false },
-  { code: "20'RF", label: "20' RF (Reefer)", desc: "ตู้เย็นควบคุมอุณหภูมิ 20 ฟุต", isReefer: true },
-  { code: "40'RH", label: "40' RH (Reefer HC)", desc: "ตู้เย็นสูง 40 ฟุต (สายเรือ/ผลไม้/แช่แข็ง)", isReefer: true },
-  { code: "20'OT", label: "20' OT (Open Top)", desc: "ตู้เปิดหลังคา โหลดเครนด้านบน", isReefer: false },
-  { code: "40'OT", label: "40' OT (Open Top)", desc: "ตู้เปิดหลังคา 40 ฟุต เครื่องจักรสูง", isReefer: false },
-  { code: "FR", label: "Flat Rack (20'/40')", desc: "ตู้พื้นเรียบ สินค้าขนาดใหญ่/กว้างพิเศษ", isReefer: false },
-  { code: "ISO Tank", label: "ISO Tank 20'", desc: "ตู้แทงค์ของเหลว / เคมีภัณฑ์", isReefer: false },
+  {
+    code: "20'GP",
+    label: "20' GP",
+    abbrMeaning: "GP = General Purpose (ตู้แห้งมาตรฐาน)",
+    dimensions: "ยาว 6.06 × กว้าง 2.44 × สูง 2.59 ม. • ~28 ตัน",
+    desc: "ตู้แห้ง 20 ฟุต เหมาะกับสินค้าหนัก (เหล็ก, ข้าวสาร, เม็ดพลาสติก)",
+    isReefer: false,
+  },
+  {
+    code: "40'GP",
+    label: "40' GP",
+    abbrMeaning: "GP = General Purpose (ตู้แห้งมาตรฐาน)",
+    dimensions: "ยาว 12.19 × กว้าง 2.44 × สูง 2.59 ม. • ~26 ตัน",
+    desc: "ตู้แห้ง 40 ฟุต เหมาะกับสินค้ากล่อง/พาเลทน้ำหนักปานกลาง",
+    isReefer: false,
+  },
+  {
+    code: "40'HC",
+    label: "40' HC",
+    abbrMeaning: "HC = High Cube (ตู้สูงพิเศษ 9'6\")",
+    dimensions: "ยาว 12.19 × กว้าง 2.44 × สูง 2.90 ม. • ~26 ตัน",
+    desc: "ตู้แห้ง 40 ฟุต สูงพิเศษ ใส่ของได้เยอะขึ้น (นิยมที่สุด)",
+    isReefer: false,
+  },
+  {
+    code: "45'HC",
+    label: "45' HC",
+    abbrMeaning: "HC = High Cube (ตู้ยาวพิเศษ)",
+    dimensions: "ยาว 13.72 × กว้าง 2.44 × สูง 2.90 ม. • ~25 ตัน",
+    desc: "ตู้แห้งยาวพิเศษ 45 ฟุต เหมาะกับสินค้าเบาแต่กินพื้นที่มาก",
+    isReefer: false,
+  },
+  {
+    code: "20'RF",
+    label: "20' RF",
+    abbrMeaning: "RF = Reefer (ตู้เย็นควบคุมอุณหภูมิ)",
+    dimensions: "ยาว 6.06 × กว้าง 2.44 × สูง 2.59 ม. • -25°C ถึง +25°C",
+    desc: "ตู้เย็น 20 ฟุต สำหรับอาหารแช่แข็ง/แช่เย็นปริมาณไม่มาก",
+    isReefer: true,
+  },
+  {
+    code: "40'RH",
+    label: "40' RH",
+    abbrMeaning: "RH = Reefer High Cube (ตู้เย็นสูง 40')",
+    dimensions: "ยาว 12.19 × กว้าง 2.44 × สูง 2.90 ม. • -25°C ถึง +25°C",
+    desc: "ตู้เย็นสูง 40 ฟุต (ส่งออกทุเรียน, ผลไม้, อาหารทะเลแช่แข็ง)",
+    isReefer: true,
+  },
+  {
+    code: "20'OT",
+    label: "20' OT",
+    abbrMeaning: "OT = Open Top (ตู้เปิดหลังคาผ้าใบ)",
+    dimensions: "ยาว 6.06 × กว้าง 2.44 × สูง 2.59 ม.",
+    desc: "ตู้เปิดหลังคา 20 ฟุต ใช้เครนยกของหนัก/สูงลงจากด้านบน",
+    isReefer: false,
+  },
+  {
+    code: "40'OT",
+    label: "40' OT",
+    abbrMeaning: "OT = Open Top (ตู้เปิดหลังคาผ้าใบ)",
+    dimensions: "ยาว 12.19 × กว้าง 2.44 × สูง 2.59 ม.",
+    desc: "ตู้เปิดหลังคา 40 ฟุต สำหรับเครื่องจักรสูงเกินหลังคาตู้ปกติ",
+    isReefer: false,
+  },
+  {
+    code: "20'FR",
+    label: "20' FR",
+    abbrMeaning: "FR = Flat Rack (ตู้พื้นเรียบไร้ผนังข้าง)",
+    dimensions: "ยาว 6.06 × กว้าง 2.44 ม. (รับกว้าง/สูงพิเศษ)",
+    desc: "ตู้พื้นเรียบ 20 ฟุต สำหรับเครื่องจักรขนาดใหญ่หรือเกินขนาด (OOG)",
+    isReefer: false,
+  },
+  {
+    code: "40'FR",
+    label: "40' FR",
+    abbrMeaning: "FR = Flat Rack (ตู้พื้นเรียบไร้ผนังข้าง)",
+    dimensions: "ยาว 12.19 × กว้าง 2.44 ม. (รับกว้าง/สูงพิเศษ)",
+    desc: "ตู้พื้นเรียบ 40 ฟุต สำหรับเรือ, ท่อใหญ่, เครื่องจักรโรงงาน",
+    isReefer: false,
+  },
+  {
+    code: "20'ISO Tank",
+    label: "20' ISO Tank",
+    abbrMeaning: "ISO Tank = ตู้แทงค์มาตรฐานสากล",
+    dimensions: "ความจุ 21,000 – 26,000 ลิตร (กรอบ 20 ฟุต)",
+    desc: "ตู้แทงค์บรรจุของเหลว / เคมีภัณฑ์ / น้ำมันพืช (มักใช้ พขร. ท.4)",
+    isReefer: false,
+  },
+] as const;
+
+const ABBR_GLOSSARY = [
+  ["GP / DC", "General Purpose / Dry Container = ตู้แห้งมาตรฐาน"],
+  ["HC / HQ", "High Cube = ตู้ทรงสูงพิเศษ (สูง 9 ฟุต 6 นิ้ว / ~2.90 ม.)"],
+  ["RF", "Reefer = ตู้เย็นควบคุมอุณหภูมิ (ต้องใช้ชุดปั่นไฟ Genset)"],
+  ["RH", "Reefer High Cube = ตู้เย็นทรงสูงพิเศษ 40 ฟุต"],
+  ["OT", "Open Top = ตู้เปิดหลังคาคลุมผ้าใบ สำหรับใช้เครนยกด้านบน"],
+  ["FR", "Flat Rack = ตู้พื้นเรียบไม่มีผนังข้าง/หลังคา สำหรับของใหญ่พิเศษ"],
+  ["DG", "Dangerous Goods = วัตถุอันตราย/เคมี (ต้องระบุ UN Class + พขร. ท.4)"],
+  ["OOG", "Out of Gauge = สินค้ากว้าง/สูง/ยาวเกินขอบเขตตู้ปกติ"],
 ] as const;
 
 export const CARGO_CATEGORY_OPTIONS = [
@@ -158,12 +248,33 @@ export function ContainerCargoPickerModal({
                         <Snowflake className="h-3.5 w-3.5 text-sky-600 shrink-0" />
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    <div className="text-[10px] font-bold text-[#195c72] mt-0.5">
+                      {opt.abbrMeaning}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      {opt.dimensions}
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-1 leading-snug">
                       {opt.desc}
                     </div>
                   </button>
                 );
               })}
+            </div>
+
+            {/* Abbreviation Glossary Box */}
+            <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <div className="text-[11px] font-bold text-slate-700 mb-1.5">
+                คำอธิบายตัวย่อตู้คอนเทนเนอร์สากล (เผื่อทีมงานเช็กความหมาย)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[10.5px] text-slate-600">
+                {ABBR_GLOSSARY.map(([code, meaning]) => (
+                  <div key={code}>
+                    <strong className="font-mono text-[#195c72]">{code}:</strong>{" "}
+                    {meaning}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
