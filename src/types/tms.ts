@@ -269,7 +269,14 @@ export interface ContainerTrip {
   waitingLogs?: TripWaitingLog[]; // บันทึกเวลารอคิวหน้าท่าเรือ/โรงงาน
 }
 
-export type JobType = "Export" | "Import" | "ย้ายตู้เปล่า";
+export type JobType =
+  | "Export"
+  | "Import"
+  | "ย้ายตู้เปล่า"
+  | "งานในประเทศ"
+  | "ข้ามแดน (Cross-Border)"
+  | "วางหาง / Drop ตู้"
+  | "เหมาคัน / รายวัน";
 
 export type JobDocCategory =
   | "Booking / D/O"
@@ -373,6 +380,26 @@ export type SalesStage =
   | "ปิดดีลได้งาน"
   | "ไม่ผ่าน";
 
+export interface SalesActivityLog {
+  id: string;
+  timestamp: string;
+  channel: "โทร" | "LINE" | "เข้าพบ" | "อีเมล";
+  note: string;
+  by: string;
+}
+
+export interface SalesExpense {
+  id: string;
+  date: string;
+  salesOwner: string;
+  category: "ค่าน้ำมันพบลูกค้า" | "ค่าทางด่วน" | "ค่ารับรองลูกค้า" | "ค่าจอดรถ/อื่นๆ";
+  amount: number;
+  customerName?: string;
+  note?: string;
+  receiptDataUrl?: string;
+  status: "รอตรวจบัญชี" | "อนุมัติจ่ายแล้ว";
+}
+
 export interface SalesLineItem {
   code: string; // เช่น TLC-1, TLC-2
   description: string; // รายละเอียดค่าบริการ
@@ -408,6 +435,7 @@ export interface SalesLead {
   internalNote?: string; // โน้ตภายในบริษัท (ไม่แสดงบนใบเสนอราคา)
   convertedBookingId?: string;
   revision?: number; // รอบแก้ไขใบเสนอราคา เช่น Rev.1, Rev.2
+  activities?: SalesActivityLog[]; // ประวัติการคุย/ติดตามลูกค้า
   createdAt: string;
 }
 
@@ -510,6 +538,7 @@ export interface TMSState {
   driverBlacklist?: DriverBlacklistEntry[];
   deptRequests?: DeptRequest[];
   lockedPeriods?: string[]; // งวดบัญชีที่ล็อกปิดงบแล้ว เช่น ["2026-11"]
+  salesExpenses?: SalesExpense[]; // บิลเบิกค่าใช้จ่ายงานขาย (น้ำมัน/ทางด่วน/รับรอง)
 }
 
 export interface CatalogField {
@@ -670,7 +699,15 @@ export const THAI_BANKS = [
   "ออมสิน (GSB)",
 ];
 
-export const JOB_TYPES: JobType[] = ["Export", "Import", "ย้ายตู้เปล่า"];
+export const JOB_TYPES: JobType[] = [
+  "Export",
+  "Import",
+  "ย้ายตู้เปล่า",
+  "งานในประเทศ",
+  "ข้ามแดน (Cross-Border)",
+  "วางหาง / Drop ตู้",
+  "เหมาคัน / รายวัน",
+];
 
 export const JOB_DOC_CATEGORIES: JobDocCategory[] = [
   "Booking / D/O",

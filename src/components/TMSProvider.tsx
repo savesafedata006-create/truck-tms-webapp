@@ -23,6 +23,8 @@ import type {
   MasterEntry,
   MasterKind,
   RealtimeAlert,
+  SalesActivityLog,
+  SalesExpense,
   SalesLead,
   SystemUser,
   TMSState,
@@ -236,6 +238,12 @@ interface TMSContextValue {
   ) => void;
   deleteSalesLead: (id: string) => void;
   convertLeadToBooking: (leadId: string) => string | null;
+  addSalesActivity: (
+    leadId: string,
+    activity: Omit<SalesActivityLog, "id" | "timestamp">
+  ) => void;
+  addSalesExpense: (expense: Omit<SalesExpense, "id" | "status">) => void;
+  approveSalesExpense: (id: string) => void;
   saveSystemUser: (
     user: Omit<SystemUser, "id">,
     existingId?: string
@@ -1708,6 +1716,71 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast]
   );
 
+  const addSalesActivity = useCallback(
+    (leadId: string, activity: Omit<SalesActivityLog, "id" | "timestamp">) => {
+      const created: SalesActivityLog = {
+        ...activity,
+        id: `ACT-${generateId().slice(0, 6)}`,
+        timestamp: new Date().toISOString(),
+      };
+      commit((prev) => ({
+        ...prev,
+        salesLeads: (prev.salesLeads || []).map((l) =>
+          l.id === leadId
+            ? { ...l, activities: [created, ...(l.activities || [])] }
+            : l
+        ),
+      }));
+      showToast("บันทึกประวัติการติดตามลูกค้าเรียบร้อย ✓");
+    },
+    [commit, showToast]
+  );
+
+  const addSalesExpense = useCallback(
+    (expense: Omit<SalesExpense, "id" | "status">) => {
+      const created: SalesExpense = {
+        ...expense,
+        id: `SEXP-${generateId().slice(0, 6)}`,
+        status: "รอตรวจบัญชี",
+      };
+      commit((prev) => ({
+        ...prev,
+        salesExpenses: [created, ...(prev.salesExpenses || [])],
+      }));
+      showToast("ส่งบิลเบิกค่าใช้จ่ายงานขายเข้าบัญชีแล้ว ✓");
+      pushAlert({
+        level: "info",
+        title: `🧾 บิลเบิกงานขายใหม่: ${created.category}`,
+        message: `${created.salesOwner} เบิก ฿${created.amount.toLocaleString()}${
+          created.customerName ? ` (ลูกค้า: ${created.customerName})` : ""
+        }`,
+        href: "/sales",
+        targetRoles: ["admin", "accounting"],
+      });
+    },
+    [commit, showToast, pushAlert]
+  );
+
+  const approveSalesExpense = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        salesExpenses: (prev.salesExpenses || []).map((e) =>
+          e.id === id ? { ...e, status: "อนุมัติจ่ายแล้ว" } : e
+        ),
+      }));
+      showToast("อนุมัติจ่ายบิลค่าใช้จ่ายงานขายแล้ว ✓");
+      pushAlert({
+        level: "success",
+        title: "✅ บัญชีอนุมัติจ่ายบิลเบิกงานขายแล้ว",
+        message: `รายการ ${id} ได้รับอนุมัติจ่ายคืนแล้ว`,
+        href: "/sales",
+        targetRoles: ["admin", "sales"],
+      });
+    },
+    [commit, showToast, pushAlert]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1773,6 +1846,9 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         saveSalesLead,
         deleteSalesLead,
         convertLeadToBooking,
+        addSalesActivity,
+        addSalesExpense,
+        approveSalesExpense,
         saveSystemUser,
         deleteSystemUser,
         updateCompanyProfile,

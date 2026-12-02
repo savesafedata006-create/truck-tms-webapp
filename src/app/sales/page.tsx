@@ -104,9 +104,14 @@ export default function SalesPipelinePage() {
   const {
     state,
     ready,
+    activeRole,
     saveSalesLead,
     deleteSalesLead,
     convertLeadToBooking,
+    addSalesActivity,
+    addSalesExpense,
+    approveSalesExpense,
+    pushAlert,
     showToast,
   } = useTMS();
 
@@ -117,6 +122,23 @@ export default function SalesPipelinePage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [quotePreview, setQuotePreview] = useState<SalesLead | null>(null);
   const [previewDocMode, setPreviewDocMode] = useState<"QT" | "IV">("QT");
+  const [commissionPct, setCommissionPct] = useState(2);
+  const [showExpensesPanel, setShowExpensesPanel] = useState(false);
+  const [expForm, setExpForm] = useState({
+    category: "ค่าน้ำมันพบลูกค้า" as
+      | "ค่าน้ำมันพบลูกค้า"
+      | "ค่าทางด่วน"
+      | "ค่ารับรองลูกค้า"
+      | "ค่าจอดรถ/อื่นๆ",
+    amount: "",
+    customerName: "",
+    note: "",
+    receiptDataUrl: "",
+  });
+  const [openActLeadId, setOpenActLeadId] = useState<string | null>(null);
+  const [actChannel, setActChannel] = useState<"โทร" | "LINE" | "เข้าพบ" | "อีเมล">("โทร");
+  const [actNote, setActNote] = useState("");
+  const [notifiedDue, setNotifiedDue] = useState(false);
 
   useEffect(() => {
     setNow(todayISO());
@@ -138,6 +160,18 @@ export default function SalesPipelinePage() {
       (sum, l) => sum + Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1),
       0
     );
+    const wonRevenue = won.reduce(
+      (sum, l) => sum + Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1),
+      0
+    );
+    const paidCommissionBase = won.reduce((sum, l) => {
+      if (!l.convertedBookingId) return sum;
+      const bk = state.jobs.find((j) => j.id === l.convertedBookingId);
+      if (bk?.billingStatus === "รับเงินแล้ว") {
+        return sum + Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1);
+      }
+      return sum;
+    }, 0);
     const dueToday = active.filter(
       (l) => Boolean(l.nextFollowUpDate) && Boolean(now) && (l.nextFollowUpDate || "") <= now
     ).length;
@@ -145,10 +179,27 @@ export default function SalesPipelinePage() {
       total: leads.length,
       activeCount: active.length,
       wonCount: won.length,
+      wonRevenue,
+      paidCommissionBase,
       monthlyPotential,
       dueToday,
     };
-  }, [leads, now]);
+  }, [leads, now, state.jobs]);
+
+  // Role-Aware Sales Follow-Up Popup Alert
+  useEffect(() => {
+    if (!ready || !now || notifiedDue) return;
+    if (stats.dueToday > 0 && (activeRole === "sales" || activeRole === "admin")) {
+      setNotifiedDue(true);
+      pushAlert({
+        level: "urgent",
+        title: `⏰ แจ้งเตือนฝ่ายขาย: ถึงนัดติดตามลูกค้าวันนี้ ${stats.dueToday} ราย`,
+        message: "กรุณาโทร/ทัก LINE ติดตามลูกค้าในหน้าฝ่ายขายเพื่อปิดดีล",
+        href: "/sales",
+        targetRoles: ["admin", "sales"],
+      });
+    }
+  }, [ready, now, notifiedDue, stats.dueToday, activeRole, pushAlert]);
 
   const salesStaffOptions = useMemo(() => {
     const activeUsers = (state.users || []).filter(
@@ -303,6 +354,211 @@ export default function SalesPipelinePage() {
               <span className="text-xs font-normal text-slate-500">ราย</span>
             </div>
           </div>
+        </div>
+
+        {/* Sales Commission Summary + Sales Expenses Toggle */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-4 flex-wrap text-xs">
+              <div>
+                <div className="text-slate-500">ยอดขายที่ปิดดีลแล้ว</div>
+                <div className="text-base font-bold text-slate-900">
+                  ฿{formatMoney(stats.wonRevenue)}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-500">เรทคอมฯ</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  step="0.5"
+                  value={commissionPct}
+                  onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
+                  className="w-14 rounded border border-slate-300 px-1.5 py-0.5 text-center font-bold text-slate-900"
+                />
+                <span className="text-slate-500">%</span>
+              </div>
+              <div>
+                <div className="text-slate-500">รอรับคอมฯ (ลูกค้ายังไม่โอน)</div>
+                <div className="text-sm font-bold text-amber-700">
+                  ฿
+                  {formatMoney(
+                    ((stats.wonRevenue - stats.paidCommissionBase) *
+                      commissionPct) /
+                      100
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">พร้อมจ่ายคอมฯ (รับเงินแล้ว)</div>
+                <div className="text-sm font-bold text-emerald-700">
+                  ฿{formatMoney((stats.paidCommissionBase * commissionPct) / 100)}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowExpensesPanel((p) => !p)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold shrink-0 ${
+                showExpensesPanel
+                  ? "bg-[#195c72] text-white border-[#195c72]"
+                  : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100"
+              }`}
+            >
+              🧾 บิลเบิกค่าใช้จ่ายงานขาย ({(state.salesExpenses || []).length})
+            </button>
+          </div>
+
+          {showExpensesPanel && (
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const amt = Number(expForm.amount);
+                  if (!amt || amt <= 0) return;
+                  addSalesExpense({
+                    date: now || todayISO(),
+                    salesOwner: defaultOwnerLabel || "ฝ่ายขาย",
+                    category: expForm.category,
+                    amount: amt,
+                    customerName: expForm.customerName.trim() || undefined,
+                    note: expForm.note.trim() || undefined,
+                    receiptDataUrl: expForm.receiptDataUrl || undefined,
+                  });
+                  setExpForm({
+                    category: "ค่าน้ำมันพบลูกค้า",
+                    amount: "",
+                    customerName: "",
+                    note: "",
+                    receiptDataUrl: "",
+                  });
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200"
+              >
+                <select
+                  value={expForm.category}
+                  onChange={(e) =>
+                    setExpForm((p) => ({
+                      ...p,
+                      category: e.target.value as typeof expForm.category,
+                    }))
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <option value="ค่าน้ำมันพบลูกค้า">ค่าน้ำมันพบลูกค้า</option>
+                  <option value="ค่าทางด่วน">ค่าทางด่วน</option>
+                  <option value="ค่ารับรองลูกค้า">ค่ารับรองลูกค้า (Entertain)</option>
+                  <option value="ค่าจอดรถ/อื่นๆ">ค่าจอดรถ/อื่นๆ</option>
+                </select>
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  value={expForm.amount}
+                  onChange={(e) =>
+                    setExpForm((p) => ({ ...p, amount: e.target.value }))
+                  }
+                  placeholder="จำนวนเงิน (บาท) *"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  value={expForm.customerName}
+                  onChange={(e) =>
+                    setExpForm((p) => ({ ...p, customerName: e.target.value }))
+                  }
+                  placeholder="ลูกค้าที่ไปพบ (ถ้ามี)"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  value={expForm.note}
+                  onChange={(e) =>
+                    setExpForm((p) => ({ ...p, note: e.target.value }))
+                  }
+                  placeholder="หมายเหตุ / ปั๊ม / ร้าน"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <label className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  {expForm.receiptDataUrl ? "แนบใบเสร็จแล้ว ✓" : "แนบรูปใบเสร็จ"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      if (f.size > 900 * 1024) {
+                        showToast("รูปใบเสร็จต้องไม่เกิน 900 KB");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () =>
+                        setExpForm((p) => ({
+                          ...p,
+                          receiptDataUrl: String(reader.result || ""),
+                        }));
+                      reader.readAsDataURL(f);
+                    }}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold px-3 py-1.5"
+                >
+                  + ส่งเบิกบัญชี
+                </button>
+              </form>
+
+              {(state.salesExpenses || []).length > 0 && (
+                <div className="space-y-1.5">
+                  {(state.salesExpenses || []).map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">
+                          {ex.category}
+                        </span>{" "}
+                        <span className="text-slate-500">
+                          · {formatThaiDate(ex.date)} · {ex.salesOwner}
+                          {ex.customerName ? ` · ลูกค้า: ${ex.customerName}` : ""}
+                          {ex.note ? ` (${ex.note})` : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold text-slate-900">
+                          ฿{formatMoney(ex.amount)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            ex.status === "อนุมัติจ่ายแล้ว"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {ex.status}
+                        </span>
+                        {ex.status === "รอตรวจบัญชี" &&
+                          (activeRole === "admin" ||
+                            activeRole === "accounting") && (
+                            <button
+                              type="button"
+                              onClick={() => approveSalesExpense(ex.id)}
+                              className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold"
+                            >
+                              อนุมัติจ่าย
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Add / Edit Form */}
@@ -1076,6 +1332,89 @@ export default function SalesPipelinePage() {
                     🔒 โน้ตภายใน (ไม่โชว์บนใบเสนอราคา): {l.internalNote}
                   </div>
                 )}
+
+                {/* Sales Call / LINE Activity Log per Deal */}
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenActLeadId(openActLeadId === l.id ? null : l.id)
+                      }
+                      className="text-xs font-bold text-[#195c72] hover:underline"
+                    >
+                      📞 ประวัติการคุย / ติดตามลูกค้า ({(l.activities || []).length} ครั้ง)
+                    </button>
+                  </div>
+                  {openActLeadId === l.id && (
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <select
+                          value={actChannel}
+                          onChange={(e) =>
+                            setActChannel(
+                              e.target.value as "โทร" | "LINE" | "เข้าพบ" | "อีเมล"
+                            )
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                        >
+                          <option value="โทร">📞 โทรศัพท์</option>
+                          <option value="LINE">💬 ทัก LINE</option>
+                          <option value="เข้าพบ">🤝 เข้าพบหน้างาน</option>
+                          <option value="อีเมล">✉️ อีเมล</option>
+                        </select>
+                        <input
+                          value={actNote}
+                          onChange={(e) => setActNote(e.target.value)}
+                          placeholder="บันทึกสั้นๆ เช่น ลูกค้าขอต่อราคา 200 บ., นัดยืนยันวันศุกร์..."
+                          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!actNote.trim()) return;
+                            addSalesActivity(l.id, {
+                              channel: actChannel,
+                              note: actNote.trim(),
+                              by: l.ownerName || defaultOwnerLabel || "ฝ่ายขาย",
+                            });
+                            setActNote("");
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#195c72] text-white text-xs font-bold shrink-0"
+                        >
+                          + บันทึกประวัติ
+                        </button>
+                      </div>
+                      {(l.activities || []).length === 0 ? (
+                        <div className="text-[11px] text-slate-400 text-center py-2">
+                          ยังไม่มีประวัติการคุยของลูกค้ารายนี้
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {(l.activities || []).map((a) => (
+                            <div
+                              key={a.id}
+                              className="flex items-start justify-between gap-2 bg-white rounded-lg border border-slate-100 px-3 py-1.5 text-xs"
+                            >
+                              <div>
+                                <span className="font-bold text-cyan-800 mr-1.5">
+                                  [{a.channel}]
+                                </span>
+                                <span className="text-slate-800">{a.note}</span>
+                                <span className="text-[10px] text-slate-400 ml-1.5">
+                                  — {a.by}
+                                </span>
+                              </div>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {formatThaiDate(a.timestamp)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             ))
           )}
