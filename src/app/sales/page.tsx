@@ -20,6 +20,8 @@ import {
   Calculator,
   Search,
   Filter,
+  History,
+  Calendar,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -123,6 +125,15 @@ export default function SalesPipelinePage() {
   const [ownerFilter, setOwnerFilter] = useState("ALL");
   const [jobTypeFilter, setJobTypeFilter] = useState<"ALL" | JobType>("ALL");
   const [onlyDueToday, setOnlyDueToday] = useState(false);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [periodPreset, setPeriodPreset] = useState<
+    "ALL" | "THIS_MONTH" | "LAST_MONTH" | "LAST_3M" | "THIS_YEAR"
+  >("ALL");
+  const [sortBy, setSortBy] = useState<"NEWEST" | "OLDEST" | "VALUE_DESC">(
+    "NEWEST"
+  );
+  const [historyCompany, setHistoryCompany] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<SalesLead | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -170,7 +181,11 @@ export default function SalesPipelinePage() {
     searchQuery.trim() !== "" ||
     ownerFilter !== "ALL" ||
     jobTypeFilter !== "ALL" ||
-    onlyDueToday;
+    onlyDueToday ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    periodPreset !== "ALL" ||
+    sortBy !== "NEWEST";
 
   const clearAllFilters = () => {
     setStageFilter("ALL");
@@ -178,16 +193,115 @@ export default function SalesPipelinePage() {
     setOwnerFilter("ALL");
     setJobTypeFilter("ALL");
     setOnlyDueToday(false);
+    setDateFrom("");
+    setDateTo("");
+    setPeriodPreset("ALL");
+    setSortBy("NEWEST");
   };
+
+  const applyPeriodPreset = (
+    preset: "ALL" | "THIS_MONTH" | "LAST_MONTH" | "LAST_3M" | "THIS_YEAR"
+  ) => {
+    setPeriodPreset(preset);
+    if (preset === "ALL") {
+      setDateFrom("");
+      setDateTo("");
+      return;
+    }
+    const base = now ? new Date(now) : new Date();
+    const y = base.getFullYear();
+    const m = base.getMonth();
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    if (preset === "THIS_MONTH") {
+      setDateFrom(fmt(new Date(y, m, 1)));
+      setDateTo(fmt(new Date(y, m + 1, 0)));
+    } else if (preset === "LAST_MONTH") {
+      setDateFrom(fmt(new Date(y, m - 1, 1)));
+      setDateTo(fmt(new Date(y, m, 0)));
+    } else if (preset === "LAST_3M") {
+      setDateFrom(fmt(new Date(y, m - 2, 1)));
+      setDateTo(fmt(new Date(y, m + 1, 0)));
+    } else if (preset === "THIS_YEAR") {
+      setDateFrom(`${y}-01-01`);
+      setDateTo(`${y}-12-31`);
+    }
+  };
+
+  const allCompanyNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of leads) {
+      if (l.companyName?.trim()) set.add(l.companyName.trim());
+    }
+    for (const c of state.masters.customers || []) {
+      if (c.name?.trim()) set.add(c.name.trim());
+    }
+    for (const j of state.jobs || []) {
+      if (j.customer?.trim()) set.add(j.customer.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
+  }, [leads, state.masters.customers, state.jobs]);
+
+  const companyHistoryData = useMemo(() => {
+    if (!historyCompany) return null;
+    const key = historyCompany.trim().toLowerCase();
+    const master = (state.masters.customers || []).find(
+      (c) => c.name.trim().toLowerCase() === key
+    );
+    const companyLeads = leads
+      .filter((l) => l.companyName.trim().toLowerCase() === key)
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    const companyJobs = (state.jobs || [])
+      .filter((j) => (j.customer || "").trim().toLowerCase() === key)
+      .sort((a, b) =>
+        (b.plannedPickup || b.id).localeCompare(a.plannedPickup || a.id)
+      );
+    const allActivities = companyLeads
+      .flatMap((l) =>
+        (l.activities || []).map((act) => ({
+          ...act,
+          quoteNo: l.quoteNo,
+          stage: l.stage,
+        }))
+      )
+      .sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+    const wonLeads = companyLeads.filter((l) => l.stage === "ปิดดีลได้งาน");
+    const winRate =
+      companyLeads.length > 0
+        ? Math.round((wonLeads.length / companyLeads.length) * 100)
+        : 0;
+    const totalJobValue = companyJobs
+      .filter((j) => !j.cancelled)
+      .reduce(
+        (sum, j) => sum + Number(j.freightRate || 0) * Number(j.quantity || 1),
+        0
+      );
+    return {
+      name: historyCompany,
+      master,
+      companyLeads,
+      companyJobs,
+      allActivities,
+      wonCount: wonLeads.length,
+      winRate,
+      totalJobValue,
+    };
+  }, [historyCompany, leads, state.masters.customers, state.jobs]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return leads.filter((l) => {
+    const result = leads.filter((l) => {
       if (stageFilter !== "ALL" && l.stage !== stageFilter) return false;
       if (ownerFilter !== "ALL" && (l.ownerName || "").trim() !== ownerFilter) {
         return false;
       }
       if (jobTypeFilter !== "ALL" && l.jobType !== jobTypeFilter) return false;
+      if (dateFrom || dateTo) {
+        const createdDay = (l.createdAt || "").slice(0, 10);
+        if (dateFrom && (!createdDay || createdDay < dateFrom)) return false;
+        if (dateTo && (!createdDay || createdDay > dateTo)) return false;
+      }
       if (onlyDueToday) {
         const isActive =
           l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน";
@@ -225,7 +339,30 @@ export default function SalesPipelinePage() {
       }
       return true;
     });
-  }, [leads, stageFilter, ownerFilter, jobTypeFilter, onlyDueToday, searchQuery, now]);
+
+    return [...result].sort((a, b) => {
+      if (sortBy === "OLDEST") {
+        return (a.createdAt || "").localeCompare(b.createdAt || "");
+      }
+      if (sortBy === "VALUE_DESC") {
+        const va = Number(a.quotedRate || 0) * Number(a.monthlyVolume || 1);
+        const vb = Number(b.quotedRate || 0) * Number(b.monthlyVolume || 1);
+        return vb - va;
+      }
+      return (b.createdAt || "").localeCompare(a.createdAt || "");
+    });
+  }, [
+    leads,
+    stageFilter,
+    ownerFilter,
+    jobTypeFilter,
+    dateFrom,
+    dateTo,
+    onlyDueToday,
+    searchQuery,
+    now,
+    sortBy,
+  ]);
 
   const stats = useMemo(() => {
     const active = leads.filter(
@@ -1257,6 +1394,94 @@ export default function SalesPipelinePage() {
             </div>
           </div>
 
+          {/* Historical Date Range & Quick Company History Lookup */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-center">
+            <div className="lg:col-span-5 flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 mr-1">
+                <Calendar className="h-3.5 w-3.5 text-[#195c72]" />
+                ดูย้อนหลัง:
+              </span>
+              {(
+                [
+                  ["ALL", "ทั้งหมด"],
+                  ["THIS_MONTH", "เดือนนี้"],
+                  ["LAST_MONTH", "เดือนที่แล้ว"],
+                  ["LAST_3M", "3 เดือนย้อนหลัง"],
+                  ["THIS_YEAR", "ปีนี้"],
+                ] as const
+              ).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => applyPeriodPreset(code)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                    periodPreset === code
+                      ? "bg-cyan-700 text-white border-cyan-700"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="lg:col-span-4 flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="ตั้งแต่วันที่"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setPeriodPreset("ALL");
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
+              />
+              <span className="text-xs text-slate-400">ถึง</span>
+              <input
+                type="date"
+                aria-label="ถึงวันที่"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setPeriodPreset("ALL");
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
+              />
+            </div>
+
+            <div className="lg:col-span-3 flex items-center gap-1.5">
+              <select
+                aria-label="เรียงลำดับ"
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(
+                    e.target.value as "NEWEST" | "OLDEST" | "VALUE_DESC"
+                  )
+                }
+                className="w-1/2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium"
+              >
+                <option value="NEWEST">ล่าสุดก่อน</option>
+                <option value="OLDEST">เก่าสุดก่อน</option>
+                <option value="VALUE_DESC">มูลค่าสูงสุด</option>
+              </select>
+              <select
+                aria-label="เปิดประวัติบริษัทย้อนหลัง"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) setHistoryCompany(e.target.value);
+                }}
+                className="w-1/2 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 px-2 py-1.5 text-xs font-bold"
+              >
+                <option value="">ประวัติบริษัท...</option>
+                {allCompanyNames.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {/* Stage Filter */}
           <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">
             {(["ALL", ...SALES_STAGES] as const).map((st) => (
@@ -1439,6 +1664,14 @@ export default function SalesPipelinePage() {
                         ปิดดีล & ส่งเปิดบุ๊กกิ้ง
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setHistoryCompany(l.companyName)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-semibold"
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      ประวัติย้อนหลัง
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEdit(l)}
@@ -1856,6 +2089,220 @@ export default function SalesPipelinePage() {
                     {state.companyProfile?.name || "Truck TMS Pro"} (Company Stamp)
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Company Historical Record Modal (ประวัติบริษัทย้อนหลังทั้งหมด) */}
+      {companyHistoryData && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto print:hidden">
+          <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-8 border border-slate-200">
+            <div className="flex items-center justify-between px-5 py-4 bg-[#195c72] text-white">
+              <div className="flex items-center gap-2.5">
+                <History className="h-5 w-5" />
+                <div>
+                  <h2 className="text-base font-bold leading-tight">
+                    ประวัติบริษัทย้อนหลัง: {companyHistoryData.name}
+                  </h2>
+                  <p className="text-[11px] text-cyan-100">
+                    {companyHistoryData.master?.customerCode
+                      ? `รหัสลูกค้า: ${companyHistoryData.master.customerCode} • `
+                      : ""}
+                    {companyHistoryData.master?.taxId
+                      ? `Tax ID: ${companyHistoryData.master.taxId} • `
+                      : ""}
+                    เครดิตเทอม {companyHistoryData.master?.creditTermDays ?? 30} วัน
+                    {companyHistoryData.master?.phone
+                      ? ` • โทร ${companyHistoryData.master.phone}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryCompany(null)}
+                className="p-1.5 rounded-lg hover:bg-white/15"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
+              {/* Summary KPIs */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <div className="text-[11px] text-slate-500">ใบเสนอราคาที่เคยออก</div>
+                  <div className="text-xl font-bold text-slate-900">
+                    {companyHistoryData.companyLeads.length} ใบ
+                  </div>
+                </div>
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+                  <div className="text-[11px] text-emerald-700">ปิดดีลสำเร็จ (Win Rate)</div>
+                  <div className="text-xl font-bold text-emerald-800">
+                    {companyHistoryData.wonCount} ดีล ({companyHistoryData.winRate}%)
+                  </div>
+                </div>
+                <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3">
+                  <div className="text-[11px] text-cyan-700">งานวิ่งจริง (Bookings)</div>
+                  <div className="text-xl font-bold text-cyan-900">
+                    {companyHistoryData.companyJobs.length} ใบจอง
+                  </div>
+                </div>
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+                  <div className="text-[11px] text-amber-700">ยอดงานวิ่งจริงสะสม</div>
+                  <div className="text-xl font-bold text-amber-900">
+                    ฿{formatMoney(companyHistoryData.totalJobValue)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Past Quotations */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  1. ประวัติใบเสนอราคา & เรทที่เคยเสนอ ({companyHistoryData.companyLeads.length})
+                </h3>
+                {companyHistoryData.companyLeads.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic">ยังไม่มีใบเสนอราคา</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    {companyHistoryData.companyLeads.map((ql) => (
+                      <div
+                        key={ql.id}
+                        className="p-3 flex items-center justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-slate-800">
+                              {ql.quoteNo}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                              {ql.stage}
+                            </span>
+                            <span className="text-slate-400">
+                              วันที่ {formatThaiDate(ql.createdAt)}
+                            </span>
+                            {ql.ownerName && (
+                              <span className="text-slate-500">• {ql.ownerName}</span>
+                            )}
+                          </div>
+                          <div className="text-slate-600">
+                            {ql.jobType} • {ql.pickupYard || "—"} →{" "}
+                            {ql.loadingPlace || "—"} → {ql.returnYard || "—"} (
+                            {ql.containerSpec || "—"})
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="text-right">
+                            <div className="font-bold text-[#195c72]">
+                              ฿{formatMoney(ql.quotedRate)} / เที่ยว
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              ประมาณ {ql.monthlyVolume || 1} เที่ยว/เดือน
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHistoryCompany(null);
+                              setPreviewDocMode("QT");
+                              setQuotePreview(ql);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#195c72] text-white text-[11px] font-semibold"
+                          >
+                            เปิด QT
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Past Actual Bookings */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  2. ประวัติใบจอง / งานวิ่งจริงที่ผ่านมา ({companyHistoryData.companyJobs.length})
+                </h3>
+                {companyHistoryData.companyJobs.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic">ยังไม่มีใบจองวิ่งงานจริงในระบบ</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    {companyHistoryData.companyJobs.map((jb) => (
+                      <div
+                        key={jb.id}
+                        className="p-3 flex items-center justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Link
+                              href={`/bookings/${encodeURIComponent(jb.id)}`}
+                              className="font-mono font-bold text-[#195c72] hover:underline"
+                            >
+                              {jb.id}
+                            </Link>
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                              {jb.jobType || "ขนส่ง"}
+                            </span>
+                            {jb.cancelled ? (
+                              <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">
+                                ยกเลิกแล้ว
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
+                                {jb.billingStatus || "ยังไม่วางบิล"}
+                              </span>
+                            )}
+                            {jb.plannedPickup && (
+                              <span className="text-slate-400">
+                                วันวิ่ง {formatThaiDate(jb.plannedPickup)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-slate-600">
+                            {jb.pickupYard || "—"} → {jb.returnYard || "—"} • {jb.quantity} ตู้
+                          </div>
+                        </div>
+                        <div className="font-bold text-slate-800">
+                          ฿{formatMoney(Number(jb.freightRate || 0) * Number(jb.quantity || 1))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Combined Activity Timeline */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  3. ประวัติการโทร / LINE / เข้าพบทั้งหมด ({companyHistoryData.allActivities.length})
+                </h3>
+                {companyHistoryData.allActivities.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic">ยังไม่มีบันทึกการติดตามลูกค้า</div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {companyHistoryData.allActivities.map((a) => (
+                      <div
+                        key={a.id}
+                        className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div>
+                          <span className="font-bold text-[#195c72] mr-1.5">
+                            [{a.channel}]
+                          </span>
+                          <span className="text-slate-800">{a.note}</span>
+                          <span className="ml-2 text-[10px] font-mono text-slate-400">
+                            ({a.quoteNo})
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 whitespace-nowrap">
+                          {formatThaiDate(a.timestamp)} • {a.by}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
