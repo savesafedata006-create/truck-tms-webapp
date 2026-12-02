@@ -35,6 +35,7 @@ import {
   JOB_TYPES,
   SALES_STAGES,
   type JobType,
+  type OceanFreightItem,
   type SalesLead,
   type SalesLineItem,
   type SalesStage,
@@ -98,6 +99,7 @@ const EMPTY_FORM = {
   containerSpec: "40' HC",
   monthlyVolume: 10,
   quotedRate: 7000,
+  oceanFreightItems: [] as OceanFreightItem[],
   lineItems: [] as SalesLineItem[],
   validUntil: "",
   estimatedCost: 5000,
@@ -929,6 +931,7 @@ function SalesPipelineInner() {
       containerSpec: l.containerSpec || "",
       monthlyVolume: l.monthlyVolume ?? 10,
       quotedRate: l.quotedRate ?? 0,
+      oceanFreightItems: l.oceanFreightItems ? [...l.oceanFreightItems] : [],
       lineItems: l.lineItems ? [...l.lineItems] : [],
       validUntil: l.validUntil || "",
       estimatedCost: l.estimatedCost ?? 0,
@@ -2367,6 +2370,140 @@ function SalesPipelineInner() {
                   </Link>
                 </div>
               )}
+              {/* Section 1: Ocean Freight (USD) Items — Optional for Sea Freight / Durian Export */}
+              <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-sky-900">
+                    🚢 หมวด 1: OCEAN FREIGHT / ค่าขนส่งสินค้าทางเรือ (สกุลเงิน USD — สำหรับงานเรือ)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((p) => ({
+                        ...p,
+                        oceanFreightItems: [
+                          ...p.oceanFreightItems,
+                          {
+                            goods: "ทุเรียนสด / สินค้าส่งออก",
+                            pol: "Laem Chabang",
+                            pod: "Nansha",
+                            sizeCont: p.containerSpec || "40'RH",
+                            etd: "",
+                            qty: 1,
+                            rateUsd: 1200,
+                            remark: "",
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-bold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    เพิ่มรายการ Ocean Freight (USD)
+                  </button>
+                </div>
+                {form.oceanFreightItems.length > 0 && (
+                  <div className="space-y-2">
+                    {form.oceanFreightItems.map((of, idx) => (
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-sky-200 text-xs">
+                        <input
+                          className="sm:col-span-2 rounded border border-slate-300 px-2 py-1 text-xs"
+                          value={of.goods}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, goods: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="Goods / สินค้า"
+                        />
+                        <input
+                          className="sm:col-span-2 rounded border border-slate-300 px-2 py-1 text-xs"
+                          value={of.pol}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, pol: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="POL (ต้นทาง)"
+                        />
+                        <input
+                          className="sm:col-span-2 rounded border border-slate-300 px-2 py-1 text-xs"
+                          value={of.pod}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, pod: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="POD (ปลายทาง)"
+                        />
+                        <input
+                          className="sm:col-span-1 rounded border border-slate-300 px-2 py-1 text-xs"
+                          value={of.sizeCont}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, sizeCont: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="40'RH"
+                        />
+                        <input
+                          className="sm:col-span-2 rounded border border-slate-300 px-2 py-1 text-xs"
+                          value={of.etd}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, etd: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="ETD"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          className="sm:col-span-2 rounded border border-slate-300 px-2 py-1 text-xs font-bold text-right"
+                          value={of.rateUsd}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.map((x, i) =>
+                                i === idx ? { ...x, rateUsd: Number(e.target.value) } : x
+                              ),
+                            }))
+                          }
+                          placeholder="USD"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({
+                              ...p,
+                              oceanFreightItems: p.oceanFreightItems.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="sm:col-span-1 p-1 rounded text-rose-600 hover:bg-rose-50 flex justify-center"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Multi-line Quotation / Invoice Items */}
               <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3222,9 +3359,44 @@ function SalesPipelineInner() {
                 </div>
               </div>
 
+              {/* Section 1: Ocean Freight (USD) Table — Shown if present */}
+              {quotePreview.oceanFreightItems && quotePreview.oceanFreightItems.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold bg-[#195c72] text-white px-3 py-1.5 rounded">
+                    1. OCEAN FREIGHT / ค่าขนส่งสินค้าทางเรือ (USD)
+                  </div>
+                  <table className="w-full border-collapse border border-slate-800 text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-800">
+                        <th className="p-2 text-center border-r border-slate-400 w-10">No.</th>
+                        <th className="p-2 text-left border-r border-slate-400">Goods / สินค้า</th>
+                        <th className="p-2 text-left border-r border-slate-400">POL → POD</th>
+                        <th className="p-2 text-center border-r border-slate-400 w-20">Size Cont.</th>
+                        <th className="p-2 text-center border-r border-slate-400 w-24">ETD</th>
+                        <th className="p-2 text-right w-28">Total USD</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-300">
+                      {quotePreview.oceanFreightItems.map((of, idx) => (
+                        <tr key={idx}>
+                          <td className="p-2 text-center border-r border-slate-400">{idx + 1}</td>
+                          <td className="p-2 font-semibold border-r border-slate-400">{of.goods || "—"}</td>
+                          <td className="p-2 border-r border-slate-400">{of.pol || "—"} → {of.pod || "—"}</td>
+                          <td className="p-2 text-center border-r border-slate-400">{of.sizeCont || "40'"}</td>
+                          <td className="p-2 text-center border-r border-slate-400">{of.etd || "TBA"}</td>
+                          <td className="p-2 text-right font-bold">USD {formatMoney(Number(of.rateUsd || 0) * Number(of.qty || 1))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               <div className="space-y-3">
                 <div className="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded">
-                  THAILAND LOCAL CHARGE / ค่าบริการขนส่งในประเทศไทย
+                  {quotePreview.oceanFreightItems && quotePreview.oceanFreightItems.length > 0
+                    ? "2. THAILAND LOCAL CHARGE / ค่าบริการในประเทศไทย (THB)"
+                    : "THAILAND LOCAL CHARGE / ค่าบริการขนส่งในประเทศไทย"}
                 </div>
                 <table className="w-full border-collapse border border-slate-800 text-xs">
                   <thead>

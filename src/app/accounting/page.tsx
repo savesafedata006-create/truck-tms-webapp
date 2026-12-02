@@ -106,8 +106,17 @@ export default function AccountingVaultPage() {
     "IV" | "ADV" | "BN" | "RC" | "WHT"
   >("IV");
 
-  // Add Document Form
+  // Add Document Form + 5-Item Port Advance Quick Entry (Advance Payment)
   const [showDocForm, setShowDocForm] = useState(false);
+  const [showPortAdvForm, setShowPortAdvForm] = useState(false);
+  const [portAdv, setPortAdv] = useState({
+    gateCharge: "299.60",
+    liftOnOff: "1070.00",
+    heavyLift: "802.50",
+    portPass: "130.00",
+    other: "0",
+    docDate: todayISO(),
+  });
   const [docForm, setDocForm] = useState({
     category: "ใบเสร็จค่าผ่านท่า / ยกตู้" as JobDocCategory,
     title: "",
@@ -935,15 +944,105 @@ export default function AccountingVaultPage() {
                   <Receipt className="h-4 w-4 text-[#195c72]" />
                   คลังบิล & เอกสารแนบทั้งหมด ({(activeBooking.documents || []).length})
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowDocForm((p) => !p)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  เพิ่มเอกสาร / แนบบิล
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setShowPortAdvForm((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    ชุดสำรองจ่ายหน้าท่า 5 รายการ (ADV)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDocForm((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    เพิ่มเอกสาร / แนบบิล
+                  </button>
+                </div>
               </div>
+
+              {showPortAdvForm && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!activeBooking) return;
+                    const items: Array<[string, number]> = [
+                      ["ค่า Gate Charge", Number(portAdv.gateCharge) || 0],
+                      ["ค่า Lift on-off", Number(portAdv.liftOnOff) || 0],
+                      ["ค่ายกตู้หนัก (ค่าช.ตู้หนัก)", Number(portAdv.heavyLift) || 0],
+                      ["ค่าผ่านท่า", Number(portAdv.portPass) || 0],
+                      ["ค่าใช้จ่ายหน้าท่าอื่นๆ (Other)", Number(portAdv.other) || 0],
+                    ];
+                    let count = 0;
+                    for (const [title, amount] of items) {
+                      if (amount > 0) {
+                        addJobDocument(activeBooking.id, {
+                          category: "ใบเสร็จค่าผ่านท่า / ยกตู้",
+                          title,
+                          docDate: portAdv.docDate || todayISO(),
+                          amount,
+                          expenseScope: "เบิกคืนลูกค้า",
+                        });
+                        count++;
+                      }
+                    }
+                    setShowPortAdvForm(false);
+                    if (count > 0) {
+                      showToast(`เพิ่มรายการสำรองจ่ายหน้าท่า ${count} รายการ (เบิกคืนลูกค้า) เรียบร้อย!`);
+                    }
+                  }}
+                  className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-amber-950">
+                      🚢 กรอกชุดสำรองจ่ายทางเรือ / หน้าท่า 5 รายการ (Advance Payment — ไม่หัก 1%)
+                    </div>
+                    <span className="font-extrabold text-amber-900">
+                      รวม ฿
+                      {formatMoney(
+                        (Number(portAdv.gateCharge) || 0) +
+                          (Number(portAdv.liftOnOff) || 0) +
+                          (Number(portAdv.heavyLift) || 0) +
+                          (Number(portAdv.portPass) || 0) +
+                          (Number(portAdv.other) || 0)
+                      )}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">ค่า Gate Charge</label>
+                      <input type="number" step="0.01" min={0} className={inputCls} value={portAdv.gateCharge} onChange={(e) => setPortAdv((p) => ({ ...p, gateCharge: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">ค่า Lift on-off</label>
+                      <input type="number" step="0.01" min={0} className={inputCls} value={portAdv.liftOnOff} onChange={(e) => setPortAdv((p) => ({ ...p, liftOnOff: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">ค่ายกตู้หนัก</label>
+                      <input type="number" step="0.01" min={0} className={inputCls} value={portAdv.heavyLift} onChange={(e) => setPortAdv((p) => ({ ...p, heavyLift: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">ค่าผ่านท่า</label>
+                      <input type="number" step="0.01" min={0} className={inputCls} value={portAdv.portPass} onChange={(e) => setPortAdv((p) => ({ ...p, portPass: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Other (อื่นๆ)</label>
+                      <input type="number" step="0.01" min={0} className={inputCls} value={portAdv.other} onChange={(e) => setPortAdv((p) => ({ ...p, other: e.target.value }))} />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setShowPortAdvForm(false)} className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700">
+                      ยกเลิก
+                    </button>
+                    <button type="submit" className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">
+                      บันทึกชุดสำรองจ่าย (เบิกคืนลูกค้า)
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {showDocForm && (
                 <form
