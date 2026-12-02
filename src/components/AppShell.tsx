@@ -99,6 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [shareCopied, setShareCopied] = useState(false);
   const [linkExpiresAt, setLinkExpiresAt] = useState<number | null>(null);
   const [linkExpired, setLinkExpired] = useState(false);
+  const [roleLocked, setRoleLocked] = useState(false);
 
   // Floating Tester Feedback Widget (for mobile/LINE UAT review across all departments)
   const [fbOpen, setFbOpen] = useState(false);
@@ -219,9 +220,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (roleParam && roleParam in DEPARTMENT_ROLES) {
       setActiveRole(roleParam);
     }
-    // Expiring Temporary Share Link Gate (?exp=<unix_ms>)
+    // Expiring Temporary Share Link Gate (?exp=<unix_ms>&lock=1)
     const expParam = urlParams.get("exp");
+    const lockParam = urlParams.get("lock");
     const storedExp = window.sessionStorage.getItem("tms-share-exp");
+    const storedLock = window.sessionStorage.getItem("tms-role-lock");
     const effectiveExp = expParam ? Number(expParam) : storedExp ? Number(storedExp) : null;
     if (effectiveExp && Number.isFinite(effectiveExp)) {
       if (expParam) window.sessionStorage.setItem("tms-share-exp", String(effectiveExp));
@@ -229,6 +232,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (Date.now() > effectiveExp) {
         setLinkExpired(true);
       }
+    }
+    if (lockParam === "1" || storedLock === "1") {
+      if (lockParam === "1") window.sessionStorage.setItem("tms-role-lock", "1");
+      setRoleLocked(true);
     }
     const savedTheme = window.localStorage.getItem("tms-theme") as
       | "light"
@@ -693,31 +700,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-3 border-t border-slate-800/80 space-y-2">
-          <button
-            type="button"
-            onClick={toggleStartupMode}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-              startupMode
-                ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/30"
-                : "bg-slate-900/60 text-slate-300 hover:bg-slate-800"
-            }`}
-            title="สลับระหว่างโหมดบริษัทเริ่มต้น (10 เมนูหลัก) กับโหมดเต็มระบบ"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5" />
-              {startupMode ? "โหมดเริ่มต้น (10 เมนู)" : "โหมดเต็มระบบ"}
-            </span>
-            <span className="text-[10px] opacity-80">สลับ</span>
-          </button>
+          {!roleLocked && (
+            <>
+              <button
+                type="button"
+                onClick={toggleStartupMode}
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  startupMode
+                    ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/30"
+                    : "bg-slate-900/60 text-slate-300 hover:bg-slate-800"
+                }`}
+                title="สลับระหว่างโหมดบริษัทเริ่มต้น (10 เมนูหลัก) กับโหมดเต็มระบบ"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5" />
+                  {startupMode ? "โหมดเริ่มต้น (10 เมนู)" : "โหมดเต็มระบบ"}
+                </span>
+                <span className="text-[10px] opacity-80">สลับ</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setLoginOpen(true)}
-            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold border border-cyan-400/20 transition-colors"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            หน้าล็อกอิน 8 แผนก
-          </button>
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold border border-cyan-400/20 transition-colors"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                หน้าล็อกอิน 8 แผนก
+              </button>
+            </>
+          )}
 
           {activeRole === "admin" && (
             <button
@@ -850,26 +861,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </button>
 
-            {/* 8-Department Role Switcher */}
-            <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
-              <Shield className="h-3.5 w-3.5 text-[#195c72] shrink-0" />
-              <select
-                aria-label="สลับมุมมองแผนก"
-                value={activeRole}
-                onChange={(e) => {
-                  const nextRole = e.target.value as DepartmentRole;
-                  setActiveRole(nextRole);
-                  router.push(DEPARTMENT_ROLES[nextRole].defaultPath);
-                }}
-                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[115px] lg:max-w-[160px] xl:max-w-none truncate"
-              >
-                {roleKeys.map((rk) => (
-                  <option key={rk} value={rk}>
-                    {DEPARTMENT_ROLES[rk].shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* 8-Department Role Switcher (Locked when viewing via ?lock=1 guest link) */}
+            {roleLocked ? (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-50 border border-cyan-200 text-xs font-bold text-[#195c72]">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>{DEPARTMENT_ROLES[activeRole].shortLabel}</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+                <Shield className="h-3.5 w-3.5 text-[#195c72] shrink-0" />
+                <select
+                  aria-label="สลับมุมมองแผนก"
+                  value={activeRole}
+                  onChange={(e) => {
+                    const nextRole = e.target.value as DepartmentRole;
+                    setActiveRole(nextRole);
+                    router.push(DEPARTMENT_ROLES[nextRole].defaultPath);
+                  }}
+                  className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[115px] lg:max-w-[160px] xl:max-w-none truncate"
+                >
+                  {roleKeys.map((rk) => (
+                    <option key={rk} value={rk}>
+                      {DEPARTMENT_ROLES[rk].shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <span
               className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
                 mode === "supabase"
@@ -972,14 +990,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            <Link
-              href="/bookings/new"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#0f5e78] hover:bg-[#0c4d63] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
-            >
-              <PlusCircle className="h-4 w-4 shrink-0" />
-              <span className="hidden lg:inline">ลงบุ๊กกิ้งใหม่</span>
-              <span className="lg:hidden">เพิ่มงาน</span>
-            </Link>
+            {(activeRole === "admin" || activeRole === "dispatch") && (
+              <Link
+                href="/bookings/new"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#0f5e78] hover:bg-[#0c4d63] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" />
+                <span className="hidden lg:inline">ลงบุ๊กกิ้งใหม่</span>
+                <span className="lg:hidden">เพิ่มงาน</span>
+              </Link>
+            )}
           </div>
         </header>
 
@@ -1161,7 +1181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? "/accounting"
                     : "/my-portal";
                 const expMs = Date.now() + shareDays * 24 * 60 * 60 * 1000;
-                const url = `${origin}${targetPath}?role=${shareRole}&exp=${expMs}`;
+                const url = `${origin}${targetPath}?role=${shareRole}&lock=1&exp=${expMs}`;
                 return (
                   <div className="space-y-2 pt-1">
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] break-all text-slate-700">
