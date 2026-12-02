@@ -18,6 +18,8 @@ import {
   MapPin,
   BellRing,
   Calculator,
+  Search,
+  Filter,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -117,6 +119,10 @@ export default function SalesPipelinePage() {
 
   const [now, setNow] = useState("");
   const [stageFilter, setStageFilter] = useState<"ALL" | SalesStage>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [ownerFilter, setOwnerFilter] = useState("ALL");
+  const [jobTypeFilter, setJobTypeFilter] = useState<"ALL" | JobType>("ALL");
+  const [onlyDueToday, setOnlyDueToday] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<SalesLead | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -146,10 +152,80 @@ export default function SalesPipelinePage() {
 
   const leads = useMemo(() => state.salesLeads || [], [state.salesLeads]);
 
+  const ownerFilterOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of leads) {
+      if (l.ownerName?.trim()) set.add(l.ownerName.trim());
+    }
+    for (const u of state.users || []) {
+      if (u.active && u.role !== "driver") {
+        set.add(`[${u.employeeCode}] ${u.name}`);
+      }
+    }
+    return Array.from(set);
+  }, [leads, state.users]);
+
+  const hasActiveFilters =
+    stageFilter !== "ALL" ||
+    searchQuery.trim() !== "" ||
+    ownerFilter !== "ALL" ||
+    jobTypeFilter !== "ALL" ||
+    onlyDueToday;
+
+  const clearAllFilters = () => {
+    setStageFilter("ALL");
+    setSearchQuery("");
+    setOwnerFilter("ALL");
+    setJobTypeFilter("ALL");
+    setOnlyDueToday(false);
+  };
+
   const filtered = useMemo(() => {
-    if (stageFilter === "ALL") return leads;
-    return leads.filter((l) => l.stage === stageFilter);
-  }, [leads, stageFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (stageFilter !== "ALL" && l.stage !== stageFilter) return false;
+      if (ownerFilter !== "ALL" && (l.ownerName || "").trim() !== ownerFilter) {
+        return false;
+      }
+      if (jobTypeFilter !== "ALL" && l.jobType !== jobTypeFilter) return false;
+      if (onlyDueToday) {
+        const isActive =
+          l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน";
+        const isDue =
+          Boolean(l.nextFollowUpDate) &&
+          Boolean(now) &&
+          (l.nextFollowUpDate || "") <= now;
+        if (!isActive || !isDue) return false;
+      }
+      if (q) {
+        const activityText = (l.activities || [])
+          .map((a) => `${a.channel} ${a.note} ${a.by}`)
+          .join(" ");
+        const haystack = [
+          l.companyName,
+          l.quoteNo,
+          l.customerCode,
+          l.customerTaxId,
+          l.contactPerson,
+          l.phone,
+          l.jobType,
+          l.pickupYard,
+          l.loadingPlace,
+          l.returnYard,
+          l.containerSpec,
+          l.ownerName,
+          l.note,
+          l.internalNote,
+          activityText,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [leads, stageFilter, ownerFilter, jobTypeFilter, onlyDueToday, searchQuery, now]);
 
   const stats = useMemo(() => {
     const active = leads.filter(
@@ -1077,29 +1153,144 @@ export default function SalesPipelinePage() {
           </form>
         )}
 
-        {/* Stage Filter */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {(["ALL", ...SALES_STAGES] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStageFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                stageFilter === st
-                  ? "bg-[#195c72] text-white border-[#195c72]"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {st === "ALL" ? "ทั้งหมด" : st}
-            </button>
-          ))}
+        {/* Search & Multi-Filter Bar */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Filter className="h-4 w-4 text-[#195c72]" />
+              ค้นหาและกรองประวัติบริษัท / ใบเสนอราคา
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500">
+                แสดง{" "}
+                <span className="font-bold text-[#195c72]">
+                  {filtered.length}
+                </span>{" "}
+                / {leads.length} รายการ
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  ล้างตัวกรอง
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            {/* Instant Search */}
+            <div className="md:col-span-5 relative">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ค้นหาชื่อบริษัท, เลข QT, รหัสลูกค้า, ผู้ติดต่อ, เบอร์โทร, เส้นทาง, ประวัติการคุย..."
+                className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="ล้างคำค้นหา"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Filter by Sales Owner */}
+            <div className="md:col-span-3">
+              <select
+                aria-label="กรองตามเซลล์ผู้ดูแล"
+                value={ownerFilter}
+                onChange={(e) => setOwnerFilter(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+              >
+                <option value="ALL">เซลล์ผู้ดูแล: ทั้งหมด</option>
+                {ownerFilterOptions.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Filter by Job Type */}
+            <div className="md:col-span-2">
+              <select
+                aria-label="กรองตามประเภทงาน"
+                value={jobTypeFilter}
+                onChange={(e) =>
+                  setJobTypeFilter(e.target.value as "ALL" | JobType)
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+              >
+                <option value="ALL">ประเภทงาน: ทั้งหมด</option>
+                {JOB_TYPES.map((jt) => (
+                  <option key={jt} value={jt}>
+                    {jt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Quick Toggle: Due Today */}
+            <div className="md:col-span-2">
+              <button
+                type="button"
+                onClick={() => setOnlyDueToday((v) => !v)}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                  onlyDueToday
+                    ? "bg-amber-500 text-white border-amber-500 shadow-sm"
+                    : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                }`}
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                ต้องตามวันนี้ ({stats.dueToday})
+              </button>
+            </div>
+          </div>
+
+          {/* Stage Filter */}
+          <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">
+            {(["ALL", ...SALES_STAGES] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStageFilter(st)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  stageFilter === st
+                    ? "bg-[#195c72] text-white border-[#195c72]"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {st === "ALL" ? "ทั้งหมด" : st}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Lead Cards */}
         <div className="space-y-3">
           {filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-              ไม่มีรายการขายในสถานะนี้
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500 space-y-2">
+              <div>ไม่พบรายการขายที่ตรงกับเงื่อนไขการค้นหา / ตัวกรอง</div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#195c72] text-white text-xs font-semibold"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  ล้างตัวกรองทั้งหมด
+                </button>
+              )}
             </div>
           ) : (
             filtered.map((l) => (
