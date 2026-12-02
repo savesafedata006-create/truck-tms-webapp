@@ -34,7 +34,6 @@ const ALL_MENUS: Array<{ label: string; sublabel: string; href: string }> = [
   { label: "สรุปค่าเที่ยว & เงินเดือน (พขร./ออฟฟิศ/รถร่วม)", sublabel: "สลิป A4 + เจ้าหนี้รถร่วมหัก 1% + Export Excel", href: "/payroll" },
   { label: "รายงานสรุป & Export Excel", sublabel: "สรุปรายได้ ต้นทุน กำไรสุทธิ ดาวน์โหลด CSV", href: "/reports" },
   { label: "ใบงานคนขับรถ (A4)", sublabel: "พิมพ์ใบสั่งงาน พขร. หรือฟอร์มเปล่า", href: "/print" },
-  { label: "เปิดหน้าจอคนขับรถ (Mobile App PWA)", sublabel: "อัปเดตสถานะ ถ่ายรูป 4 ช่อง ส่งบิลเบิก", href: "/driver" },
   { label: "ประวัติรถ & หางพ่วง (360°)", sublabel: "ประวัติวิ่งงานย้อนหลังหัวลาก หางพ่วง พขร.", href: "/history" },
   { label: "ฐานข้อมูลคนขับรถ (HR)", sublabel: "ใบขับขี่ ท.3/ท.4 บัตรท่าเรือ รหัส DRV-001", href: "/masters/drivers" },
   { label: "ฐานข้อมูลรถหัวลาก & หางพ่วง", sublabel: "ทะเบียนยาง ประวัติซ่อม ตรวจสภาพ 6 เดือน", href: "/masters/vehicles" },

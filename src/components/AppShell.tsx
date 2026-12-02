@@ -254,19 +254,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      title: "หน้าจอพนักงานขับรถ (Mobile App)",
-      roles: ["admin", "dispatch", "driver"],
-      items: [
-        {
-          href: "/driver",
-          label: "เปิดหน้าจอคนขับรถ (e-POD / บิลเบิก)",
-          icon: <Smartphone className="h-4 w-4 text-emerald-400" />,
-          active: pathname === "/driver",
-          roles: ["admin", "dispatch", "driver"],
-        },
-      ],
-    },
-    {
       title: "ฝ่ายบัญชี & การเงิน",
       roles: ["admin", "accounting", "hr"],
       items: [
