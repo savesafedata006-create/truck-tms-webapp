@@ -13,10 +13,12 @@ import {
   ArrowRightCircle,
   Pin,
   Eye,
+  MapPin,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { formatMoney } from "@/lib/calculations";
-import type { JobType } from "@/types/tms";
+import { THAI_PROVINCES_FUEL } from "@/lib/thaiProvincesFuel";
+import { JOB_TYPES, type JobType } from "@/types/tms";
 
 export default function FuelAndPricingPage() {
   const router = useRouter();
@@ -80,6 +82,27 @@ export default function FuelAndPricingPage() {
   const [pinnedFuelKeys, setPinnedFuelKeys] = useState<string[]>([]);
   const [showOnlyPinned, setShowOnlyPinned] = useState(false);
   const [activeFuelLabel, setActiveFuelLabel] = useState<string>("");
+  const [selectedProvince, setSelectedProvince] = useState("กรุงเทพมหานคร");
+  const [fleetCardDiscount, setFleetCardDiscount] = useState<number>(0);
+
+  const provinceInfo = useMemo(
+    () =>
+      THAI_PROVINCES_FUEL.find((p) => p.name === selectedProvince) ||
+      THAI_PROVINCES_FUEL[0],
+    [selectedProvince]
+  );
+
+  const adjustPrice = (basePrice: number) =>
+    Math.max(
+      1,
+      Number(
+        (
+          basePrice +
+          provinceInfo.offsetThb -
+          Math.max(0, Number(fleetCardDiscount || 0))
+        ).toFixed(2)
+      )
+    );
 
   useEffect(() => {
     try {
@@ -325,15 +348,75 @@ export default function FuelAndPricingPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setDieselPrice(liveFuel.todayAvg);
+                  const netAvg = adjustPrice(liveFuel.todayAvg);
+                  setDieselPrice(netAvg);
                   setActiveFuelLabel(
-                    `ราคาเฉลี่ยดีเซล B7 (฿${liveFuel.todayAvg.toFixed(2)})`
+                    `เฉลี่ยดีเซล B7 (${selectedProvince}) ฿${netAvg.toFixed(2)}`
                   );
                 }}
                 className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
               >
-                ใช้เฉลี่ยดีเซล (฿{liveFuel.todayAvg.toFixed(2)})
+                ใช้เฉลี่ยดีเซล {selectedProvince} (฿
+                {adjustPrice(liveFuel.todayAvg).toFixed(2)})
               </button>
+            </div>
+          </div>
+
+          {/* 77-Province Selector + Fleet Card Discount Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3 items-center text-xs">
+            <div className="sm:col-span-5 flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-[#195c72] shrink-0" />
+              <label className="font-bold text-slate-700 whitespace-nowrap">
+                จังหวัด:
+              </label>
+              <select
+                aria-label="เลือกจังหวัดสำหรับราคาน้ำมัน"
+                value={selectedProvince}
+                onChange={(e) => setSelectedProvince(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+              >
+                {THAI_PROVINCES_FUEL.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name} ({p.region}
+                    {p.offsetThb > 0 ? ` +฿${p.offsetThb.toFixed(2)}` : " ราคากลาง กทม."})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-4 flex items-center gap-2">
+              <label className="font-bold text-slate-700 whitespace-nowrap">
+                ส่วนลด Fleet Card:
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={5}
+                step={0.05}
+                value={fleetCardDiscount}
+                onChange={(e) =>
+                  setFleetCardDiscount(Math.max(0, Number(e.target.value) || 0))
+                }
+                placeholder="0.00"
+                className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-emerald-700"
+              />
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                บาท/ลิตร
+              </span>
+            </div>
+
+            <div className="sm:col-span-3 text-[11px] text-slate-600 sm:text-right">
+              ปรับราคาสุทธิ:{" "}
+              <strong
+                className={
+                  provinceInfo.offsetThb - fleetCardDiscount <= 0
+                    ? "text-emerald-700"
+                    : "text-amber-700"
+                }
+              >
+                {provinceInfo.offsetThb - fleetCardDiscount >= 0 ? "+" : ""}
+                {(provinceInfo.offsetThb - fleetCardDiscount).toFixed(2)} บ./ลิตร
+              </strong>
             </div>
           </div>
 
@@ -427,9 +510,9 @@ export default function FuelAndPricingPage() {
                     {visibleGrades.map((g) => {
                       const fid = `${st.brand}:${g.key}`;
                       const isPinned = pinnedFuelKeys.includes(fid);
-                      const isSelected =
-                        activeFuelLabel ===
-                        `${st.brandTh} • ${g.nameTh} (฿${g.price.toFixed(2)})`;
+                      const netPrice = adjustPrice(g.price);
+                      const labelStr = `${st.brandTh} • ${g.nameTh} (${selectedProvince}) ฿${netPrice.toFixed(2)}`;
+                      const isSelected = activeFuelLabel === labelStr;
                       return (
                         <div
                           key={fid}
@@ -444,10 +527,8 @@ export default function FuelAndPricingPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setDieselPrice(g.price);
-                              setActiveFuelLabel(
-                                `${st.brandTh} • ${g.nameTh} (฿${g.price.toFixed(2)})`
-                              );
+                              setDieselPrice(netPrice);
+                              setActiveFuelLabel(labelStr);
                             }}
                             className="flex-1 flex items-center justify-between gap-2 text-left"
                             title="คลิกเพื่อนำราคานี้ไปคำนวณทันที"
@@ -456,7 +537,7 @@ export default function FuelAndPricingPage() {
                               {g.nameTh}
                             </span>
                             <span className="font-extrabold text-[#195c72] whitespace-nowrap">
-                              ฿{g.price.toFixed(2)}
+                              ฿{netPrice.toFixed(2)}
                             </span>
                           </button>
                           <button
@@ -604,9 +685,11 @@ export default function FuelAndPricingPage() {
                   value={jobType}
                   onChange={(e) => setJobType(e.target.value as JobType)}
                 >
-                  <option value="Export">Export</option>
-                  <option value="Import">Import</option>
-                  <option value="ย้ายตู้เปล่า">ย้ายตู้เปล่า</option>
+                  {JOB_TYPES.map((jt) => (
+                    <option key={jt} value={jt}>
+                      {jt}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

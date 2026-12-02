@@ -794,28 +794,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <header className="no-print sticky top-0 z-20 min-h-[56px] py-2 bg-white border-b border-slate-200 px-3 sm:px-5 md:px-8 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
+              aria-label="เปิดเมนู"
               className="md:hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
             >
               <Menu className="h-4 w-4" />
-              <span className="hidden xs:inline sm:inline">เมนู</span>
+              <span className="hidden sm:inline">เมนู</span>
             </button>
-            <span className="md:hidden font-bold text-slate-800 text-sm truncate">
+            <span className="hidden sm:inline md:hidden font-bold text-slate-800 text-sm truncate">
               Truck TMS
             </span>
             <span className="hidden xl:inline font-semibold text-slate-800 text-sm xl:text-base truncate">
               ระบบบริหารและติดตามงานขนส่งตู้คอนเทนเนอร์
             </span>
           </div>
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Global Search Cmd+K Button */}
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-600"
+              aria-label="ค้นหาด่วน"
+              className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-600"
               title="ค้นหาด่วน (Ctrl+K)"
             >
               <Search className="h-3.5 w-3.5" />
@@ -829,7 +831,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={cycleTheme}
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700"
+              aria-label="สลับโหมดถนอมสายตา"
+              className="hidden sm:inline-flex shrink-0 items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700"
               title="สลับโหมดถนอมสายตา (สว่าง / กระดาษอุ่น / กะดึก)"
             >
               {themeMode === "light" ? (
@@ -1003,7 +1006,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 md:px-8 py-4 sm:py-6 safe-bottom">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 md:px-8 pt-4 sm:pt-6 pb-20 sm:pb-8 safe-bottom">
           {hasRouteAccess ? (
             children
           ) : (
@@ -1218,10 +1221,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           setFbCopied(false);
           setFbOpen(true);
         }}
-        className="no-print fixed bottom-4 right-4 z-40 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900 hover:bg-[#195c72] text-white text-xs font-bold shadow-lg border border-slate-700 transition-colors"
+        className="no-print fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full bg-slate-900 hover:bg-[#0f5e78] text-white text-xs font-bold shadow-lg border border-slate-700 transition-colors"
       >
-        <MessageSquarePlus className="h-4 w-4 text-amber-300" />
-        <span>จดฟีดแบ็ก / สิ่งที่ขาด</span>
+        <MessageSquarePlus className="h-4 w-4 text-amber-300 shrink-0" />
+        <span className="hidden sm:inline">จดฟีดแบ็ก / สิ่งที่ขาด</span>
+        <span className="sm:hidden">ฟีดแบ็ก</span>
         {fbList.length > 0 && (
           <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">
             {fbList.length}
