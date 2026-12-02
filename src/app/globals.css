@@ -144,11 +144,15 @@ html[data-font="xlarge"] {
     opacity: 0.55;
   }
 
-  /* Crisp form inputs & focus states */
+  /* Crisp form inputs & fast keyboard data-entry focus feedback */
   input,
   select,
   textarea {
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+
+  input[type="number"] {
+    font-variant-numeric: tabular-nums;
   }
 
   input:focus,
@@ -159,9 +163,24 @@ html[data-font="xlarge"] {
     box-shadow: var(--tms-ring-focus);
   }
 
+  input:not(.bg-transparent):not([type="checkbox"]):not([type="radio"]):focus,
+  select:not(.bg-transparent):focus,
+  textarea:not(.bg-transparent):focus {
+    background-color: #f4fafc;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled,
+  input[readonly] {
+    background-color: var(--tms-bg-subtle);
+    color: var(--tms-text-muted);
+    cursor: not-allowed;
+  }
+
   /* Subtle table row hover */
   tbody tr {
-    transition: background-color 0.12s ease;
+    transition: background-color 0.1s ease;
   }
 }
 
@@ -388,6 +407,13 @@ html[data-theme="dark"] .tms-a4-paper .bg-slate-100 {
 html[data-theme="dark"] .tms-a4-paper .border-slate-200,
 html[data-theme="dark"] .tms-a4-paper .border-slate-300 {
   border-color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] input:not(.bg-transparent):not(.tms-input-bare):not(.tms-status-select):focus,
+html[data-theme="dark"] select:not(.bg-transparent):not(.tms-input-bare):not(.tms-status-select):focus,
+html[data-theme="dark"] textarea:not(.bg-transparent):not(.tms-input-bare):focus {
+  background-color: #162235 !important;
+  border-color: #38bdf8 !important;
 }
 
 html[data-theme="dark"] input::placeholder,

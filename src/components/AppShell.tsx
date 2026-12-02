@@ -92,9 +92,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const unreadCount = roleAlerts.filter((a) => !a.read).length;
 
-  // Load theme/font/startup preferences & bind Cmd+K / Ctrl+K shortcut
+  // Load theme/font/startup preferences, ?role= deep-link & bind Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const roleParam = urlParams.get("role") as DepartmentRole | null;
+    if (roleParam && roleParam in DEPARTMENT_ROLES) {
+      setActiveRole(roleParam);
+    }
     const savedTheme = window.localStorage.getItem("tms-theme") as
       | "light"
       | "warm"
