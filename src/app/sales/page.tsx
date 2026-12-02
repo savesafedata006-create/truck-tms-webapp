@@ -157,6 +157,7 @@ function SalesPipelineInner() {
   const [sortBy, setSortBy] = useState<"NEWEST" | "OLDEST" | "VALUE_DESC">(
     "NEWEST"
   );
+  const [showAdvFilters, setShowAdvFilters] = useState(false);
   const [historyCompany, setHistoryCompany] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
     "DASHBOARD" | "PIPELINE" | "DOCUMENTS" | "TEAM"
@@ -2678,44 +2679,18 @@ function SalesPipelineInner() {
           </form>
         )}
 
-        {/* Search & Multi-Filter Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-              <Filter className="h-4 w-4 text-[#195c72]" />
-              ค้นหาและกรองประวัติบริษัท / ใบเสนอราคา
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">
-                แสดง{" "}
-                <span className="font-bold text-[#195c72]">
-                  {filtered.length}
-                </span>{" "}
-                / {leads.length} รายการ
-              </span>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  ล้างตัวกรอง
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 items-center">
-            {/* Instant Search */}
-            <div className="sm:col-span-2 xl:col-span-5 relative">
+        {/* Clean Compact Search & Progressive-Disclosure Filter Bar */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm space-y-3">
+          {/* Row 1: Search + Due Today + Toggle Advanced Filters */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาชื่อบริษัท, เลข QT, รหัสลูกค้า, ผู้ติดต่อ, เบอร์โทร, เส้นทาง, ประวัติการคุย..."
-                className="w-full h-10 rounded-lg border border-slate-300 bg-white pl-9 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+                placeholder="ค้นหาชื่อบริษัท, เลข QT, เบอร์โทร, เส้นทาง..."
+                className="w-full h-10 rounded-lg border border-slate-300 bg-white pl-9 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5e78]/25 focus:border-[#0f5e78]"
               />
               {searchQuery && (
                 <button
@@ -2729,163 +2704,204 @@ function SalesPipelineInner() {
               )}
             </div>
 
-            {/* Filter by Sales Owner */}
-            <div className="sm:col-span-1 xl:col-span-3">
-              <select
-                aria-label="กรองตามเซลล์ผู้ดูแล"
-                value={ownerFilter}
-                onChange={(e) => setOwnerFilter(e.target.value)}
-                className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
-              >
-                <option value="ALL">เซลล์ผู้ดูแล: ทั้งหมด</option>
-                {ownerFilterOptions.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter by Job Type */}
-            <div className="md:col-span-2">
-              <select
-                aria-label="กรองตามประเภทงาน"
-                value={jobTypeFilter}
-                onChange={(e) =>
-                  setJobTypeFilter(e.target.value as "ALL" | JobType)
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
-              >
-                <option value="ALL">ประเภทงาน: ทั้งหมด</option>
-                {JOB_TYPES.map((jt) => (
-                  <option key={jt} value={jt}>
-                    {jt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Quick Toggle: Due Today */}
-            <div className="md:col-span-2">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
               <button
                 type="button"
                 onClick={() => setOnlyDueToday((v) => !v)}
-                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                className={`h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
                   onlyDueToday
-                    ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                    : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                    ? "bg-amber-500 text-white border-amber-500"
+                    : "bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100"
                 }`}
               >
-                <BellRing className="h-3.5 w-3.5" />
+                <BellRing className="h-3.5 w-3.5 shrink-0" />
                 ต้องตามวันนี้ ({stats.dueToday})
               </button>
+
+              {(() => {
+                const advCount =
+                  (ownerFilter !== "ALL" ? 1 : 0) +
+                  (jobTypeFilter !== "ALL" ? 1 : 0) +
+                  (periodPreset !== "ALL" || dateFrom || dateTo ? 1 : 0) +
+                  (sortBy !== "NEWEST" ? 1 : 0);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvFilters((v) => !v)}
+                    className={`h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      showAdvFilters || advCount > 0
+                        ? "bg-cyan-50 text-[#0f5e78] border-cyan-200"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Filter className="h-3.5 w-3.5 shrink-0" />
+                    <span>ตัวกรองเพิ่ม</span>
+                    {advCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#0f5e78] text-white text-[10px] leading-none">
+                        {advCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="h-10 inline-flex items-center gap-1 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  ล้าง
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Historical Date Range & Quick Company History Lookup */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-center">
-            <div className="lg:col-span-5 flex items-center gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 mr-1">
-                <Calendar className="h-3.5 w-3.5 text-[#195c72]" />
-                ดูย้อนหลัง:
-              </span>
-              {(
-                [
-                  ["ALL", "ทั้งหมด"],
-                  ["THIS_MONTH", "เดือนนี้"],
-                  ["LAST_MONTH", "เดือนที่แล้ว"],
-                  ["LAST_3M", "3 เดือนย้อนหลัง"],
-                  ["THIS_YEAR", "ปีนี้"],
-                ] as const
-              ).map(([code, label]) => (
+          {/* Collapsible Advanced Filters (Hidden by default to keep screen uncluttered) */}
+          {showAdvFilters && (
+            <div className="pt-3 border-t border-slate-100 space-y-2.5 tms-animate-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <select
+                  aria-label="กรองตามเซลล์ผู้ดูแล"
+                  value={ownerFilter}
+                  onChange={(e) => setOwnerFilter(e.target.value)}
+                  className="w-full h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                >
+                  <option value="ALL">เซลล์ผู้ดูแล: ทั้งหมด</option>
+                  {ownerFilterOptions.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="กรองตามประเภทงาน"
+                  value={jobTypeFilter}
+                  onChange={(e) =>
+                    setJobTypeFilter(e.target.value as "ALL" | JobType)
+                  }
+                  className="w-full h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                >
+                  <option value="ALL">ประเภทงาน: ทั้งหมด</option>
+                  {JOB_TYPES.map((jt) => (
+                    <option key={jt} value={jt}>
+                      {jt}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="เรียงลำดับ"
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(
+                      e.target.value as "NEWEST" | "OLDEST" | "VALUE_DESC"
+                    )
+                  }
+                  className="w-full h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                >
+                  <option value="NEWEST">เรียง: ล่าสุดก่อน</option>
+                  <option value="OLDEST">เรียง: เก่าสุดก่อน</option>
+                  <option value="VALUE_DESC">เรียง: มูลค่าสูงสุด</option>
+                </select>
+
+                <select
+                  aria-label="เปิดประวัติบริษัทย้อนหลัง"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setHistoryCompany(e.target.value);
+                  }}
+                  className="w-full h-9 rounded-lg border border-cyan-200 bg-cyan-50/70 text-[#0f5e78] px-2.5 text-xs font-semibold"
+                >
+                  <option value="">ดูประวัติบริษัทย้อนหลัง...</option>
+                  {allCompanyNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-0.5">
+                    <Calendar className="h-3.5 w-3.5 text-[#0f5e78]" />
+                    ช่วงเวลา:
+                  </span>
+                  {(
+                    [
+                      ["ALL", "ทั้งหมด"],
+                      ["THIS_MONTH", "เดือนนี้"],
+                      ["LAST_MONTH", "เดือนที่แล้ว"],
+                      ["LAST_3M", "3 เดือน"],
+                      ["THIS_YEAR", "ปีนี้"],
+                    ] as const
+                  ).map(([code, label]) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => applyPeriodPreset(code)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                        periodPreset === code
+                          ? "bg-[#0f5e78] text-white border-[#0f5e78]"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <input
+                    type="date"
+                    aria-label="ตั้งแต่วันที่"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      setPeriodPreset("ALL");
+                    }}
+                    className="flex-1 min-w-0 h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs"
+                  />
+                  <span className="text-xs text-slate-400 shrink-0">ถึง</span>
+                  <input
+                    type="date"
+                    aria-label="ถึงวันที่"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      setPeriodPreset("ALL");
+                    }}
+                    className="flex-1 min-w-0 h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Row 2: Clean Stage Filter Strip + Result Count */}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(["ALL", ...SALES_STAGES] as const).map((st) => (
                 <button
-                  key={code}
+                  key={st}
                   type="button"
-                  onClick={() => applyPeriodPreset(code)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
-                    periodPreset === code
-                      ? "bg-cyan-700 text-white border-cyan-700"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  onClick={() => setStageFilter(st)}
+                  className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                    stageFilter === st
+                      ? "bg-[#0f5e78] text-white border-[#0f5e78]"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
-                  {label}
+                  {st === "ALL" ? "ทั้งหมด" : st}
                 </button>
               ))}
             </div>
-
-            <div className="lg:col-span-4 flex items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="ตั้งแต่วันที่"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPeriodPreset("ALL");
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
-              />
-              <span className="text-xs text-slate-400">ถึง</span>
-              <input
-                type="date"
-                aria-label="ถึงวันที่"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPeriodPreset("ALL");
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
-              />
-            </div>
-
-            <div className="lg:col-span-3 flex items-center gap-1.5">
-              <select
-                aria-label="เรียงลำดับ"
-                value={sortBy}
-                onChange={(e) =>
-                  setSortBy(
-                    e.target.value as "NEWEST" | "OLDEST" | "VALUE_DESC"
-                  )
-                }
-                className="w-1/2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium"
-              >
-                <option value="NEWEST">ล่าสุดก่อน</option>
-                <option value="OLDEST">เก่าสุดก่อน</option>
-                <option value="VALUE_DESC">มูลค่าสูงสุด</option>
-              </select>
-              <select
-                aria-label="เปิดประวัติบริษัทย้อนหลัง"
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) setHistoryCompany(e.target.value);
-                }}
-                className="w-1/2 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 px-2 py-1.5 text-xs font-bold"
-              >
-                <option value="">ประวัติบริษัท...</option>
-                {allCompanyNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Stage Filter */}
-          <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">
-            {(["ALL", ...SALES_STAGES] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStageFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                  stageFilter === st
-                    ? "bg-[#195c72] text-white border-[#195c72]"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                {st === "ALL" ? "ทั้งหมด" : st}
-              </button>
-            ))}
+            <span className="shrink-0 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+              {filtered.length}/{leads.length} รายการ
+            </span>
           </div>
         </div>
 
@@ -3009,15 +3025,43 @@ function SalesPipelineInner() {
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    {l.convertedBookingId ? (
+                      <Link
+                        href={`/bookings/${encodeURIComponent(l.convertedBookingId)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
+                      >
+                        ✓ เปิดบุ๊กกิ้งแล้ว ({l.convertedBookingId})
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `ยืนยันปิดดีลและส่งต่อ "${l.companyName}" ไปเปิดบุ๊กกิ้งให้ฝ่ายจัดรถทันทีใช่ไหม?`
+                            )
+                          ) {
+                            const bkId = convertLeadToBooking(l.id);
+                            if (bkId) {
+                              router.push(`/bookings/${encodeURIComponent(bkId)}`);
+                            }
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0f5e78] hover:bg-[#0c4d63] text-white text-xs font-semibold"
+                      >
+                        <ArrowRightCircle className="h-3.5 w-3.5" />
+                        ปิดดีล & เปิดบุ๊กกิ้ง
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
                         setPreviewDocMode("QT");
                         setQuotePreview(l);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold"
                     >
-                      <Printer className="h-3.5 w-3.5" />
+                      <Printer className="h-3.5 w-3.5 text-slate-500" />
                       ใบเสนอราคา (QT)
                     </button>
                     <button
@@ -3026,10 +3070,9 @@ function SalesPipelineInner() {
                         setPreviewDocMode("IV");
                         setQuotePreview(l);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold"
                     >
-                      <Printer className="h-3.5 w-3.5" />
-                      ใบแจ้งหนี้ (Invoice)
+                      ใบแจ้งหนี้ (IV)
                     </button>
                     <button
                       type="button"
@@ -3054,52 +3097,24 @@ function SalesPipelineInner() {
                           showToast("ไม่สามารถคัดลอกอัตโนมัติได้");
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b04b] text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold"
                     >
-                      ก๊อปส่ง LINE
+                      ก๊อป LINE
                     </button>
-                    {l.convertedBookingId ? (
-                      <Link
-                        href={`/bookings/${encodeURIComponent(l.convertedBookingId)}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
-                      >
-                        ✓ เปิดบุ๊กกิ้งแล้ว ({l.convertedBookingId})
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (
-                            confirm(
-                              `ยืนยันปิดดีลและส่งต่อ "${l.companyName}" ไปเปิดบุ๊กกิ้งให้ฝ่ายจัดรถทันทีใช่ไหม?`
-                            )
-                          ) {
-                            const bkId = convertLeadToBooking(l.id);
-                            if (bkId) {
-                              router.push(`/bookings/${encodeURIComponent(bkId)}`);
-                            }
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                      >
-                        <ArrowRightCircle className="h-3.5 w-3.5" />
-                        ปิดดีล & ส่งเปิดบุ๊กกิ้ง
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => setHistoryCompany(l.companyName)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium"
                     >
-                      <History className="h-3.5 w-3.5" />
-                      ประวัติย้อนหลัง
+                      <History className="h-3.5 w-3.5 text-slate-400" />
+                      ประวัติ
                     </button>
                     <button
                       type="button"
                       onClick={() => openEdit(l)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium"
                     >
-                      <Edit3 className="h-3.5 w-3.5" />
+                      <Edit3 className="h-3.5 w-3.5 text-slate-400" />
                       แก้ไข
                     </button>
                     {activeRole === "admin" && (
@@ -3110,7 +3125,8 @@ function SalesPipelineInner() {
                           deleteSalesLead(l.id);
                         }
                       }}
-                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      title="ลบรายการ"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
