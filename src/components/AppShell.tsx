@@ -44,6 +44,8 @@ import {
   ChevronRight,
   Share2,
   Clock,
+  MessageSquarePlus,
+  Copy,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -97,6 +99,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [shareCopied, setShareCopied] = useState(false);
   const [linkExpiresAt, setLinkExpiresAt] = useState<number | null>(null);
   const [linkExpired, setLinkExpired] = useState(false);
+
+  // Floating Tester Feedback Widget (for mobile/LINE UAT review across all departments)
+  const [fbOpen, setFbOpen] = useState(false);
+  const [fbCategory, setFbCategory] = useState<
+    "สิ่งที่ขาด / อยากเพิ่ม" | "ใช้งานยาก / เกะกะ" | "ข้อมูลผิด / บัค" | "อื่นๆ"
+  >("สิ่งที่ขาด / อยากเพิ่ม");
+  const [fbAuthor, setFbAuthor] = useState("");
+  const [fbNote, setFbNote] = useState("");
+  const [fbCopied, setFbCopied] = useState(false);
+  const [fbList, setFbList] = useState<
+    Array<{
+      id: string;
+      page: string;
+      role: string;
+      category: string;
+      author: string;
+      note: string;
+      at: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("tms-tester-feedback-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setFbList(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const saveFbList = (next: typeof fbList) => {
+    setFbList(next);
+    try {
+      window.localStorage.setItem("tms-tester-feedback-v1", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddFeedback = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fbNote.trim()) return;
+    const entry = {
+      id: `FB-${Date.now().toString().slice(-4)}`,
+      page: pathname,
+      role: DEPARTMENT_ROLES[activeRole]?.label || activeRole,
+      category: fbCategory,
+      author: fbAuthor.trim() || "ผู้ทดสอบระบบ",
+      note: fbNote.trim(),
+      at: new Date().toLocaleString("th-TH", {
+        dateStyle: "short",
+        timeStyle: "short",
+      }),
+    };
+    saveFbList([entry, ...fbList]);
+    setFbNote("");
+    setFbCopied(false);
+  };
+
+  const handleCopyAllFeedback = async () => {
+    if (fbList.length === 0) return;
+    const lines = [
+      `📝 สรุปฟีดแบ็กจากการทดสอบ Truck TMS Pro (${fbList.length} ข้อ)`,
+      `--------------------------------`,
+      ...fbList.map(
+        (f, i) =>
+          `${i + 1}. [${f.category}] หน้า ${f.page} (${f.role})\n   - ${f.note} (โดย ${f.author} • ${f.at})`
+      ),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setFbCopied(true);
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1105,6 +1186,160 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 );
               })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Feedback Button & Modal (Works across all departments on PC & Mobile) */}
+      <button
+        type="button"
+        onClick={() => {
+          setFbCopied(false);
+          setFbOpen(true);
+        }}
+        className="no-print fixed bottom-4 right-4 z-40 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900 hover:bg-[#195c72] text-white text-xs font-bold shadow-lg border border-slate-700 transition-colors"
+      >
+        <MessageSquarePlus className="h-4 w-4 text-amber-300" />
+        <span>จดฟีดแบ็ก / สิ่งที่ขาด</span>
+        {fbList.length > 0 && (
+          <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">
+            {fbList.length}
+          </span>
+        )}
+      </button>
+
+      {fbOpen && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 text-white">
+              <div className="flex items-center gap-2">
+                <MessageSquarePlus className="h-4 w-4 text-amber-300" />
+                <div>
+                  <div className="text-sm font-bold">
+                    จดฟีดแบ็ก / แจ้งสิ่งที่ขาดเพื่อปรับปรุงระบบ
+                  </div>
+                  <div className="text-[10px] text-slate-300">
+                    หน้าปัจจุบัน: <span className="font-mono">{pathname}</span> •{" "}
+                    {DEPARTMENT_ROLES[activeRole]?.label}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFbOpen(false)}
+                className="p-1 rounded hover:bg-white/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 overflow-y-auto text-xs">
+              <form onSubmit={handleAddFeedback} className="space-y-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      "สิ่งที่ขาด / อยากเพิ่ม",
+                      "ใช้งานยาก / เกะกะ",
+                      "ข้อมูลผิด / บัค",
+                      "อื่นๆ",
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setFbCategory(cat)}
+                      className={`px-2.5 py-1 rounded-lg font-bold border text-[11px] ${
+                        fbCategory === cat
+                          ? "bg-[#195c72] text-white border-[#195c72]"
+                          : "bg-slate-50 text-slate-600 border-slate-200"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  value={fbAuthor}
+                  onChange={(e) => setFbAuthor(e.target.value)}
+                  placeholder="ชื่อผู้แจ้ง (เช่น เซลล์ก้อง / บัญชี / จัดรถ)"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  required
+                  value={fbNote}
+                  onChange={(e) => setFbNote(e.target.value)}
+                  placeholder="พิมพ์สิ่งที่อยากให้เพิ่ม แก้ไข หรือจุดที่ใช้งานติดขัดในหน้านี้..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white font-bold"
+                >
+                  + บันทึกข้อเสนอแนะนี้
+                </button>
+              </form>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-700">
+                    รายการที่จดไว้ ({fbList.length} ข้อ)
+                  </span>
+                  {fbList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleCopyAllFeedback}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b04b] text-white font-bold text-[11px]"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      {fbCopied
+                        ? "✓ คัดลอกแล้ว วางส่ง LINE ได้เลย!"
+                        : "คัดลอกทั้งหมดส่งเข้า LINE"}
+                    </button>
+                  )}
+                </div>
+
+                {fbList.length === 0 ? (
+                  <div className="py-4 text-center text-slate-400">
+                    ยังไม่มีรายการที่จดไว้ — พิมพ์ด้านบนแล้วกดบันทึกได้เลยครับ
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {fbList.map((f) => (
+                      <div
+                        key={f.id}
+                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
+                              {f.category}
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500">
+                              {f.page}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              • {f.author} ({f.at})
+                            </span>
+                          </div>
+                          <div className="text-slate-800">{f.note}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saveFbList(fbList.filter((x) => x.id !== f.id))
+                          }
+                          className="text-slate-400 hover:text-rose-600 p-0.5"
+                          aria-label="ลบข้อเสนอแนะ"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
