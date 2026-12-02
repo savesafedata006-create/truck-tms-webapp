@@ -313,6 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const departmentGroups: Array<{
     title: string;
+    defaultCollapsedForAdmin?: boolean;
     roles: DepartmentRole[];
     items: Array<{
       href: string;
@@ -323,101 +324,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }>;
   }> = [
     {
-      title: "ฝ่ายขาย + CS & ลูกค้า (ใช้ประจำ)",
-      roles: ["admin", "sales", "fleet_fuel"],
+      title: "1. สายพานงานรายวัน (Daily Flow)",
+      roles: ["admin", "sales", "dispatch", "accounting", "hr"],
       items: [
         {
           href: "/sales",
-          label: "งานขาย & ใบเสนอราคา",
-          icon: <Briefcase className="h-4 w-4" />,
+          label: "① งานขาย & ใบเสนอราคา",
+          icon: <Briefcase className="h-4 w-4 shrink-0" />,
           active: pathname === "/sales",
           roles: ["admin", "sales"],
         },
         {
           href: "/bookings/new",
-          label: "เปิดบุ๊กกิ้ง / แจ้งขอรถ (Sales + CS)",
-          icon: <PlusCircle className="h-4 w-4" />,
+          label: "② เปิดบุ๊กกิ้ง / แจ้งขอรถ",
+          icon: <PlusCircle className="h-4 w-4 shrink-0" />,
           active: pathname === "/bookings/new",
-          roles: ["admin", "sales"],
+          roles: ["admin", "sales", "dispatch"],
         },
-        {
-          href: "/print",
-          label: "ใบแจ้งขอรถใส่ทะเบียน / Jobwork",
-          icon: <Printer className="h-4 w-4" />,
-          active: pathname === "/print",
-          roles: ["sales"],
-        },
-        {
-          href: "/fuel-pricing",
-          label: "คำนวณเรทน้ำมัน & ราคาขาย",
-          icon: <Fuel className="h-4 w-4" />,
-          active: pathname === "/fuel-pricing",
-          roles: ["admin", "sales", "fleet_fuel", "accounting"],
-        },
-      ],
-    },
-    {
-      title: "ผู้บริหาร & ภาพรวม",
-      roles: ["admin", "dispatch", "accounting", "sales"],
-      items: [
-        {
-          href: "/",
-          label: "ติดตามงานขนส่ง (ภาพรวม)",
-          icon: <ClipboardList className="h-4 w-4" />,
-          active: pathname === "/" || pathname.startsWith("/bookings/BK-"),
-          roles: ["admin", "dispatch", "accounting", "sales"],
-        },
-        {
-          href: "/reports",
-          label: "รายงาน & Export Excel",
-          icon: <BarChart3 className="h-4 w-4" />,
-          active: pathname === "/reports",
-          roles: ["admin", "accounting"],
-        },
-      ],
-    },
-    {
-      title: "ฝ่ายจัดรถ & ปฏิบัติการ",
-      roles: ["admin", "dispatch", "fleet_fuel", "hr"],
-      items: [
         {
           href: "/dispatch",
-          label: "ตารางจ๊อบงาน & จัดคิวรถ",
-          icon: <Sparkles className="h-4 w-4" />,
+          label: "③ จัดคิวรถ & จ๊อบงาน",
+          icon: <Sparkles className="h-4 w-4 shrink-0" />,
           active: pathname === "/dispatch",
           roles: ["admin", "dispatch"],
         },
         {
           href: "/print",
-          label: "ใบงานคนขับรถ (A4)",
-          icon: <Printer className="h-4 w-4" />,
+          label: "④ ใบแจ้งขอรถ / Jobwork (A4)",
+          icon: <Printer className="h-4 w-4 shrink-0" />,
           active: pathname === "/print",
-          roles: ["admin", "dispatch"],
+          roles: ["admin", "sales", "dispatch"],
         },
-        {
-          href: "/history",
-          label: "ประวัติรถ & หางพ่วง (360°)",
-          icon: <History className="h-4 w-4" />,
-          active: pathname === "/history",
-          roles: ["admin", "dispatch", "fleet_fuel", "hr"],
-        },
-        {
-          href: "/bookings/new",
-          label: "ลงบุ๊กกิ้งด่วน (งานแทรก)",
-          icon: <PlusCircle className="h-4 w-4" />,
-          active: pathname === "/bookings/new",
-          roles: ["dispatch"],
-        },
-      ],
-    },
-    {
-      title: "ฝ่ายบัญชี & การเงิน",
-      roles: ["admin", "accounting", "hr"],
-      items: [
         {
           href: "/accounting",
-          label: "บัญชี & คลังเอกสารงาน",
-          icon: <FolderOpen className="h-4 w-4" />,
+          label: "⑤ บัญชี & คลังเอกสาร",
+          icon: <FolderOpen className="h-4 w-4 shrink-0" />,
           active: pathname === "/accounting",
           roles: ["admin", "accounting"],
         },
@@ -425,8 +366,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ? [
               {
                 href: "/accounting/ocr",
-                label: "ตรวจบิล OCR กันอ่านมั่ว",
-                icon: <CheckCircle2 className="h-4 w-4" />,
+                label: "ตรวจบิล OCR",
+                icon: <CheckCircle2 className="h-4 w-4 shrink-0" />,
                 active: pathname === "/accounting/ocr",
                 roles: ["admin", "accounting"] as DepartmentRole[],
               },
@@ -434,50 +375,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           : []),
         {
           href: "/payroll",
-          label: "ค่าเที่ยว & เงินเดือน พขร.",
-          icon: <Users className="h-4 w-4" />,
+          label: "⑥ ค่าเที่ยว & เงินเดือน",
+          icon: <Users className="h-4 w-4 shrink-0" />,
           active: pathname === "/payroll",
           roles: ["admin", "accounting", "hr"],
         },
+        {
+          href: "/",
+          label: "⑦ ภาพรวมติดตามงาน",
+          icon: <ClipboardList className="h-4 w-4 shrink-0" />,
+          active: pathname === "/" || pathname.startsWith("/bookings/BK-"),
+          roles: ["admin", "sales", "dispatch", "accounting"],
+        },
+        {
+          href: "/reports",
+          label: "⑧ รายงาน & Export Excel",
+          icon: <BarChart3 className="h-4 w-4 shrink-0" />,
+          active: pathname === "/reports",
+          roles: ["admin", "accounting"],
+        },
       ],
     },
     {
-      title: "ฝ่ายบุคคล (HR) & ไอที (IT)",
-      roles: ["admin", "hr", "it"],
+      title: "2. เครื่องมือช่วยคิด (Tools)",
+      roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting"],
       items: [
         {
+          href: "/fuel-pricing",
+          label: "คำนวณน้ำมัน & ตั้งราคา",
+          icon: <Fuel className="h-4 w-4 shrink-0" />,
+          active: pathname === "/fuel-pricing",
+          roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting"],
+        },
+      ],
+    },
+    {
+      title: "3. ประวัติรถ & HR",
+      defaultCollapsedForAdmin: true,
+      roles: ["admin", "dispatch", "fleet_fuel", "hr"],
+      items: [
+        {
+          href: "/history",
+          label: "ประวัติรถ & คนขับ (360°)",
+          icon: <History className="h-4 w-4 shrink-0" />,
+          active: pathname === "/history",
+          roles: ["admin", "dispatch", "fleet_fuel", "hr"],
+        },
+        {
           href: "/masters/drivers",
-          label: "HR • ฐานข้อมูล พขร.",
-          icon: <Users className="h-4 w-4" />,
+          label: "ฐานข้อมูล พขร. (HR)",
+          icon: <Users className="h-4 w-4 shrink-0" />,
           active: pathname === "/masters/drivers",
           roles: ["admin", "hr", "dispatch"],
         },
-        {
-          href: "/it",
-          label: "IT • ผู้ใช้งาน & Backup",
-          icon: <Server className="h-4 w-4" />,
-          active: pathname === "/it",
-          roles: ["admin", "it"],
-        },
       ],
     },
     {
-      title: "พื้นที่ส่วนตัวพนักงาน (My Portal)",
+      title: "4. ออฟฟิศ & ระบบ (Office / IT)",
+      defaultCollapsedForAdmin: true,
       roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
       items: [
         {
           href: "/my-portal",
-          label: "ส่วนตัว: ลา / เงินเดือน / สลิป / คำขอ",
-          icon: <User className="h-4 w-4" />,
+          label: "พื้นที่ส่วนตัวพนักงาน",
+          icon: <User className="h-4 w-4 shrink-0" />,
           active: pathname === "/my-portal",
           roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
         },
         {
           href: "/requests",
           label: "กล่องคำขอข้ามแผนก",
-          icon: <Bell className="h-4 w-4" />,
+          icon: <Bell className="h-4 w-4 shrink-0" />,
           active: pathname === "/requests",
           roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
+        },
+        {
+          href: "/it",
+          label: "IT • ผู้ใช้งาน & Backup",
+          icon: <Server className="h-4 w-4 shrink-0" />,
+          active: pathname === "/it",
+          roles: ["admin", "it"],
         },
       ],
     },
@@ -623,20 +600,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {visibleGroups.map((group) => {
-            const isCollapsed = Boolean(collapsedGroups[group.title]);
+            const hasActiveChild = group.items.some((i) => i.active);
+            const explicitState = collapsedGroups[group.title];
+            const isCollapsed =
+              explicitState !== undefined
+                ? explicitState
+                : Boolean(
+                    activeRole === "admin" &&
+                      group.defaultCollapsedForAdmin &&
+                      !hasActiveChild
+                  );
             return (
-              <div key={group.title} className="space-y-1">
+              <div key={group.title} className="space-y-0.5">
                 <button
                   type="button"
-                  onClick={() => toggleGroup(group.title)}
-                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-400 hover:text-slate-200 transition-colors"
+                  onClick={() =>
+                    setCollapsedGroups((prev) => ({
+                      ...prev,
+                      [group.title]: !isCollapsed,
+                    }))
+                  }
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-semibold tracking-wide text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
                 >
                   <span>{group.title}</span>
-                  {isCollapsed ? (
-                    <ChevronRight className="h-3.5 w-3.5 opacity-70" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    {isCollapsed && (
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-slate-300">
+                        {group.items.length}
+                      </span>
+                    )}
+                    {isCollapsed ? (
+                      <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                    )}
+                  </span>
                 </button>
                 {!isCollapsed &&
                   group.items.map((item) => (
@@ -644,7 +642,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] transition-colors ${
                         item.active
                           ? "bg-[#0f5e78] text-white font-semibold border-l-2 border-cyan-300"
                           : "text-slate-300 font-medium hover:bg-white/5 hover:text-white"
@@ -698,35 +696,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-800/80 space-y-2">
+        <div className="p-2.5 border-t border-slate-800/80 space-y-1.5">
           {!roleLocked && (
-            <>
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={toggleStartupMode}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
                   startupMode
                     ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/30"
-                    : "bg-slate-900/60 text-slate-300 hover:bg-slate-800"
+                    : "bg-white/5 text-slate-300 hover:bg-white/10"
                 }`}
-                title="สลับระหว่างโหมดบริษัทเริ่มต้น (10 เมนูหลัก) กับโหมดเต็มระบบ"
+                title="สลับระหว่างโหมดเริ่มต้น (10 เมนูหลัก) กับโหมดเต็มระบบ"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <Layers className="h-3.5 w-3.5" />
-                  {startupMode ? "โหมดเริ่มต้น (10 เมนู)" : "โหมดเต็มระบบ"}
-                </span>
-                <span className="text-[10px] opacity-80">สลับ</span>
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{startupMode ? "โหมด 10 เมนู" : "เต็มระบบ"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold border border-cyan-400/20 transition-colors"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[11px] font-semibold border border-cyan-400/20 transition-colors"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                หน้าล็อกอิน 8 แผนก
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">ล็อกอิน 8 แผนก</span>
               </button>
-            </>
+            </div>
           )}
 
           {activeRole === "admin" && (
@@ -736,45 +731,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setShareCopied(false);
                 setShareOpen(true);
               }}
-              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold border border-amber-400/25 transition-colors"
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold border border-amber-400/25 transition-colors"
             >
-              <Share2 className="h-3.5 w-3.5" />
-              สร้างลิงก์แชร์ชั่วคราว (1–7 วัน)
+              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              <span>แชร์ลิงก์ทดสอบชั่วคราว</span>
             </button>
           )}
 
-          <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-900/60 text-xs">
-            <span className="flex items-center gap-1.5 text-slate-300">
+          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/60 text-[11px]">
+            <span className="flex items-center gap-1.5 text-slate-300 min-w-0 truncate">
               {mode === "supabase" ? (
                 <>
-                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
-                  Cloud Supabase
+                  <Cloud className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <span>Cloud</span>
                 </>
               ) : (
                 <>
-                  <HardDrive className="h-3.5 w-3.5 text-amber-400" />
-                  Local Mode
+                  <HardDrive className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>Local</span>
                 </>
               )}
+              <span className="text-slate-500">•</span>
+              <span className="text-slate-400 truncate">
+                {syncing ? "กำลังบันทึก..." : "พร้อมใช้"}
+              </span>
             </span>
-            <span className="text-[11px] text-slate-400">
-              {syncing ? "กำลังบันทึก..." : "พร้อมใช้งาน"}
-            </span>
+            {mode === "local" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm("ต้องการรีเซ็ตข้อมูลตัวอย่างกลับเป็นค่าเริ่มต้นใช่ไหม?")) {
+                    resetDemoData();
+                  }
+                }}
+                title="รีเซ็ตข้อมูลตัวอย่าง"
+                className="shrink-0 p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          {mode === "local" && (
-            <button
-              type="button"
-              onClick={() => {
-                if (confirm("ต้องการรีเซ็ตข้อมูลตัวอย่างกลับเป็นค่าเริ่มต้นใช่ไหม?")) {
-                  resetDemoData();
-                }
-              }}
-              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              รีเซ็ตข้อมูลตัวอย่าง
-            </button>
-          )}
         </div>
       </aside>
 
