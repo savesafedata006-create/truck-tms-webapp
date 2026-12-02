@@ -85,6 +85,33 @@ export default function FuelAndPricingPage() {
   const [selectedProvince, setSelectedProvince] = useState("กรุงเทพมหานคร");
   const [fleetCardDiscount, setFleetCardDiscount] = useState<number>(0);
 
+  // GPS Distance Calculator & ZX GPS Actual Reconciliation
+  const GPS_HUBS: Array<{ id: string; name: string; lat: number; lng: number }> = [
+    { id: "lcb", name: "ท่าเรือแหลมฉบัง (LCB)", lat: 13.0827, lng: 100.8832 },
+    { id: "icd", name: "ลานลาดกระบัง (ICD)", lat: 13.7262, lng: 100.7851 },
+    { id: "bkp", name: "ท่าเรือคลองเตย (PAT)", lat: 13.7042, lng: 100.5735 },
+    { id: "amata", name: "นิคมอมตะซิตี้ ชลบุรี", lat: 13.4272, lng: 101.0056 },
+    { id: "esie", name: "นิคมอีสเทิร์นซีบอร์ด ระยอง", lat: 13.0058, lng: 101.1636 },
+    { id: "bangpoo", name: "นิคมบางปู สมุทรปราการ", lat: 13.5396, lng: 100.6487 },
+    { id: "rojana", name: "นิคมโรจนะ อยุธยา", lat: 14.3168, lng: 100.6808 },
+    { id: "maptaphut", name: "ท่าเรือมาบตาพุด ระยอง", lat: 12.6685, lng: 101.1635 },
+  ];
+  const [gpsOriginId, setGpsOriginId] = useState("lcb");
+  const [gpsDestId, setGpsDestId] = useState("amata");
+  const [zxActualKm, setZxActualKm] = useState<number>(0);
+
+  const haversineRoadKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    const straight = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(straight * 1.28); // Road curvature factor ~1.28x for Thai highways
+  };
+
   const provinceInfo = useMemo(
     () =>
       THAI_PROVINCES_FUEL.find((p) => p.name === selectedProvince) ||
@@ -735,6 +762,137 @@ export default function FuelAndPricingPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Card 1.5: GPS Coordinate Distance Calculator & ZX GPS Actual Costing */}
+          <div className="bg-white rounded-2xl border border-cyan-200 p-5 shadow-sm space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#195c72] flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[#195c72]" />
+                ดึงพิกัด GPS คำนวณระยะทาง &amp; เทียบต้นทุนจริงจากกล่อง GPS (ZX)
+              </h2>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-cyan-50 text-[#195c72] border border-cyan-200">
+                GPS → ต้นทุน ZX
+              </span>
+            </div>
+
+            {(() => {
+              const customerGpsPoints = state.masters.customers
+                .filter((c) => c.latitude && c.longitude)
+                .map((c) => ({
+                  id: `cust:${c.id}`,
+                  name: `ลูกค้า: ${c.name}`,
+                  lat: Number(c.latitude),
+                  lng: Number(c.longitude),
+                }));
+              const allPoints = [...GPS_HUBS, ...customerGpsPoints];
+              const originPt = allPoints.find((p) => p.id === gpsOriginId) || allPoints[0];
+              const destPt = allPoints.find((p) => p.id === gpsDestId) || allPoints[3];
+              const oneWayKm = haversineRoadKm(originPt.lat, originPt.lng, destPt.lat, destPt.lng);
+              const totalQuotaKm = Number(heavyKm || 0) + Number(lightKm || 0);
+              const zxDiffKm = zxActualKm > 0 ? zxActualKm - totalQuotaKm : 0;
+              const zxDiffLiters = zxDiffKm / Math.max(0.5, Number(rateHeavy || 2.6));
+              const zxDiffBaht = zxDiffLiters * Number(dieselPrice || 32);
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end text-xs">
+                    <div className="sm:col-span-4">
+                      <label className={labelCls}>พิกัดต้นทาง (ท่าเรือ / ลานรับตู้)</label>
+                      <select
+                        className={inputCls}
+                        value={gpsOriginId}
+                        onChange={(e) => setGpsOriginId(e.target.value)}
+                      >
+                        {allPoints.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className={labelCls}>พิกัดปลายทาง (โรงงาน / ลูกค้า)</label>
+                      <select
+                        className={inputCls}
+                        value={gpsDestId}
+                        onChange={(e) => setGpsDestId(e.target.value)}
+                      >
+                        {allPoints.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeavyKm(oneWayKm);
+                          setLightKm(oneWayKm);
+                          setRouteLabel(`${originPt.name} ⇄ ${destPt.name}`);
+                        }}
+                        className="w-full py-2.5 px-3 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white font-bold text-xs shadow-sm"
+                      >
+                        ดึงระยะ {oneWayKm} กม./เที่ยว (ไป-กลับ {oneWayKm * 2} กม.)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* ZX Actual GPS Reconciliation */}
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        ระยะวิ่งจริงจากกล่อง GPS / ZX (กม.)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        className={inputCls}
+                        value={zxActualKm || ""}
+                        onChange={(e) => setZxActualKm(Number(e.target.value))}
+                        placeholder="กรอก กม. จริงจากระบบ GPS"
+                      />
+                    </div>
+                    <div>
+                      <div className="text-slate-500">เทียบโควตามาตรฐาน ({totalQuotaKm} กม.)</div>
+                      <div
+                        className={`font-extrabold text-sm mt-0.5 ${
+                          zxActualKm <= 0
+                            ? "text-slate-400"
+                            : zxDiffKm > 15
+                            ? "text-rose-600"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        {zxActualKm <= 0
+                          ? "รอกรอกระยะ GPS จริง"
+                          : zxDiffKm > 0
+                          ? `วิ่งเกินโควตา +${zxDiffKm} กม.`
+                          : `ประหยัดกว่าโควตา ${zxDiffKm} กม.`}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">ส่วนต่างต้นทุนน้ำมัน (ZX)</div>
+                      <div
+                        className={`font-extrabold text-sm mt-0.5 ${
+                          zxActualKm <= 0
+                            ? "text-slate-400"
+                            : zxDiffBaht > 0
+                            ? "text-rose-600"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        {zxActualKm <= 0
+                          ? "—"
+                          : `${zxDiffBaht > 0 ? "+" : ""}฿${formatMoney(zxDiffBaht)} (${zxDiffLiters.toFixed(1)} ล.)`}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Card 2: Accounting Costs & Driver Fees */}

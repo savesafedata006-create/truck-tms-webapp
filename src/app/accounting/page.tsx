@@ -86,6 +86,17 @@ export default function AccountingVaultPage() {
     "VAULT" | "CONSOLIDATED" | "TAX" | "ASSETS"
   >("VAULT");
   const [showModuleSettings, setShowModuleSettings] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [payForm, setPayForm] = useState({
+    paidDate: todayISO(),
+    paidBank: "ธ.กสิกรไทย (KBANK)",
+    paidAmount: "",
+    paidWhtAmount: "",
+    refNo: "",
+    fileName: "",
+    fileDataUrl: "",
+    isPartial: false,
+  });
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobBillingStatus>("ALL");
@@ -660,8 +671,8 @@ export default function AccountingVaultPage() {
                 );
               })()}
 
-              {/* Billing Status + BN No + 50 Tawi Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+              {/* Billing Status + BN No + 50 Tawi + Due Date & Record Payment Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                     สถานะวางบิล / รับเงิน
@@ -705,6 +716,21 @@ export default function AccountingVaultPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    วันครบกำหนดชำระ (Due Date)
+                  </label>
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={activeBooking.invoiceDueDate || ""}
+                    onChange={(e) =>
+                      updateBookingAccounting(activeBooking.id, {
+                        invoiceDueDate: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                     สถานะใบ 50 ทวิ (หัก ณ ที่จ่าย 1%)
                   </label>
                   <select
@@ -724,6 +750,78 @@ export default function AccountingVaultPage() {
                   </select>
                 </div>
               </div>
+
+              {/* Overdue Alert & 1-Click Record Payment / Attach Receipt Bar */}
+              {(() => {
+                const isPaid = activeBooking.billingStatus === "รับเงินแล้ว";
+                const due = activeBooking.invoiceDueDate;
+                const overdueDays =
+                  !isPaid && due
+                    ? Math.floor(
+                        (new Date(todayISO()).getTime() - new Date(due).getTime()) /
+                          (1000 * 60 * 60 * 24)
+                      )
+                    : 0;
+                const paidAmt = Number(activeBooking.paidAmount || 0);
+                const netReceivable = bookingSummary ? bookingSummary.netReceivable : 0;
+                const remaining = Math.max(0, netReceivable - paidAmt);
+                return (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isPaid
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : overdueDays > 0
+                        ? "bg-rose-50 border-rose-300 text-rose-900"
+                        : "bg-cyan-50/70 border-cyan-200 text-slate-800"
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      {isPaid ? (
+                        <div className="font-bold text-emerald-800">
+                          ✅ รับชำระเงินครบแล้ว — ฿{formatMoney(paidAmt || netReceivable)}
+                          {activeBooking.paidDate ? ` (วันที่ ${formatThaiDate(activeBooking.paidDate)})` : ""}
+                          {activeBooking.paidBank ? ` • ${activeBooking.paidBank}` : ""}
+                        </div>
+                      ) : overdueDays > 0 ? (
+                        <div className="font-bold text-rose-700">
+                          🚨 เกินกำหนดชำระแล้ว {overdueDays} วัน! (ครบกำหนด {formatThaiDate(due!)}) • คงค้าง ฿{formatMoney(remaining)}
+                        </div>
+                      ) : (
+                        <div className="font-semibold text-slate-700">
+                          {due
+                            ? `📅 ครบกำหนดชำระ: ${formatThaiDate(due)} • ยอดสุทธิรอรับ ฿${formatMoney(remaining)}`
+                            : `💰 ยอดสุทธิรอรับชำระ: ฿${formatMoney(remaining)}`}
+                          {paidAmt > 0 && (
+                            <span className="ml-2 text-emerald-700 font-bold">
+                              (รับบางส่วนแล้ว ฿{formatMoney(paidAmt)})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPayForm({
+                          paidDate: todayISO(),
+                          paidBank: activeBooking.paidBank || "ธ.กสิกรไทย (KBANK)",
+                          paidAmount: String(remaining > 0 ? remaining : netReceivable),
+                          paidWhtAmount: String(bookingSummary?.wht1 || 0),
+                          refNo: activeBooking.billingNoteNo || "",
+                          fileName: "",
+                          fileDataUrl: "",
+                          isPartial: false,
+                        });
+                        setShowPaymentModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm"
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                      บันทึกการรับเงิน &amp; แนบสลิป/ใบเสร็จ
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Financial Breakdown (Thai Transport Tax Rules) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs">
@@ -1255,6 +1353,182 @@ export default function AccountingVaultPage() {
         open={showModuleSettings}
         onClose={() => setShowModuleSettings(false)}
       />
+
+      {/* Record Payment + Receipt/Slip Attachment Modal */}
+      {showPaymentModal && activeBooking && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
+              <div>
+                <h3 className="text-sm font-bold text-emerald-950 flex items-center gap-2">
+                  <Wallet className="h-4 w-4 text-emerald-700" />
+                  บันทึกการรับชำระเงิน &amp; แนบไฟล์สลิป/ใบเสร็จ ({activeBooking.id})
+                </h3>
+                <p className="text-[11px] text-emerald-800 mt-0.5">
+                  ลูกค้า: {activeBooking.customer} • แนบสลิปแล้วระบบจะเก็บลงคลังเอกสารและตัดสถานะบิลทันที
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                className="p-1 rounded-lg text-slate-500 hover:bg-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const amt = Number(payForm.paidAmount) || 0;
+                const wht = Number(payForm.paidWhtAmount) || 0;
+                const prevPaid = Number(activeBooking.paidAmount || 0);
+                const newPaidTotal = payForm.isPartial ? prevPaid + amt : amt;
+                updateBookingAccounting(activeBooking.id, {
+                  billingStatus: payForm.isPartial ? "วางบิลแล้ว" : "รับเงินแล้ว",
+                  paidAmount: newPaidTotal,
+                  paidDate: payForm.paidDate,
+                  paidBank: payForm.paidBank,
+                  paidWhtAmount: wht,
+                  wht50TawiStatus: wht > 0 ? "ได้รับแล้ว" : activeBooking.wht50TawiStatus,
+                });
+                addJobDocument(activeBooking.id, {
+                  category: "ใบวางบิล / ใบเสร็จ (BN/RC)",
+                  title: payForm.isPartial
+                    ? `สลิป/ใบเสร็จรับชำระบางส่วน (${payForm.paidBank})`
+                    : `สลิป/ใบเสร็จรับชำระเงินครบ (${payForm.paidBank})`,
+                  docNo: payForm.refNo || activeBooking.billingNoteNo || undefined,
+                  docDate: payForm.paidDate,
+                  amount: amt,
+                  expenseScope: "เอกสารทั่วไป",
+                  fileName: payForm.fileName || undefined,
+                  fileDataUrl: payForm.fileDataUrl || undefined,
+                  note: wht > 0 ? `หัก ณ ที่จ่าย 50 ทวิ ฿${formatMoney(wht)}` : undefined,
+                });
+                setShowPaymentModal(false);
+                showToast("บันทึกการรับเงินและแนบไฟล์ใบเสร็จเรียบร้อย!");
+              }}
+              className="p-5 space-y-3.5 text-xs"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">วันที่รับโอนเงิน</label>
+                  <input
+                    type="date"
+                    required
+                    className={inputCls}
+                    value={payForm.paidDate}
+                    onChange={(e) => setPayForm((p) => ({ ...p, paidDate: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ธนาคารที่รับโอน</label>
+                  <select
+                    className={inputCls}
+                    value={payForm.paidBank}
+                    onChange={(e) => setPayForm((p) => ({ ...p, paidBank: e.target.value }))}
+                  >
+                    <option value="ธ.กสิกรไทย (KBANK)">ธ.กสิกรไทย (KBANK)</option>
+                    <option value="ธ.ไทยพาณิชย์ (SCB)">ธ.ไทยพาณิชย์ (SCB)</option>
+                    <option value="ธ.กรุงเทพ (BBL)">ธ.กรุงเทพ (BBL)</option>
+                    <option value="ธ.กรุงไทย (KTB)">ธ.กรุงไทย (KTB)</option>
+                    <option value="ธ.กรุงศรีอยุธยา (BAY)">ธ.กรุงศรีอยุธยา (BAY)</option>
+                    <option value="เช็คธนาคาร / เงินสด">เช็คธนาคาร / เงินสด</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ยอดเงินที่โอนเข้าจริง (บาท) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    step="0.01"
+                    className={inputCls}
+                    value={payForm.paidAmount}
+                    onChange={(e) => setPayForm((p) => ({ ...p, paidAmount: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ยอดถูกหัก 50 ทวิ (บาท)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className={inputCls}
+                    value={payForm.paidWhtAmount}
+                    onChange={(e) => setPayForm((p) => ({ ...p, paidWhtAmount: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เลขที่ใบเสร็จ / เลขอ้างอิงการโอน</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={payForm.refNo}
+                  onChange={(e) => setPayForm((p) => ({ ...p, refNo: e.target.value }))}
+                  placeholder="เช่น RC-202612-001 หรือเลขอ้างอิงสลิป"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  แนบไฟล์สลิปโอนเงิน / ใบเสร็จรับเงิน (รูปภาพหรือ PDF)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-semibold hover:file:bg-emerald-100"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setPayForm((p) => ({
+                        ...p,
+                        fileName: file.name,
+                        fileDataUrl: String(reader.result || ""),
+                      }));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+                {payForm.fileName && (
+                  <div className="text-[11px] text-emerald-700 font-semibold mt-1">
+                    ✓ แนบไฟล์แล้ว: {payForm.fileName}
+                  </div>
+                )}
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={payForm.isPartial}
+                  onChange={(e) => setPayForm((p) => ({ ...p, isPartial: e.target.checked }))}
+                  className="h-4 w-4 rounded border-amber-400"
+                />
+                รับชำระบางส่วน (Partial Payment — ยังไม่ปิดสถานะรับเงินครบ)
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 font-semibold text-slate-700"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                >
+                  บันทึกรับเงิน &amp; เก็บใบเสร็จ
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Printable Billing Note (BN) A4 Modal */}
       {showBillingPreview && activeBooking && bookingSummary && (

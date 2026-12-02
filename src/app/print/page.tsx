@@ -2,13 +2,13 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Printer, FileText, Truck } from "lucide-react";
+import { Printer, FileText, Truck, Copy, Check, ShieldCheck } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { formatThaiDate } from "@/lib/calculations";
 
 function PrintContent() {
   const searchParams = useSearchParams();
-  const { state, ready } = useTMS();
+  const { state, ready, showToast } = useTMS();
 
   const initialBooking = searchParams.get("booking") || "";
   const initialTrip = searchParams.get("trip") || "";
@@ -16,6 +16,8 @@ function PrintContent() {
   const [mode, setMode] = useState<"filled" | "blank">(
     initialBooking ? "filled" : "filled"
   );
+  const [docFormType, setDocFormType] = useState<"jobwork" | "truck_request">("jobwork");
+  const [copiedType, setCopiedType] = useState<"" | "jobwork" | "truck">("");
   const [selectedKey, setSelectedKey] = useState<string>(
     initialBooking && initialTrip ? `${initialBooking}::${initialTrip}` : ""
   );
@@ -68,6 +70,58 @@ function PrintContent() {
   const jobType = booking?.jobType || "Export";
   const box = (checked: boolean) => (checked ? "☑" : "☐");
 
+  const driverMaster = state.masters.drivers.find(
+    (d) => d.name === trip?.driver || d.id === trip?.driverRef
+  );
+  const maskedIdCard = driverMaster?.idCardNo
+    ? driverMaster.idCardNo.replace(/^(\d).+(\d{3})$/, "$1-xxxx-xxxxx-$2")
+    : "—";
+
+  const ventText = booking?.ventilationValue
+    ? `${booking.ventilationValue}${booking.ventilationUnit || "%"}`
+    : "—";
+  const tempText = booking?.temperature ? `${booking.temperature}°C` : "—";
+
+  const handleCopyText = async (kind: "jobwork" | "truck") => {
+    if (!booking || !trip) return;
+    const text =
+      kind === "jobwork"
+        ? [
+            `📋 [JOBWORK ส่งต่องาน] ${booking.id} (${booking.jobType || "Export"})`,
+            `ลูกค้า: ${booking.customer}`,
+            `Booking/DO: ${booking.refDocNo || "—"} | เรือ/วอย: ${booking.ship || "—"} ${booking.voyage || ""}`,
+            `ขนาดตู้: ${booking.containerSize || trip.size || "—"} | เบอร์ตู้: ${trip.number || "รอระบุ"} | ซีล: ${trip.seal || "—"}`,
+            `สินค้า: ${booking.cargo || "—"} (${booking.cargoCategory || "General"})${booking.dgUnClass ? ` [DG: ${booking.dgUnClass}]` : ""}`,
+            `❄️ ตู้เย็น: Set Temp ${tempText} | Vent ${ventText}${booking.humidityPct ? ` | Humidity ${booking.humidityPct}` : ""}${booking.preCooling ? " | Pre-Cooling" : ""}`,
+            `ลานรับตู้: ${booking.pickupYard || "—"} → ลานคืนตู้: ${booking.returnYard || "—"}`,
+            `🚛 พขร.: ${trip.driver || "รอจัดรถ"} (${trip.driverPhone || "—"}) | หัวลาก: ${trip.tractor || "—"} | หาง: ${trip.trailer || "—"}`,
+          ].join("\n")
+        : [
+            `🚛 [ใบแจ้งขอรถ & ยืนยันทะเบียนเข้าหน้างาน]`,
+            `อ้างอิงงาน: ${booking.id} / Booking: ${booking.refDocNo || "—"}`,
+            `ลูกค้า/โรงงาน: ${booking.customer}`,
+            `ทะเบียนหัวลาก: ${trip.tractor || "—"}`,
+            `ทะเบียนหางพ่วง: ${trip.trailer || "—"}`,
+            `พนักงานขับรถ: ${trip.driver || "—"}`,
+            `เบอร์โทร พขร.: ${trip.driverPhone || driverMaster?.phone || "—"}`,
+            `เลขบัตร ปชช. (PDPA): ${maskedIdCard}`,
+            `ขนาดตู้: ${booking.containerSize || trip.size || "—"} | เบอร์ตู้: ${trip.number || "รับตู้หน้าลาน"}`,
+            `Set Temp: ${tempText} | Vent: ${ventText} | ลานรับตู้: ${booking.pickupYard || "—"}`,
+          ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedType(kind);
+      showToast(
+        kind === "jobwork"
+          ? "คัดลอกข้อความ Jobwork ส่งต่อ (LINE) เรียบร้อย!"
+          : "คัดลอกใบแจ้งขอรถใส่ทะเบียนส่งลูกค้า/รปภ. เรียบร้อย!"
+      );
+      setTimeout(() => setCopiedType(""), 2500);
+    } catch {
+      showToast("ไม่สามารถคัดลอกได้ กรุณาคัดลอกจากหน้าพิมพ์");
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Control Bar (Hidden on Print) */}
@@ -75,21 +129,101 @@ function PrintContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-slate-900">
-              ใบงานพนักงานขับรถ (Driver Job Order — A4)
+              ใบสั่งงาน (Jobwork A4) &amp; ใบแจ้งขอรถใส่ทะเบียนรถ
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              เลือกพิมพ์จากข้อมูลตู้จริงในระบบ หรือพิมพ์แบบฟอร์มเปล่าให้คนขับพกไปจดหน้างาน
+              สลับพิมพ์ใบสั่งงานคนขับรถ / ใบแจ้งขอรถยืนยันทะเบียนเข้าโรงงาน พร้อมปุ่มคัดลอกส่ง LINE 1 คลิก
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isBlank && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText("jobwork")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold"
+                >
+                  {copiedType === "jobwork" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  คัดลอก Jobwork ส่ง LINE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText("truck")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[#195c72] text-xs font-bold"
+                >
+                  {copiedType === "truck" ? <Check className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                  คัดลอกแจ้งขอรถ/ทะเบียน
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold shadow-sm"
+            >
+              <Printer className="h-4 w-4" />
+              สั่งพิมพ์ A4 / PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Form Type Switcher: Jobwork vs Truck Request */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+            onClick={() => setDocFormType("jobwork")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+              docFormType === "jobwork"
+                ? "bg-[#195c72] text-white border-[#195c72]"
+                : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+            }`}
           >
-            <Printer className="h-4 w-4" />
-            สั่งพิมพ์ A4 / บันทึก PDF
+            📋 1. ใบสั่งงานคนขับ (Jobwork / Driver Job Order)
+          </button>
+          <button
+            type="button"
+            onClick={() => setDocFormType("truck_request")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+              docFormType === "truck_request"
+                ? "bg-emerald-700 text-white border-emerald-700"
+                : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            🚛 2. ใบแจ้งขอรถ &amp; ยืนยันทะเบียนรถ (ส่งลูกค้า / รปภ.เข้าโหลด)
           </button>
         </div>
+
+        {/* Sea-Freight Reefer / Truck Request Quick Preview Banner */}
+        {!isBlank && docFormType === "truck_request" && (
+          <div className="rounded-xl border-2 border-emerald-600 bg-white p-5 space-y-3 text-xs text-slate-800">
+            <div className="flex justify-between items-start border-b border-slate-200 pb-3">
+              <div>
+                <div className="text-base font-extrabold text-slate-900">{companyName}</div>
+                <div className="text-sm font-bold text-emerald-700 mt-0.5">
+                  ใบแจ้งขอรถ &amp; ยืนยันทะเบียนรถเข้าหน้างาน (TRUCK REQUEST &amp; GATE PASS)
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-bold">อ้างอิง: {booking.id}</div>
+                <div className="text-slate-500">Booking/DO: {booking.refDocNo || "—"}</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-emerald-50/60 border border-emerald-200 rounded-xl p-3">
+              <div><span className="text-slate-500 block">ทะเบียนหัวลาก</span><strong className="text-sm text-slate-900">{trip.tractor || "—"}</strong></div>
+              <div><span className="text-slate-500 block">ทะเบียนหางพ่วง</span><strong className="text-sm text-slate-900">{trip.trailer || "—"}</strong></div>
+              <div><span className="text-slate-500 block">พนักงานขับรถ</span><strong className="text-sm text-slate-900">{trip.driver || "—"}</strong></div>
+              <div><span className="text-slate-500 block">เบอร์โทร / บัตร (PDPA)</span><strong className="text-slate-900">{trip.driverPhone || driverMaster?.phone || "—"}</strong><div className="text-[10px] text-slate-500">{maskedIdCard}</div></div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div><span className="text-slate-500">ลูกค้า/โรงงาน:</span> <strong>{booking.customer}</strong></div>
+              <div><span className="text-slate-500">ขนาดตู้ / สินค้า:</span> <strong>{booking.containerSize || trip.size || "—"} • {booking.cargo || "—"}</strong></div>
+              <div><span className="text-slate-500">ลานรับตู้:</span> <strong>{booking.pickupYard || "—"}</strong></div>
+              <div><span className="text-slate-500">Set Temp:</span> <strong className="text-sky-700">{tempText}</strong></div>
+              <div><span className="text-slate-500">Vent (ช่องระบายอากาศ):</span> <strong className="text-sky-700">{ventText}</strong></div>
+              <div><span className="text-slate-500">ความชื้น / Pre-Cool:</span> <strong>{booking.humidityPct || "—"} {booking.preCooling ? "(Pre-Cool)" : ""}</strong></div>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
           <div className="flex items-center gap-2">

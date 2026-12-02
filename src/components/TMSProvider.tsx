@@ -222,6 +222,11 @@ interface TMSContextValue {
       billingStatus?: JobBillingStatus;
       billingNoteNo?: string;
       wht50TawiStatus?: Wht50TawiStatus;
+      invoiceDueDate?: string;
+      paidAmount?: number;
+      paidDate?: string;
+      paidBank?: string;
+      paidWhtAmount?: number;
     }
   ) => void;
   addJobDocument: (
@@ -1092,6 +1097,11 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         billingStatus?: JobBillingStatus;
         billingNoteNo?: string;
         wht50TawiStatus?: Wht50TawiStatus;
+        invoiceDueDate?: string;
+        paidAmount?: number;
+        paidDate?: string;
+        paidBank?: string;
+        paidWhtAmount?: number;
       }
     ) => {
       commit((prev) => ({

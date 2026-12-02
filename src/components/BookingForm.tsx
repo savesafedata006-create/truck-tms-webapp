@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, Box, Snowflake, Wind } from "lucide-react";
 import { useTMS } from "./TMSProvider";
+import { ContainerCargoPickerModal } from "./ContainerCargoPickerModal";
 import { JOB_TYPES, type Booking, type JobType } from "@/types/tms";
 
 interface BookingFormProps {
@@ -14,6 +15,8 @@ interface BookingFormProps {
 export function BookingForm({ existing }: BookingFormProps) {
   const router = useRouter();
   const { state, saveBooking } = useTMS();
+
+  const [showPicker, setShowPicker] = useState(false);
 
   const [form, setForm] = useState({
     jobType: (existing?.jobType || "Export") as JobType,
@@ -27,7 +30,14 @@ export function BookingForm({ existing }: BookingFormProps) {
     pickupYard: existing?.pickupYard || "",
     returnYardRef: existing?.returnYardRef || "",
     returnYard: existing?.returnYard || "",
+    containerSize: existing?.containerSize || "40'HC",
+    cargoCategory: existing?.cargoCategory || "สินค้าทั่วไป (General)",
+    dgUnClass: existing?.dgUnClass || "",
     temperature: existing?.temperature || "",
+    ventilationValue: existing?.ventilationValue || "",
+    ventilationUnit: (existing?.ventilationUnit || "%") as "%" | "CMH",
+    humidityPct: existing?.humidityPct || "",
+    preCooling: existing?.preCooling ?? false,
     cargo: existing?.cargo || "",
     shipper: existing?.shipper || "",
     receiptName: existing?.receiptName || "",
@@ -273,27 +283,137 @@ export function BookingForm({ existing }: BookingFormProps) {
             />
           </div>
 
-          <div>
-            <label className={labelCls}>ชนิดสินค้า</label>
-            <input
-              className={inputCls}
-              value={form.cargo}
-              onChange={(e) => setForm((p) => ({ ...p, cargo: e.target.value }))}
-              placeholder="เช่น อาหารแช่แข็ง, ชิ้นส่วนยานยนต์"
-            />
+          {/* Container Size & Cargo Category Quick Popup Picker */}
+          <div className="md:col-span-2 rounded-xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-[#195c72] flex items-center gap-1.5">
+                  <Box className="h-4 w-4" />
+                  ขนาดตู้คอนเทนเนอร์ &amp; ประเภทสินค้า (คลิกเปิด Popup เลือกได้ทันที)
+                </div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                  ที่เลือก:{" "}
+                  <strong className="text-slate-900">{form.containerSize}</strong> •{" "}
+                  <strong className="text-emerald-700">{form.cargoCategory}</strong>
+                  {form.dgUnClass && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[11px]">
+                      DG: {form.dgUnClass}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPicker(true)}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold shadow-sm"
+              >
+                <Box className="h-3.5 w-3.5" />
+                เปิด Popup เลือกขนาดตู้ / สินค้า
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>ชนิดสินค้า (รายละเอียดเพิ่มเติม)</label>
+                <input
+                  className={inputCls}
+                  value={form.cargo}
+                  onChange={(e) => setForm((p) => ({ ...p, cargo: e.target.value }))}
+                  placeholder="เช่น ทุเรียนส่งออก, อาหารแช่แข็ง, ชิ้นส่วนยานยนต์"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ขนาดตู้ที่เลือก</label>
+                <input
+                  className={inputCls}
+                  value={form.containerSize}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, containerSize: e.target.value }))
+                  }
+                  placeholder="เช่น 20'GP, 40'HC, 40'RH"
+                />
+              </div>
+            </div>
           </div>
-          <div>
-            <label className={labelCls}>อุณหภูมิตู้ก่อนรับ (°C — สำหรับตู้เย็น)</label>
-            <input
-              type="number"
-              step="0.1"
-              className={inputCls}
-              value={form.temperature}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, temperature: e.target.value }))
-              }
-              placeholder="เช่น -18"
-            />
+
+          {/* Sea-Freight Reefer Specs: Set Temp + Vent (%/CMH) + Humidity + Pre-Cooling */}
+          <div className="md:col-span-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+              <Snowflake className="h-4 w-4 text-sky-600" />
+              สเปกตู้เย็นสายงานเรือ (Reefer: Set Temp • Vent % / CMH • Humidity)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className={labelCls}>Set Temp อุณหภูมิที่ตั้ง (°C)</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={form.temperature}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, temperature: e.target.value }))
+                  }
+                  placeholder="เช่น -18, +2, +13.5"
+                />
+              </div>
+              <div>
+                <label className={labelCls} title="ช่องระบายอากาศตู้เย็นสายเรือ">
+                  <span className="inline-flex items-center gap-1">
+                    <Wind className="h-3.5 w-3.5 text-sky-600" />
+                    ค่า Vent (ช่องระบายอากาศ)
+                  </span>
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    className={inputCls}
+                    value={form.ventilationValue}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, ventilationValue: e.target.value }))
+                    }
+                    placeholder="เช่น 0, 15, 25, 30"
+                  />
+                  <select
+                    aria-label="หน่วย Vent"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800"
+                    value={form.ventilationUnit}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        ventilationUnit: e.target.value as "%" | "CMH",
+                      }))
+                    }
+                  >
+                    <option value="%">%</option>
+                    <option value="CMH">CMH</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>ความชื้น Humidity (%)</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={form.humidityPct}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, humidityPct: e.target.value }))
+                  }
+                  placeholder="เช่น 65% (ผลไม้)"
+                />
+              </div>
+              <div className="flex items-end pb-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.preCooling}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, preCooling: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-sky-400 text-[#195c72]"
+                  />
+                  ต้อง Pre-Cooling ก่อนบรรจุ
+                </label>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -378,6 +498,27 @@ export function BookingForm({ existing }: BookingFormProps) {
           </button>
         </div>
       </form>
+
+      <ContainerCargoPickerModal
+        open={showPicker}
+        onClose={() => setShowPicker(false)}
+        containerSize={form.containerSize}
+        cargoCategory={form.cargoCategory}
+        cargo={form.cargo}
+        dgUnClass={form.dgUnClass}
+        onApply={(picked) =>
+          setForm((p) => ({
+            ...p,
+            containerSize: picked.containerSize,
+            cargoCategory: picked.cargoCategory,
+            cargo: picked.cargo,
+            dgUnClass: picked.dgUnClass,
+            temperature: picked.suggestedTemp ?? p.temperature,
+            ventilationValue: picked.suggestedVent ?? p.ventilationValue,
+            ventilationUnit: picked.suggestedVentUnit ?? p.ventilationUnit,
+          }))
+        }
+      />
     </div>
   );
 }

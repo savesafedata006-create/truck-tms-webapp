@@ -332,7 +332,14 @@ export interface Booking {
   pickupYardRef?: string;
   returnYard?: string;
   returnYardRef?: string;
-  temperature?: string; // °C
+  temperature?: string; // Set Temp °C (อุณหภูมิที่ตั้งตามลูกค้า)
+  ventilationValue?: string; // ค่า Vent เช่น 0, 15, 25, 30
+  ventilationUnit?: "%" | "CMH"; // หน่วยช่องระบายอากาศสายเรือ (% หรือ CMH)
+  humidityPct?: string; // ความชื้นสัมพัทธ์ (%) สำหรับผักผลไม้
+  preCooling?: boolean; // ทำความเย็นล่วงหน้าก่อนบรรจุ (Pre-Cooling)
+  containerSize?: string; // ขนาดและประเภทตู้ เช่น 20'GP, 40'HC, 40'RH
+  cargoCategory?: string; // หมวดสินค้า (General / Frozen / Chilled / DG / OOG)
+  dgUnClass?: string; // เลข UN / IMO Class (กรณีวัตถุอันตราย DG)
   cargo?: string;
   shipper?: string;
   receiptName?: string;
@@ -343,6 +350,11 @@ export interface Booking {
   // Accounting & Job Document Vault
   billingStatus?: JobBillingStatus;
   billingNoteNo?: string;
+  invoiceDueDate?: string; // วันครบกำหนดชำระ (YYYY-MM-DD)
+  paidAmount?: number; // ยอดรับชำระจริงสะสม (รองรับรับบางส่วน)
+  paidDate?: string; // วันที่ลูกค้าโอนเงินล่าสุด
+  paidBank?: string; // ธนาคารที่รับโอน
+  paidWhtAmount?: number; // ยอดหัก ณ ที่จ่าย 50 ทวิที่ลูกค้าหักไว้
   cancelled?: boolean;
   cancelledAt?: string;
   cancelReason?: string;
