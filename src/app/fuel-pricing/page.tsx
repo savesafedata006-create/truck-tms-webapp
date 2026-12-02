@@ -17,6 +17,8 @@ import {
   ChevronDown,
   ChevronUp,
   Sparkles,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { formatMoney } from "@/lib/calculations";
@@ -25,7 +27,21 @@ import { JOB_TYPES, type JobType } from "@/types/tms";
 
 export default function FuelAndPricingPage() {
   const router = useRouter();
-  const { state, ready, saveSalesLead } = useTMS();
+  const { state, ready, saveSalesLead, activeRole, showToast } = useTMS();
+
+  const [calcMode, setCalcMode] = useState<"sales" | "driver" | "accounting">("sales");
+  const [showSurcharge, setShowSurcharge] = useState(false);
+  const [copiedQuota, setCopiedQuota] = useState(false);
+
+  useEffect(() => {
+    if (activeRole === "fleet_fuel" || activeRole === "dispatch") {
+      setCalcMode("driver");
+    } else if (activeRole === "accounting") {
+      setCalcMode("accounting");
+    } else {
+      setCalcMode("sales");
+    }
+  }, [activeRole]);
 
   const tractors = useMemo(
     () => state.masters.vehicles.filter((v) => v.vehicleType === "หัวลาก"),
@@ -740,31 +756,78 @@ export default function FuelAndPricingPage() {
         );
       })()}
 
-      {/* Header */}
+      {/* Header + 3-Mode Smart Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900">
             คำนวณเรทน้ำมันคนรถ • ต้นทุนบัญชี • ตั้งราคาขาย
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            เครื่องมือกลาง 3-in-1 สำหรับจ่ายโควตาน้ำมัน พขร., ตรวจต้นทุน–กำไรฝั่งบัญชี และตั้งราคาเสนอขายสำหรับเซลล์
+          <p className="text-xs text-slate-500 mt-0.5">
+            สลับโหมดตามแผนก (ข้อมูลเชื่อมถึงกัน 100% ไม่ต้องกรอกซ้ำ)
           </p>
         </div>
         <button
           type="button"
           onClick={handleSendToSales}
-          className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm"
+          className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
         >
           <ArrowRightCircle className="h-4 w-4 shrink-0" />
           ส่งราคาไปสร้างใบเสนอราคา
         </button>
       </div>
 
-      {/* Main 2-Column Calculator */}
+      {/* 3-Mode Tab Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {(
+          [
+            {
+              key: "sales",
+              title: "💼 1. ตั้งราคาขาย (Sales & CS)",
+              desc: "ดึงระยะ GPS • เลือกเป้ากำไร % • ส่งออกใบเสนอราคา",
+            },
+            {
+              key: "driver",
+              title: "⛽ 2. โควตาน้ำมันคนรถ & ตรวจบิล",
+              desc: "จ่ายโควตา พขร. • คัดลอกส่ง LINE • ตรวจบิลจริง & GPS ZX",
+            },
+            {
+              key: "accounting",
+              title: "📊 3. ต้นทุนบัญชี & Fuel Surcharge",
+              desc: "วิเคราะห์ P&L เต็มรูปแบบ • ค่าเสื่อม • หัก 1% • ตารางน้ำมันขึ้น-ลง",
+            },
+          ] as const
+        ).map((tab) => {
+          const active = calcMode === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setCalcMode(tab.key)}
+              className={`text-left px-3.5 py-2.5 rounded-xl border transition-all ${
+                active
+                  ? "bg-[#195c72] text-white border-[#195c72] shadow-sm"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-cyan-300 hover:bg-slate-50"
+              }`}
+            >
+              <div className="text-xs font-extrabold">{tab.title}</div>
+              <div
+                className={`text-[11px] mt-0.5 ${
+                  active ? "text-cyan-100" : "text-slate-500"
+                }`}
+              >
+                {tab.desc}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main 2-Column Calculator (Filtered Cleanly by calcMode) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT: Input Parameters */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Card 1: Route & Fuel Rate */}
+          {/* Card 1: Route & Fuel Rate (Shown in Sales & Driver modes) */}
+          {(calcMode === "sales" || calcMode === "driver") && (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Fuel className="h-5 w-5 text-orange-500" />
@@ -913,6 +976,7 @@ export default function FuelAndPricingPage() {
               )}
             </div>
           </div>
+          )}
 
           {/* Card 1.5: GPS Coordinate Distance Calculator & ZX GPS Actual Costing */}
           <div className="bg-white rounded-2xl border border-cyan-200 p-5 shadow-sm space-y-3.5">
@@ -990,7 +1054,8 @@ export default function FuelAndPricingPage() {
                     </div>
                   </div>
 
-                  {/* ZX Actual GPS Reconciliation */}
+                  {/* ZX Actual GPS Reconciliation (Shown in Driver & Accounting modes) */}
+                  {(calcMode === "driver" || calcMode === "accounting") && (
                   <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
@@ -1040,12 +1105,14 @@ export default function FuelAndPricingPage() {
                       </div>
                     </div>
                   </div>
+                  )}
                 </>
               );
             })()}
           </div>
 
-          {/* Card 2: Accounting Costs & Driver Fees */}
+          {/* Card 2: Accounting Costs & Driver Fees (Shown in Sales & Accounting modes) */}
+          {(calcMode === "sales" || calcMode === "accounting") && (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Calculator className="h-5 w-5 text-[#195c72]" />
@@ -1098,8 +1165,10 @@ export default function FuelAndPricingPage() {
               </div>
             </div>
           </div>
+          )}
 
-          {/* Card 3: Driver Fuel Audit (Actual vs Quota) */}
+          {/* Card 3: Driver Fuel Audit (Shown in Driver & Accounting modes) */}
+          {(calcMode === "driver" || calcMode === "accounting") && (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -1176,14 +1245,43 @@ export default function FuelAndPricingPage() {
               </div>
             )}
           </div>
+          )}
         </div>
 
-        {/* RIGHT: Live Results for Driver, Accounting & Sales */}
+        {/* RIGHT: Live Results (Filtered Cleanly by calcMode) */}
         <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
-          {/* Box A: Driver Fuel Quota */}
+          {/* Box A: Driver Fuel Quota (Always shown in Driver mode, compact in others) */}
+          {(calcMode === "driver" || calcMode === "accounting") && (
           <div className="bg-[#102336] text-white rounded-2xl p-5 shadow-md space-y-3">
-            <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-              โควตาน้ำมันมาตรฐานสำหรับคนขับ (Driver Quota)
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                โควตาน้ำมันมาตรฐานสำหรับคนขับ (Driver Quota)
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const text = [
+                    `⛽ [โควตาน้ำมันคนรถ] ${routeLabel || "เส้นทางมาตรฐาน"}`,
+                    `ระยะทาง: ตู้หนัก ${heavyKm} กม. (${rateHeavy} กม./ล.) + ตู้เบา ${lightKm} กม. (${rateLight} กม./ล.)`,
+                    useReefer ? `❄️ ปั่นไฟตู้เย็น: ${reeferHours} ชม. (+${calc.reeferLiters.toFixed(1)} ล.)` : null,
+                    `✅ โควตารวม: ${calc.stdLiters.toFixed(1)} ลิตร (฿${formatMoney(calc.stdFuelCost)} @ ฿${dieselPrice.toFixed(2)}/ล.)`,
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    setCopiedQuota(true);
+                    showToast("คัดลอกโควตาน้ำมันส่ง LINE ให้ พขร. เรียบร้อย!");
+                    setTimeout(() => setCopiedQuota(false), 2500);
+                  } catch {
+                    showToast("ไม่สามารถคัดลอกได้");
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-200 text-[11px] font-bold"
+              >
+                {copiedQuota ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                คัดลอกส่ง LINE
+              </button>
             </div>
             <div className="flex items-baseline justify-between">
               <div className="text-3xl font-bold">
@@ -1211,8 +1309,10 @@ export default function FuelAndPricingPage() {
               )}
             </div>
           </div>
+          )}
 
-          {/* Box B: Accounting Cost & Profit + Sales Target Pricing */}
+          {/* Box B: Accounting Cost & Profit + Sales Target Pricing (Shown in Sales & Accounting modes) */}
+          {(calcMode === "sales" || calcMode === "accounting") && (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -1303,13 +1403,31 @@ export default function FuelAndPricingPage() {
               </div>
             </div>
           </div>
+          )}
 
-          {/* Box C: Fuel Surcharge Sensitivity Table */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-amber-600" />
-              ตาราง Fuel Surcharge (ถ้าน้ำมันขึ้น–ลง)
-            </h3>
+          {/* Box C: Fuel Surcharge Sensitivity Table (Always open in Accounting, Collapsible in Sales) */}
+          {(calcMode === "accounting" || calcMode === "sales") && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowSurcharge((v) => !v)}
+              className="w-full flex items-center justify-between text-sm font-bold text-slate-900"
+            >
+              <span className="inline-flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-amber-600" />
+                ตาราง Fuel Surcharge (ถ้าน้ำมันขึ้น–ลง)
+              </span>
+              {calcMode === "sales" && (
+                <span className="text-xs text-slate-500 inline-flex items-center gap-1">
+                  {showSurcharge ? (
+                    <>ซ่อน <ChevronUp className="h-4 w-4" /></>
+                  ) : (
+                    <>กางดู <ChevronDown className="h-4 w-4" /></>
+                  )}
+                </span>
+              )}
+            </button>
+            {(calcMode === "accounting" || showSurcharge) && (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-right">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -1347,7 +1465,9 @@ export default function FuelAndPricingPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
+          )}
         </div>
       </div>
     </div>
