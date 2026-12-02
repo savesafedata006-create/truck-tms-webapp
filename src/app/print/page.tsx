@@ -90,24 +90,34 @@ function PrintContent() {
             `📋 [JOBWORK ส่งต่องาน] ${booking.id} (${booking.jobType || "Export"})`,
             `ลูกค้า: ${booking.customer}`,
             `Booking/DO: ${booking.refDocNo || "—"} | เรือ/วอย: ${booking.ship || "—"} ${booking.voyage || ""}`,
+            `วันนัดรับ: ${booking.plannedPickup ? formatThaiDate(booking.plannedPickup) : "—"} | Cut-Off/Free Time: ${booking.cutoffDate ? formatThaiDate(booking.cutoffDate) : "—"}`,
             `ขนาดตู้: ${booking.containerSize || trip.size || "—"} | เบอร์ตู้: ${trip.number || "รอระบุ"} | ซีล: ${trip.seal || "—"}`,
-            `สินค้า: ${booking.cargo || "—"} (${booking.cargoCategory || "General"})${booking.dgUnClass ? ` [DG: ${booking.dgUnClass}]` : ""}`,
+            `สินค้า: ${booking.cargo || "—"} (${booking.cargoCategory || "General"})${booking.cargoWeightTon ? ` • ~${booking.cargoWeightTon} ตัน` : ""}${booking.dgUnClass ? ` [DG: ${booking.dgUnClass}]` : ""}`,
+            `รูปแบบวิ่ง: ${booking.operationMode || "วิ่งรอโหลดกลับเลย (Live Load)"}${booking.needGenset ? " | ⚡ ต้องใช้ Genset" : ""}`,
             `❄️ ตู้เย็น: Set Temp ${tempText} | Vent ${ventText}${booking.humidityPct ? ` | Humidity ${booking.humidityPct}` : ""}${booking.preCooling ? " | Pre-Cooling" : ""}`,
             `ลานรับตู้: ${booking.pickupYard || "—"} → ลานคืนตู้: ${booking.returnYard || "—"}`,
+            booking.factoryRequirements ? `⚠️ เงื่อนไขหน้าโรงงาน: ${booking.factoryRequirements}` : null,
             `🚛 พขร.: ${trip.driver || "รอจัดรถ"} (${trip.driverPhone || "—"}) | หัวลาก: ${trip.tractor || "—"} | หาง: ${trip.trailer || "—"}`,
-          ].join("\n")
+          ]
+            .filter(Boolean)
+            .join("\n")
         : [
             `🚛 [ใบแจ้งขอรถ & ยืนยันทะเบียนเข้าหน้างาน]`,
             `อ้างอิงงาน: ${booking.id} / Booking: ${booking.refDocNo || "—"}`,
             `ลูกค้า/โรงงาน: ${booking.customer}`,
+            `วันนัดเข้าโหลด: ${booking.plannedPickup ? formatThaiDate(booking.plannedPickup) : "—"} | Cut-Off: ${booking.cutoffDate ? formatThaiDate(booking.cutoffDate) : "—"}`,
             `ทะเบียนหัวลาก: ${trip.tractor || "—"}`,
             `ทะเบียนหางพ่วง: ${trip.trailer || "—"}`,
             `พนักงานขับรถ: ${trip.driver || "—"}`,
             `เบอร์โทร พขร.: ${trip.driverPhone || driverMaster?.phone || "—"}`,
             `เลขบัตร ปชช. (PDPA): ${maskedIdCard}`,
-            `ขนาดตู้: ${booking.containerSize || trip.size || "—"} | เบอร์ตู้: ${trip.number || "รับตู้หน้าลาน"}`,
+            `ขนาดตู้: ${booking.containerSize || trip.size || "—"} | เบอร์ตู้: ${trip.number || "รับตู้หน้าลาน"}${booking.cargoWeightTon ? ` | น้ำหนัก ~${booking.cargoWeightTon} ตัน` : ""}`,
+            `รูปแบบวิ่ง: ${booking.operationMode || "Live Load"}${booking.needGenset ? " • มี Genset" : ""}`,
             `Set Temp: ${tempText} | Vent: ${ventText} | ลานรับตู้: ${booking.pickupYard || "—"}`,
-          ].join("\n");
+            booking.factoryRequirements ? `หมายเหตุโรงงาน: ${booking.factoryRequirements}` : null,
+          ]
+            .filter(Boolean)
+            .join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopiedType(kind);
@@ -216,11 +226,16 @@ function PrintContent() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div><span className="text-slate-500">ลูกค้า/โรงงาน:</span> <strong>{booking.customer}</strong></div>
-              <div><span className="text-slate-500">ขนาดตู้ / สินค้า:</span> <strong>{booking.containerSize || trip.size || "—"} • {booking.cargo || "—"}</strong></div>
+              <div><span className="text-slate-500">ขนาดตู้ / สินค้า:</span> <strong>{booking.containerSize || trip.size || "—"} • {booking.cargo || "—"}{booking.cargoWeightTon ? ` (${booking.cargoWeightTon} ตัน)` : ""}</strong></div>
               <div><span className="text-slate-500">ลานรับตู้:</span> <strong>{booking.pickupYard || "—"}</strong></div>
-              <div><span className="text-slate-500">Set Temp:</span> <strong className="text-sky-700">{tempText}</strong></div>
-              <div><span className="text-slate-500">Vent (ช่องระบายอากาศ):</span> <strong className="text-sky-700">{ventText}</strong></div>
-              <div><span className="text-slate-500">ความชื้น / Pre-Cool:</span> <strong>{booking.humidityPct || "—"} {booking.preCooling ? "(Pre-Cool)" : ""}</strong></div>
+              <div><span className="text-slate-500">วันนัดรับ / Cut-Off:</span> <strong>{booking.plannedPickup ? formatThaiDate(booking.plannedPickup) : "—"} / {booking.cutoffDate ? formatThaiDate(booking.cutoffDate) : "—"}</strong></div>
+              <div><span className="text-slate-500">รูปแบบวิ่ง / Genset:</span> <strong>{booking.operationMode || "Live Load"}{booking.needGenset ? " • ⚡ Genset" : ""}</strong></div>
+              <div><span className="text-slate-500">Set Temp / Vent:</span> <strong className="text-sky-700">{tempText} / {ventText}</strong></div>
+              {booking.factoryRequirements && (
+                <div className="col-span-2 sm:col-span-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-amber-900">
+                  <strong>⚠️ ข้อกำหนดหน้าโรงงาน:</strong> {booking.factoryRequirements}
+                </div>
+              )}
             </div>
           </div>
         )}
