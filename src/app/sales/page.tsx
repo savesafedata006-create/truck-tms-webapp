@@ -1036,6 +1036,7 @@ function SalesPipelineInner() {
             <FileText className="h-4 w-4" />
             ค้นหาอินวอย & ประวัติเอกสาร ({unifiedDocuments.length})
           </button>
+          {activeRole === "admin" && (
           <button
             type="button"
             onClick={() => selectTab("TEAM")}
@@ -1048,10 +1049,11 @@ function SalesPipelineInner() {
             <Users className="h-4 w-4" />
             หัวหน้าเซลล์ & โอนงานทีม ({teamPortfolio.totalCompanies})
           </button>
+          )}
         </div>
 
-        {/* Sales Manager: Team Customer Ownership & Handover Tab */}
-        {activeTab === "TEAM" && (
+        {/* Sales Manager: Team Customer Ownership & Handover Tab (Admin Only) */}
+        {activeTab === "TEAM" && activeRole === "admin" && (
           <div className="space-y-4">
             {/* Per-Rep Workload Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2275,6 +2277,7 @@ function SalesPipelineInner() {
                   }
                 />
               </div>
+              {(activeRole === "admin" || activeRole === "accounting") && (
               <div>
                 <label className={labelCls}>
                   ต้นทุนประมาณการ/ตู้ (บาท — ไว้เช็กกำไร)
@@ -2293,6 +2296,7 @@ function SalesPipelineInner() {
                   }
                 />
               </div>
+              )}
               <div>
                 <label className={labelCls}>วันนัดโทร / ทัก LINE ติดตาม</label>
                 <input
@@ -2332,7 +2336,9 @@ function SalesPipelineInner() {
                   />
                 </div>
               )}
-              {form.quotedRate > 0 && form.estimatedCost > 0 && (
+              {(activeRole === "admin" || activeRole === "accounting") &&
+                form.quotedRate > 0 &&
+                form.estimatedCost > 0 && (
                 <div className="sm:col-span-2 lg:col-span-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs flex items-center justify-between flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                     <Calculator className="h-4 w-4 text-cyan-700" />
@@ -2959,6 +2965,7 @@ function SalesPipelineInner() {
                       <Edit3 className="h-3.5 w-3.5" />
                       แก้ไข
                     </button>
+                    {activeRole === "admin" && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2970,6 +2977,7 @@ function SalesPipelineInner() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+                    )}
                   </div>
                 </div>
 
@@ -3001,7 +3009,8 @@ function SalesPipelineInner() {
                     <div className="text-sm font-bold text-[#195c72]">
                       ฿{formatMoney(l.quotedRate)} / ตู้
                     </div>
-                    {l.estimatedCost ? (
+                    {(activeRole === "admin" || activeRole === "accounting") &&
+                    l.estimatedCost ? (
                       <div
                         className={`text-[11px] font-semibold ${
                           l.quotedRate - l.estimatedCost >= 0

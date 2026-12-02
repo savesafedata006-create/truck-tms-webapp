@@ -327,17 +327,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       roles: ["admin", "sales", "fleet_fuel"],
       items: [
         {
-          href: "/sales?tab=dashboard",
-          label: "แดชบอร์ดภาพรวม & สถานะงาน",
-          icon: <BarChart3 className="h-4 w-4" />,
-          active: pathname === "/sales" && salesTab === "dashboard",
-          roles: ["admin", "sales"],
-        },
-        {
           href: "/sales",
           label: "งานขาย & ใบเสนอราคา",
           icon: <Briefcase className="h-4 w-4" />,
-          active: pathname === "/sales" && salesTab === "pipeline",
+          active: pathname === "/sales",
           roles: ["admin", "sales"],
         },
         {
@@ -353,20 +346,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <Printer className="h-4 w-4" />,
           active: pathname === "/print",
           roles: ["sales"],
-        },
-        {
-          href: "/sales?tab=documents",
-          label: "ค้นหาอินวอย & ประวัติเอกสาร",
-          icon: <FileText className="h-4 w-4" />,
-          active: pathname === "/sales" && salesTab === "documents",
-          roles: ["admin", "sales"],
-        },
-        {
-          href: "/sales?tab=team",
-          label: "หัวหน้าเซลล์ & โอนงานทีม",
-          icon: <Users className="h-4 w-4" />,
-          active: pathname === "/sales" && salesTab === "team",
-          roles: ["admin", "sales"],
         },
         {
           href: "/fuel-pricing",
