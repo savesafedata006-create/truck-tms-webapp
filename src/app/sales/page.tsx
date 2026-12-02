@@ -178,6 +178,7 @@ function SalesPipelineInner() {
   const [handoverNote, setHandoverNote] = useState("");
   const [dashJobSearch, setDashJobSearch] = useState("");
   const [dashBillingFilter, setDashBillingFilter] = useState("ALL");
+  const [dashStageFilter, setDashStageFilter] = useState("ALL");
   const [docSearch, setDocSearch] = useState("");
   const [docTypeFilter, setDocTypeFilter] = useState<
     "ALL" | "QT_IV" | "INVOICE_BN" | "JOB_DOC"
@@ -609,6 +610,12 @@ function SalesPipelineInner() {
         ) {
           return false;
         }
+        if (
+          dashStageFilter !== "ALL" &&
+          !(j.containers || []).some((c) => c.stage === dashStageFilter)
+        ) {
+          return false;
+        }
         if (q) {
           const hay = [
             j.id,
@@ -617,7 +624,9 @@ function SalesPipelineInner() {
             j.pickupYard,
             j.returnYard,
             j.billingNoteNo,
-            ...(j.containers || []).map((c) => `${c.number} ${c.stage}`),
+            ...(j.containers || []).map(
+              (c) => `${c.number} ${c.stage} ${c.driver || ""} ${c.tractor || ""}`
+            ),
           ]
             .filter(Boolean)
             .join(" ")
@@ -648,7 +657,7 @@ function SalesPipelineInner() {
       visibleJobs,
       winRate,
     };
-  }, [leads, state.jobs, dashJobSearch, dashBillingFilter]);
+  }, [leads, state.jobs, dashJobSearch, dashBillingFilter, dashStageFilter]);
 
   // Team Portfolio & Customer Ownership (Sales Manager View)
   const teamPortfolio = useMemo(() => {
@@ -1309,18 +1318,27 @@ function SalesPipelineInner() {
                       ["กำลังวิ่ง", dashboardStats.tripStages["กำลังวิ่ง"], "bg-blue-50 text-blue-800 border-blue-200"],
                       ["คืนตู้", dashboardStats.tripStages["คืนตู้"], "bg-emerald-50 text-emerald-800 border-emerald-200"],
                     ] as const
-                  ).map(([label, cnt, cls]) => (
-                    <div
-                      key={label}
-                      className={`rounded-xl border p-2.5 ${cls}`}
-                    >
-                      <div className="text-lg font-extrabold">{cnt}</div>
-                      <div className="text-[10px] font-bold mt-0.5">{label}</div>
-                    </div>
-                  ))}
+                  ).map(([label, cnt, cls]) => {
+                    const isPicked = dashStageFilter === label;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() =>
+                          setDashStageFilter(isPicked ? "ALL" : label)
+                        }
+                        className={`rounded-xl border p-2.5 transition-all ${cls} ${
+                          isPicked ? "ring-2 ring-[#195c72] scale-[1.02]" : "hover:opacity-90"
+                        }`}
+                      >
+                        <div className="text-lg font-extrabold">{cnt}</div>
+                        <div className="text-[10px] font-bold mt-0.5">{label}</div>
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  * แสดงเฉพาะสถานะการวิ่งงานและการวางบิลที่เกี่ยวข้องกับฝ่ายขาย (ซ่อนต้นทุนคนขับและกำไรภายในตามสิทธิ์ความปลอดภัย)
+                  * คลิกที่กล่องสถานะด้านบนเพื่อกรองดูเฉพาะจ๊อบที่อยู่ขั้นตอนนั้น (ซ่อนต้นทุนคนขับและกำไรภายในตามสิทธิ์ความปลอดภัย)
                 </p>
               </div>
             </div>
@@ -1330,7 +1348,7 @@ function SalesPipelineInner() {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-[#195c72]" />
-                  ติดตามสถานะงานวิ่งจริงของลูกค้า ({dashboardStats.visibleJobs.length} ใบงาน)
+                  ติดตามสถานะงานวิ่งจริงของลูกค้า — จ๊อบไหนถึงขั้นไหนแล้ว ({dashboardStats.visibleJobs.length} ใบงาน)
                 </h2>
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative">
@@ -1339,10 +1357,23 @@ function SalesPipelineInner() {
                       type="text"
                       value={dashJobSearch}
                       onChange={(e) => setDashJobSearch(e.target.value)}
-                      placeholder="ค้นหาบริษัท, เลข BK, เบอร์ตู้..."
+                      placeholder="ค้นหาบริษัท, เลข BK, เบอร์ตู้, คนขับ..."
                       className="rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 text-xs"
                     />
                   </div>
+                  <select
+                    aria-label="กรองตามขั้นสถานะงาน"
+                    value={dashStageFilter}
+                    onChange={(e) => setDashStageFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="ALL">สถานะจ๊อบ: ทุกขั้น</option>
+                    <option value="รอบรรจุ">1. รอบรรจุ</option>
+                    <option value="รับตู้แล้ว">2. รับตู้แล้ว</option>
+                    <option value="ถึงหน้างาน">3. ถึงหน้างาน</option>
+                    <option value="กำลังวิ่ง">4. กำลังวิ่ง</option>
+                    <option value="คืนตู้">5. คืนตู้แล้ว</option>
+                  </select>
                   <select
                     aria-label="กรองตามสถานะวางบิล"
                     value={dashBillingFilter}
@@ -1364,76 +1395,157 @@ function SalesPipelineInner() {
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                  {dashboardStats.visibleJobs.map((jb) => (
-                    <div
-                      key={jb.id}
-                      className="p-3.5 flex items-start justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono font-bold text-[#195c72]">
-                            {jb.id}
-                          </span>
-                          <span className="font-bold text-slate-900">
-                            {jb.customer}
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
-                            {jb.jobType || "ขนส่ง"} • {jb.quantity} ตู้
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                              jb.billingStatus === "รับเงินแล้ว"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : jb.billingStatus === "วางบิลแล้ว"
-                                ? "bg-cyan-100 text-cyan-800"
-                                : jb.billingStatus === "รอเอกสารครบ"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {jb.billingStatus || "ยังไม่วางบิล"}
-                          </span>
+                  {dashboardStats.visibleJobs.map((jb) => {
+                    const STEPS = [
+                      "รอบรรจุ",
+                      "รับตู้แล้ว",
+                      "ถึงหน้างาน",
+                      "กำลังวิ่ง",
+                      "คืนตู้",
+                    ] as const;
+                    const trips = jb.containers || [];
+                    const maxStepIdx =
+                      trips.length > 0
+                        ? Math.max(
+                            ...trips.map((t) =>
+                              Math.max(0, STEPS.indexOf(t.stage))
+                            )
+                          )
+                        : 0;
+                    const avgPct =
+                      trips.length > 0
+                        ? Math.round(
+                            (trips.reduce(
+                              (s, t) => s + (Math.max(0, STEPS.indexOf(t.stage)) + 1) * 20,
+                              0
+                            ) /
+                              trips.length)
+                          )
+                        : 20;
+                    const currentStageLabel = STEPS[maxStepIdx] || "รอบรรจุ";
+
+                    return (
+                      <div
+                        key={jb.id}
+                        className="p-4 space-y-2.5 hover:bg-slate-50/70 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-[#195c72]">
+                                {jb.id}
+                              </span>
+                              <span className="font-bold text-slate-900 text-sm">
+                                {jb.customer}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                                {jb.jobType || "ขนส่ง"} • {jb.quantity} ตู้
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">
+                                ล่าสุด: {currentStageLabel} ({avgPct}%)
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                                  jb.billingStatus === "รับเงินแล้ว"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : jb.billingStatus === "วางบิลแล้ว"
+                                    ? "bg-cyan-100 text-cyan-800"
+                                    : jb.billingStatus === "รอเอกสารครบ"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                บิล: {jb.billingStatus || "ยังไม่วางบิล"}
+                              </span>
+                            </div>
+                            <div className="text-slate-600">
+                              {jb.pickupYard || "—"} → {jb.returnYard || "—"}
+                              {jb.plannedPickup
+                                ? ` • วันวิ่ง ${formatThaiDate(jb.plannedPickup)}`
+                                : ""}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              href={`/bookings/${encodeURIComponent(jb.id)}`}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold"
+                            >
+                              ดูใบงาน
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setHistoryCompany(jb.customer)}
+                              className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold"
+                            >
+                              ประวัติบริษัท
+                            </button>
+                          </div>
                         </div>
-                        <div className="text-slate-600">
-                          {jb.pickupYard || "—"} → {jb.returnYard || "—"}
-                          {jb.plannedPickup
-                            ? ` • วันวิ่ง ${formatThaiDate(jb.plannedPickup)}`
-                            : ""}
+
+                        {/* Visual 5-Step Progress Stepper */}
+                        <div className="grid grid-cols-5 gap-1.5 pt-1">
+                          {STEPS.map((st, idx) => {
+                            const reached = idx <= maxStepIdx;
+                            const isCurrent = idx === maxStepIdx;
+                            return (
+                              <div key={st} className="space-y-1">
+                                <div
+                                  className={`h-1.5 rounded-full ${
+                                    reached
+                                      ? idx === 4
+                                        ? "bg-emerald-500"
+                                        : "bg-[#195c72]"
+                                      : "bg-slate-200"
+                                  }`}
+                                />
+                                <div
+                                  className={`text-[10px] text-center truncate ${
+                                    isCurrent
+                                      ? "font-extrabold text-[#195c72]"
+                                      : reached
+                                      ? "font-semibold text-slate-700"
+                                      : "text-slate-400"
+                                  }`}
+                                >
+                                  {idx + 1}. {st}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                        {(jb.containers || []).length > 0 && (
+
+                        {/* Per-Container Status Detail */}
+                        {trips.length > 0 && (
                           <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                            {jb.containers.map((c) => (
+                            {trips.map((c) => (
                               <span
                                 key={c.id}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-semibold text-slate-700"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700"
                               >
-                                <span className="font-mono">
+                                <span className="font-mono font-bold text-slate-900">
                                   {c.number || "รอระบุตู้"}
                                 </span>
-                                <span className="text-[#195c72]">({c.stage})</span>
+                                <span className="px-1.5 py-0.5 rounded bg-white border border-cyan-200 text-[#195c72] font-bold text-[10px]">
+                                  {c.stage}
+                                </span>
+                                {c.tractor && (
+                                  <span className="text-slate-500">
+                                    รถ {c.tractor}
+                                  </span>
+                                )}
+                                {c.driver && (
+                                  <span className="text-slate-500">
+                                    • พขร. {c.driver}
+                                  </span>
+                                )}
                               </span>
                             ))}
                           </div>
                         )}
                       </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/bookings/${encodeURIComponent(jb.id)}`}
-                          className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold"
-                        >
-                          ดูใบงาน
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setHistoryCompany(jb.customer)}
-                          className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold"
-                        >
-                          ประวัติบริษัท
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2717,6 +2829,40 @@ function SalesPipelineInner() {
                     <h3 className="text-base font-bold text-slate-900">
                       {l.companyName}
                     </h3>
+                    {l.convertedBookingId && (() => {
+                      const linkedJob = (state.jobs || []).find(
+                        (j) => j.id === l.convertedBookingId
+                      );
+                      if (!linkedJob) return null;
+                      const STEPS = [
+                        "รอบรรจุ",
+                        "รับตู้แล้ว",
+                        "ถึงหน้างาน",
+                        "กำลังวิ่ง",
+                        "คืนตู้",
+                      ] as const;
+                      const trips = linkedJob.containers || [];
+                      const maxIdx =
+                        trips.length > 0
+                          ? Math.max(
+                              ...trips.map((t) =>
+                                Math.max(0, STEPS.indexOf(t.stage))
+                              )
+                            )
+                          : 0;
+                      const pct = (maxIdx + 1) * 20;
+                      return (
+                        <div className="mt-1 inline-flex items-center gap-2 flex-wrap rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[11px]">
+                          <Truck className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                          <span className="font-bold text-blue-900">
+                            สถานะจ๊อบ {linkedJob.id}: {STEPS[maxIdx]} ({pct}%)
+                          </span>
+                          <span className="text-blue-700">
+                            • บิล: {linkedJob.billingStatus || "ยังไม่วางบิล"}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
