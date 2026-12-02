@@ -82,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     dismissPopup,
     markAllAlertsRead,
     pushAlert,
+    moduleVisibility,
   } = useTMS();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
@@ -427,13 +428,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           active: pathname === "/accounting",
           roles: ["admin", "accounting"],
         },
-        {
-          href: "/accounting/ocr",
-          label: "ตรวจบิล OCR กันอ่านมั่ว",
-          icon: <CheckCircle2 className="h-4 w-4" />,
-          active: pathname === "/accounting/ocr",
-          roles: ["admin", "accounting"],
-        },
+        ...(moduleVisibility.ocrScanner
+          ? [
+              {
+                href: "/accounting/ocr",
+                label: "ตรวจบิล OCR กันอ่านมั่ว",
+                icon: <CheckCircle2 className="h-4 w-4" />,
+                active: pathname === "/accounting/ocr",
+                roles: ["admin", "accounting"] as DepartmentRole[],
+              },
+            ]
+          : []),
         {
           href: "/payroll",
           label: "ค่าเที่ยว & เงินเดือน พขร.",

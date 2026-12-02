@@ -528,6 +528,24 @@ export interface DeptRequest {
   createdAt: string;
 }
 
+export interface ModuleVisibility {
+  consolidatedBilling: boolean; // ใบวางบิลรวมหลายเที่ยว + Line-Item VAT/WHT + CN/DN
+  ocrScanner: boolean; // สแกนตรวจบิล OCR Anti-Hallucination
+  thaiTaxCenter: boolean; // ศูนย์ภาษีไทย (ภ.พ.30 + RD Prep ภ.ง.ด.3/53)
+  assetsAndBank: boolean; // ทะเบียนสินทรัพย์/ค่าเสื่อมราคา + กระทบยอดธนาคาร
+  arAgingAndTruckPnl: boolean; // รายงานอายุหนี้ AR Aging 30/60/90 + กำไรรายคัน
+  periodLock: boolean; // ล็อกงวดบัญชีป้องกันแก้ย้อนหลัง
+}
+
+export const DEFAULT_MODULE_VISIBILITY: ModuleVisibility = {
+  consolidatedBilling: true,
+  ocrScanner: true,
+  thaiTaxCenter: true,
+  assetsAndBank: false,
+  arAgingAndTruckPnl: true,
+  periodLock: true,
+};
+
 export interface TMSState {
   companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;

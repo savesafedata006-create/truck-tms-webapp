@@ -22,6 +22,7 @@ import type {
   MaintenanceLog,
   MasterEntry,
   MasterKind,
+  ModuleVisibility,
   RealtimeAlert,
   SalesActivityLog,
   SalesExpense,
@@ -37,6 +38,7 @@ import type {
   TripStage,
   Wht50TawiStatus,
 } from "@/types/tms";
+import { DEFAULT_MODULE_VISIBILITY } from "@/types/tms";
 import { generateId, todayISO } from "@/lib/calculations";
 import {
   loadTMSState,
@@ -257,6 +259,8 @@ interface TMSContextValue {
   deleteVehicleMaintenance: (vehicleId: string, logId: string) => void;
   importFullState: (incoming: TMSState) => void;
   resetDemoData: () => void;
+  moduleVisibility: ModuleVisibility;
+  setModuleVisibility: (next: Partial<ModuleVisibility>) => void;
 }
 
 const TMSContext = createContext<TMSContextValue | null>(null);
@@ -270,6 +274,36 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<DepartmentRole>("admin");
   const [alerts, setAlerts] = useState<RealtimeAlert[]>([]);
   const [activePopups, setActivePopups] = useState<RealtimeAlert[]>([]);
+  const [moduleVisibility, setModuleVisibilityState] = useState<ModuleVisibility>(
+    DEFAULT_MODULE_VISIBILITY
+  );
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("truck-tms-module-visibility-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setModuleVisibilityState({ ...DEFAULT_MODULE_VISIBILITY, ...parsed });
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setModuleVisibility = useCallback((patch: Partial<ModuleVisibility>) => {
+    setModuleVisibilityState((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(
+          "truck-tms-module-visibility-v1",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const playAlertTone = useCallback((urgent: boolean) => {
     if (typeof window === "undefined") return;
@@ -1856,6 +1890,8 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         deleteVehicleMaintenance,
         importFullState,
         resetDemoData,
+        moduleVisibility,
+        setModuleVisibility,
       }}
     >
       {children}

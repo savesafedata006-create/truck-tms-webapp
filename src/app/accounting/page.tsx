@@ -19,8 +19,18 @@ import {
   ExternalLink,
   Printer,
   X,
+  SlidersHorizontal,
+  Layers,
+  FileSpreadsheet,
+  Landmark,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import {
+  AccountingModuleSettingsModal,
+  ConsolidatedBillingPanel,
+  ThaiTaxCenterPanel,
+  AssetsAndBankPanel,
+} from "@/components/AccountingProModules";
 import {
   JOB_BILLING_STATUSES,
   JOB_DOC_CATEGORIES,
@@ -69,7 +79,13 @@ export default function AccountingVaultPage() {
     deleteJobNote,
     toggleLockedPeriod,
     showToast,
+    moduleVisibility,
   } = useTMS();
+
+  const [accTab, setAccTab] = useState<
+    "VAULT" | "CONSOLIDATED" | "TAX" | "ASSETS"
+  >("VAULT");
+  const [showModuleSettings, setShowModuleSettings] = useState(false);
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobBillingStatus>("ALL");
@@ -298,15 +314,95 @@ export default function AccountingVaultPage() {
     <div className="space-y-5">
       <div className={showBillingPreview ? "no-print space-y-5" : "space-y-5"}>
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          บัญชี & คลังเอกสารประจำจ๊อบงาน
-        </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          เช็กลิสต์เอกสารครบ/ขาด, เก็บบิลค่าใช้จ่าย & เอกสารแนบ, ติดตามวางบิล/50 ทวิ (1%) และสมุดโน้ตบัญชีรายจ๊อบ
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            บัญชี & คลังเอกสารประจำจ๊อบงาน
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            เช็กลิสต์เอกสารครบ/ขาด, วางบิลรวมหลายเที่ยว (Line-Item VAT/WHT), 50 ทวิ (1%), ศูนย์ภาษีไทย และระบบเปิด/ปิดเมนูตามขนาดธุรกิจ
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowModuleSettings(true)}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold shadow-sm"
+        >
+          <SlidersHorizontal className="h-4 w-4 text-[#195c72]" />
+          ตั้งค่าเปิด/ปิดเมนูบัญชี
+        </button>
       </div>
 
+      {/* Dynamic Accounting Sub-Tabs (Driven by Module Visibility Toggle!) */}
+      <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setAccTab("VAULT")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+            accTab === "VAULT"
+              ? "bg-[#195c72] text-white shadow-sm"
+              : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          <FolderOpen className="h-4 w-4" />
+          คลังเอกสาร & บิลรายจ๊อบ
+        </button>
+        {moduleVisibility.consolidatedBilling && (
+          <button
+            type="button"
+            onClick={() => setAccTab("CONSOLIDATED")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+              accTab === "CONSOLIDATED"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            ใบวางบิลรวมหลายเที่ยว + VAT/WHT + CN/DN
+          </button>
+        )}
+        {moduleVisibility.thaiTaxCenter && (
+          <button
+            type="button"
+            onClick={() => setAccTab("TAX")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+              accTab === "TAX"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            ศูนย์ภาษีไทย (ภ.พ.30 / RD Prep)
+          </button>
+        )}
+        {moduleVisibility.assetsAndBank && (
+          <button
+            type="button"
+            onClick={() => setAccTab("ASSETS")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+              accTab === "ASSETS"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Landmark className="h-4 w-4" />
+            สินทรัพย์/ค่าเสื่อม & กระทบยอดธนาคาร
+          </button>
+        )}
+      </div>
+
+      {accTab === "CONSOLIDATED" && moduleVisibility.consolidatedBilling && (
+        <ConsolidatedBillingPanel />
+      )}
+      {accTab === "TAX" && moduleVisibility.thaiTaxCenter && (
+        <ThaiTaxCenterPanel />
+      )}
+      {accTab === "ASSETS" && moduleVisibility.assetsAndBank && (
+        <AssetsAndBankPanel />
+      )}
+
+      {accTab === "VAULT" && (
+        <>
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
@@ -1151,7 +1247,14 @@ export default function AccountingVaultPage() {
           </div>
         )}
       </div>
+        </>
+      )}
       </div>
+
+      <AccountingModuleSettingsModal
+        open={showModuleSettings}
+        onClose={() => setShowModuleSettings(false)}
+      />
 
       {/* Printable Billing Note (BN) A4 Modal */}
       {showBillingPreview && activeBooking && bookingSummary && (

@@ -14,7 +14,7 @@ import {
 } from "@/lib/calculations";
 
 export default function ReportsPage() {
-  const { state, ready } = useTMS();
+  const { state, ready, moduleVisibility } = useTMS();
 
   const rows = useMemo(() => {
     return state.jobs.flatMap((job) =>
@@ -29,6 +29,7 @@ export default function ReportsPage() {
           customer: job.customer,
           tripId: c.id,
           containerNo: c.number || "(ยังไม่ระบุเบอร์ตู้)",
+          tractor: c.tractor || (c.isSubcontract ? "รถร่วม (Subcontract)" : "ยังไม่ระบุรถ"),
           stage: c.stage,
           driver: c.driver || "—",
           returnDate: c.returnDate,
@@ -38,6 +39,60 @@ export default function ReportsPage() {
       })
     );
   }, [state.jobs]);
+
+  // AR Aging (0-30 / 31-60 / 61-90 / >90 days)
+  const arAging = useMemo(() => {
+    const todayMs = new Date(todayISO()).getTime();
+    const buckets = { b0_30: 0, b31_60: 0, b61_90: 0, b90plus: 0 };
+    const unpaid = state.jobs
+      .filter((j) => !j.cancelled && j.billingStatus !== "รับเงินแล้ว")
+      .map((j) => {
+        const amount = Number(j.freightRate || 0) * Number(j.quantity || 1);
+        const refMs = j.plannedPickup
+          ? new Date(j.plannedPickup).getTime()
+          : todayMs;
+        const ageDays = Math.max(
+          0,
+          Math.floor((todayMs - refMs) / (1000 * 60 * 60 * 24))
+        );
+        if (ageDays <= 30) buckets.b0_30 += amount;
+        else if (ageDays <= 60) buckets.b31_60 += amount;
+        else if (ageDays <= 90) buckets.b61_90 += amount;
+        else buckets.b90plus += amount;
+        return {
+          id: j.id,
+          customer: j.customer,
+          billingStatus: j.billingStatus || "ยังไม่วางบิล",
+          ageDays,
+          amount,
+        };
+      })
+      .sort((a, b) => b.ageDays - a.ageDays);
+    return { buckets, unpaid, totalUnpaid: unpaid.reduce((s, u) => s + u.amount, 0) };
+  }, [state.jobs]);
+
+  // Per-Truck P&L (กำไรขาดทุนรายคัน)
+  const truckPnl = useMemo(() => {
+    const map = new Map<
+      string,
+      { tractor: string; trips: number; revenue: number; cost: number; profit: number }
+    >();
+    for (const r of rows) {
+      const cur = map.get(r.tractor) || {
+        tractor: r.tractor,
+        trips: 0,
+        revenue: 0,
+        cost: 0,
+        profit: 0,
+      };
+      cur.trips += 1;
+      cur.revenue += r.calc.revenue;
+      cur.cost += r.calc.totalCost;
+      cur.profit += r.calc.netProfit;
+      map.set(r.tractor, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.profit - a.profit);
+  }, [rows]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -209,6 +264,114 @@ export default function ReportsPage() {
           </table>
         </div>
       </div>
+
+      {/* AR Aging (30/60/90 Days) + Per-Truck P&L (Toggleable via Module Visibility) */}
+      {moduleVisibility.arAgingAndTruckPnl && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* AR Aging */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  รายงานอายุหนี้ลูกหนี้ (AR Aging 30/60/90 วัน)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  ยอดค้างรับทั้งหมด: ฿{formatMoney(arAging.totalUnpaid)} ({arAging.unpaid.length} ใบงาน)
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+                <div className="text-[10px] text-emerald-700 font-bold">0–30 วัน</div>
+                <div className="font-extrabold text-emerald-900 mt-0.5">
+                  ฿{formatMoney(arAging.buckets.b0_30)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5">
+                <div className="text-[10px] text-amber-700 font-bold">31–60 วัน</div>
+                <div className="font-extrabold text-amber-900 mt-0.5">
+                  ฿{formatMoney(arAging.buckets.b31_60)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-orange-50 border border-orange-200 p-2.5">
+                <div className="text-[10px] text-orange-700 font-bold">61–90 วัน</div>
+                <div className="font-extrabold text-orange-900 mt-0.5">
+                  ฿{formatMoney(arAging.buckets.b61_90)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5">
+                <div className="text-[10px] text-rose-700 font-bold">&gt;90 วัน</div>
+                <div className="font-extrabold text-rose-900 mt-0.5">
+                  ฿{formatMoney(arAging.buckets.b90plus)}
+                </div>
+              </div>
+            </div>
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs max-h-60 overflow-y-auto">
+              {arAging.unpaid.slice(0, 10).map((u) => (
+                <div key={u.id} className="p-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-[#195c72] mr-1.5">
+                      {u.id}
+                    </span>
+                    <span className="font-semibold text-slate-800">{u.customer}</span>
+                    <span className="ml-1.5 text-[10px] text-slate-500">
+                      ({u.billingStatus})
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-slate-900">
+                      ฿{formatMoney(u.amount)}
+                    </div>
+                    <div
+                      className={`text-[10px] font-bold ${
+                        u.ageDays > 60
+                          ? "text-rose-600"
+                          : u.ageDays > 30
+                          ? "text-amber-600"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      ค้าง {u.ageDays} วัน
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Per-Truck P&L */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                กำไรขาดทุนรายคัน (Per-Truck P&amp;L)
+              </h2>
+              <p className="text-xs text-slate-500">
+                สรุปรายได้ ต้นทุน และกำไรสุทธิแยกตามทะเบียนรถหัวลาก / รถร่วม
+              </p>
+            </div>
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs max-h-80 overflow-y-auto">
+              {truckPnl.map((t) => (
+                <div key={t.tractor} className="p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900">{t.tractor}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {t.trips} เที่ยว • รายได้ ฿{formatMoney(t.revenue)} • ต้นทุน ฿
+                      {formatMoney(t.cost)}
+                    </div>
+                  </div>
+                  <div
+                    className={`font-extrabold text-sm ${
+                      t.profit >= 0 ? "text-emerald-700" : "text-rose-600"
+                    }`}
+                  >
+                    {t.profit >= 0 ? "+" : ""}฿{formatMoney(t.profit)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
