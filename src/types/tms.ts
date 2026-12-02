@@ -333,6 +333,10 @@ export interface Booking {
   // Accounting & Job Document Vault
   billingStatus?: JobBillingStatus;
   billingNoteNo?: string;
+  cancelled?: boolean;
+  cancelledAt?: string;
+  cancelReason?: string;
+  dryRunFee?: number;
   wht50TawiStatus?: Wht50TawiStatus;
   documents?: JobDocument[];
   accountingNotes?: JobNoteEntry[];
@@ -454,6 +458,32 @@ export interface RealtimeAlert {
   targetRoles?: DepartmentRole[];
 }
 
+export interface DriverBlacklistEntry {
+  id: string;
+  fullName: string;
+  idCardMasked: string; // ซ่อนเลขบัตรตาม PDPA เช่น 1-xxxx-xxxxx-12-3
+  phone?: string;
+  reason: string;
+  incidentDate?: string;
+  severity: "สูง" | "กลาง";
+  addedBy?: string;
+  createdAt: string;
+}
+
+export interface DeptRequest {
+  id: string;
+  fromRole: DepartmentRole;
+  toRole: DepartmentRole;
+  title: string;
+  detail: string;
+  bookingId?: string;
+  status: "รออนุมัติ" | "อนุมัติแล้ว" | "ปฏิเสธ";
+  expiresAt: string; // ISO timestamp
+  responseData?: string;
+  respondedBy?: string;
+  createdAt: string;
+}
+
 export interface TMSState {
   companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;
@@ -461,6 +491,8 @@ export interface TMSState {
   salesLeads?: SalesLead[];
   auditLogs?: AuditLogEntry[];
   users?: SystemUser[];
+  driverBlacklist?: DriverBlacklistEntry[];
+  deptRequests?: DeptRequest[];
 }
 
 export interface CatalogField {

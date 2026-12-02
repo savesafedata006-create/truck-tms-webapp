@@ -60,9 +60,20 @@
 
 ---
 
-## 5. ข้อเสนอแนะต่อยอด UX เล็กๆ สำหรับแชทหลัก (Optional Micro-Polish)
+## 5. ข้อเสนอแนะต่อยอด UX สำหรับแชทหลัก (จากผล UI/UX Audit ครบทุกหน้า)
 
-- เพิ่มคลาส `tms-popup-in` ที่การ์ด Popup แจ้งเตือนมุมขวาบนใน `AppShell.tsx`
-- เพิ่มคลาส `tms-modal-in` ที่กล่อง Modal ใน `PortalLoginModal.tsx` และ `CommandPalette.tsx` (และใส่ `portal-mesh` ที่แถบหัวของ `PortalLoginModal.tsx`)
-- เพิ่มคลาส `tms-card-interactive` ที่การ์ด Booking ใน `src/app/page.tsx` และการ์ดงานใน `/dispatch`
-- ใน **เฟส 3 (Thai Bill OCR Validator)** ใช้ `.tms-ocr-green`, `.tms-ocr-yellow`, `.tms-ocr-red` คู่กับ `font-mono` เพื่อแยกสถานะตรวจบิลให้ชัดเจนในทุกโหมดแสง
+สิ่งที่ **แก้ไขแล้วในระดับ Global CSS + Layout**:
+- ✅ ผูก `@custom-variant dark` ของ Tailwind v4 กับ `data-theme="dark"` (ใช้ `dark:*` ได้ทันทีในฟีเจอร์ใหม่)
+- ✅ แก้ Dark Mode Contrast (`text-[#195c72]` → `#38bdf8`, `text-amber/cyan/sky/indigo-900`, `bg-slate-900` buttons, และพื้นหลัง `/30`–`/70` ทุกสี)
+- ✅ ยกเว้น `.bg-transparent`, `.tms-input-bare`, `.tms-status-select` จากกรอบ input พื้นทึบในโหมด Warm/Dark
+- ✅ เพิ่ม `.tms-a4-paper` สำหรับล็อกหน้าพรีวิวเอกสาร A4 ให้เป็นกระดาษขาวเสมอแม้เปิด Dark Mode
+- ✅ กันอาการหน้ากระพริบสว่างก่อนโหลดธีม (Zero Theme FOUC) ด้วย inline script ใน `layout.tsx`
+
+สิ่งที่ **แนะนำให้แชทหลักเติมเพิ่มตอนแตะไฟล์ TSX ของแต่ละหน้า** (ไม่เปลี่ยน Logic):
+1. **Header & Popover บนมือถือ (`AppShell.tsx`):** เปลี่ยน `h-15` เป็น `min-h-[60px]`, ใส่ `truncate min-w-0 hidden md:inline` ที่ชื่อหัวข้อบนแถบ header, และเพิ่ม `max-w-[calc(100vw-1.5rem)]` ที่กล่อง Notification Dropdown/Popup
+2. **แอนิเมชัน Modal & Popup:** ใส่ `tms-popup-in` ที่ Popup แจ้งเตือนมุมขวาบน, ใส่ `tms-modal-in` ที่ `PortalLoginModal.tsx` & `CommandPalette.tsx` (และใส่ `portal-mesh` ที่แถบหัว Login)
+3. **พรีวิวเอกสาร A4 (`accounting`, `sales`, `payroll`):** ใส่คลาส `tms-a4-paper` ที่กล่องกระดาษพรีวิว A4 เพื่อไม่ให้กลายเป็นพื้นมืดตอนเปิด Night Shift
+4. **ตารางข้อมูลหนาแน่น (`dispatch`, `payroll`):** ใส่ `whitespace-nowrap` ที่คอลัมน์ตัวเลข/ปุ่ม, ปรับขนาดช่องกรอกโบนัส/หักเงินใน `payroll` จาก `w-24` เป็น `w-28 min-w-[6.5rem]` (กันตัวเลขโดนตัดบน iOS 16px), และปรับฟอนต์ตารางทั้ง 3 แท็บใน `payroll` ให้เท่ากัน
+5. **Split-Pane Sticky (`accounting`, `fuel-pricing`):** ใส่ `lg:sticky lg:top-20` ที่คอลัมน์สรุปกำไรสด (`fuel-pricing`) และรายการงานด้านซ้าย (`accounting`)
+6. **หลัก Enterprise TMS (Flexport / Samsara / Linear):** เน้นป้ายสีสดเฉพาะ **Exception / งานด่วน / งานเลย Cut-off** ส่วนสถานะปกติให้ใช้โทนเบา (จุดสี + ข้อความ) เพื่อลดอาการ "สายรุ้งลายตา" และใส่ `tms-kpi-value` บนตัวเลข KPI ทุกใบเพื่อให้เลขตรงแนวคอลัมน์
+

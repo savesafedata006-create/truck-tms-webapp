@@ -30,7 +30,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={`${notoThai.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang="th"
+      suppressHydrationWarning
+      className={`${notoThai.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("tms-theme");if(t)document.documentElement.setAttribute("data-theme",t);var f=localStorage.getItem("tms-font");if(f)document.documentElement.setAttribute("data-font",f);}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="antialiased">
         <TMSProvider>
           <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">กำลังโหลด...</div>}>

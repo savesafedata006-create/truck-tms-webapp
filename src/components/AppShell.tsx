@@ -197,6 +197,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           active: pathname === "/reports",
           roles: ["admin", "accounting"],
         },
+        {
+          href: "/requests",
+          label: "คำขอข้อมูลข้ามแผนก",
+          icon: <Bell className="h-4 w-4" />,
+          active: pathname === "/requests",
+          roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
+        },
       ],
     },
     {

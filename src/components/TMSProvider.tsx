@@ -14,6 +14,8 @@ import type {
   CompanyProfile,
   ContainerTrip,
   DepartmentRole,
+  DeptRequest,
+  DriverBlacklistEntry,
   JobBillingStatus,
   JobDocument,
   JobNoteEntry,
@@ -119,6 +121,17 @@ interface TMSContextValue {
     existingId?: string
   ) => string;
   deleteBooking: (bookingId: string) => void;
+  cancelBooking: (bookingId: string, reason: string, dryRunFee?: number) => void;
+  restoreBooking: (bookingId: string) => void;
+  addBlacklistEntry: (entry: Omit<DriverBlacklistEntry, "id" | "createdAt">) => void;
+  deleteBlacklistEntry: (id: string) => void;
+  createDeptRequest: (req: Omit<DeptRequest, "id" | "status" | "createdAt">) => void;
+  respondDeptRequest: (
+    id: string,
+    status: "อนุมัติแล้ว" | "ปฏิเสธ",
+    responseData: string,
+    respondedBy: string
+  ) => void;
   saveTrip: (
     bookingId: string,
     data: Omit<ContainerTrip, "id" | "expenses" | "cost">,
@@ -1452,6 +1465,158 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast]
   );
 
+  const cancelBooking = useCallback(
+    (bookingId: string, reason: string, dryRunFee = 0) => {
+      const nowIso = new Date().toISOString();
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                cancelled: true,
+                cancelledAt: nowIso,
+                cancelReason: reason.trim() || "ลูกค้ายกเลิกงาน",
+                dryRunFee: Number(dryRunFee) || 0,
+              }
+            : j
+        ),
+        auditLogs: [
+          {
+            id: `LOG-${generateId().slice(0, 6)}`,
+            timestamp: nowIso,
+            entityType: "customers" as const,
+            entityId: bookingId,
+            entityName: `บุ๊กกิ้ง ${bookingId}`,
+            action: "UPDATE" as const,
+            summary: `ยกเลิกงานแบบเก็บประวัติ (เหตุผล: ${reason.trim()}${
+              dryRunFee > 0 ? ` · ค่าเสียเที่ยว ฿${dryRunFee.toLocaleString()}` : ""
+            })`,
+          },
+          ...(prev.auditLogs || []),
+        ].slice(0, 120),
+      }));
+      showToast(`ยกเลิกบุ๊กกิ้ง ${bookingId} แบบเก็บประวัติเรียบร้อยแล้ว`);
+      pushAlert({
+        level: "urgent",
+        title: `🚫 ยกเลิกใบงาน ${bookingId} (เก็บประวัติ)`,
+        message: `เหตุผล: ${reason.trim()}${
+          dryRunFee > 0 ? ` · ค่าเสียเที่ยว ฿${dryRunFee.toLocaleString()}` : ""
+        }`,
+        href: `/bookings/${encodeURIComponent(bookingId)}`,
+        targetRoles: ["admin", "dispatch", "accounting"],
+      });
+    },
+    [commit, showToast, pushAlert]
+  );
+
+  const restoreBooking = useCallback(
+    (bookingId: string) => {
+      commit((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === bookingId
+            ? {
+                ...j,
+                cancelled: false,
+                cancelledAt: undefined,
+                cancelReason: undefined,
+              }
+            : j
+        ),
+      }));
+      showToast(`กู้คืนบุ๊กกิ้ง ${bookingId} กลับเข้าคิวงานเรียบร้อยแล้ว ✓`);
+    },
+    [commit, showToast]
+  );
+
+  const addBlacklistEntry = useCallback(
+    (entry: Omit<DriverBlacklistEntry, "id" | "createdAt">) => {
+      const digits = entry.idCardMasked.replace(/\D/g, "");
+      const masked =
+        digits.length === 13
+          ? `${digits[0]}-xxxx-xxxxx-${digits.slice(10, 12)}-${digits[12]}`
+          : entry.idCardMasked.trim() || "—";
+      const created: DriverBlacklistEntry = {
+        ...entry,
+        id: `BL-${generateId().slice(0, 6)}`,
+        idCardMasked: masked,
+        createdAt: new Date().toISOString(),
+      };
+      commit((prev) => ({
+        ...prev,
+        driverBlacklist: [created, ...(prev.driverBlacklist || [])],
+      }));
+      showToast(`เพิ่ม "${created.fullName}" เข้าบัญชีดำ (PDPA) แล้ว`);
+    },
+    [commit, showToast]
+  );
+
+  const deleteBlacklistEntry = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        driverBlacklist: (prev.driverBlacklist || []).filter((b) => b.id !== id),
+      }));
+      showToast("ลบรายชื่อออกจากบัญชีดำแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const createDeptRequest = useCallback(
+    (req: Omit<DeptRequest, "id" | "status" | "createdAt">) => {
+      const created: DeptRequest = {
+        ...req,
+        id: `REQ-${generateId().slice(0, 6).toUpperCase()}`,
+        status: "รออนุมัติ",
+        createdAt: new Date().toISOString(),
+      };
+      commit((prev) => ({
+        ...prev,
+        deptRequests: [created, ...(prev.deptRequests || [])],
+      }));
+      showToast(`ส่งคำขอข้อมูลข้ามแผนก (${created.id}) เรียบร้อยแล้ว`);
+      pushAlert({
+        level: "info",
+        title: `📩 คำขอข้อมูลข้ามแผนกใหม่: ${created.title}`,
+        message: `${created.detail}`,
+        href: "/requests",
+        targetRoles: ["admin", created.toRole],
+      });
+    },
+    [commit, showToast, pushAlert]
+  );
+
+  const respondDeptRequest = useCallback(
+    (
+      id: string,
+      status: "อนุมัติแล้ว" | "ปฏิเสธ",
+      responseData: string,
+      respondedBy: string
+    ) => {
+      let targetFromRole: DepartmentRole = "admin";
+      let reqTitle = "";
+      commit((prev) => ({
+        ...prev,
+        deptRequests: (prev.deptRequests || []).map((r) => {
+          if (r.id !== id) return r;
+          targetFromRole = r.fromRole;
+          reqTitle = r.title;
+          return { ...r, status, responseData, respondedBy };
+        }),
+      }));
+      showToast(`อัปเดตสถานะคำขอเป็น "${status}" แล้ว`);
+      pushAlert({
+        level: status === "อนุมัติแล้ว" ? "success" : "urgent",
+        title: `📬 ผลคำขอข้ามแผนก: ${status}`,
+        message: `${reqTitle || id} — ${responseData || respondedBy}`,
+        href: "/requests",
+        targetRoles: ["admin", targetFromRole],
+      });
+    },
+    [commit, showToast, pushAlert]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1486,6 +1651,12 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         pushAlert,
         saveBooking,
         deleteBooking,
+        cancelBooking,
+        restoreBooking,
+        addBlacklistEntry,
+        deleteBlacklistEntry,
+        createDeptRequest,
+        respondDeptRequest,
         saveTrip,
         deleteTrip,
         updateTripStage,

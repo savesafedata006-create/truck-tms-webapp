@@ -68,13 +68,48 @@ const EMPTY_FORM = {
 };
 
 export function DriversMasterView() {
-  const { state, ready, saveMaster, deleteMaster } = useTMS();
+  const {
+    state,
+    ready,
+    saveMaster,
+    deleteMaster,
+    addBlacklistEntry,
+    deleteBlacklistEntry,
+  } = useTMS();
   const [now, setNow] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ทั้งหมด");
   const [editing, setEditing] = useState<MasterEntry | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [showBlacklist, setShowBlacklist] = useState(false);
+  const [blForm, setBlForm] = useState({
+    fullName: "",
+    idCardMasked: "",
+    phone: "",
+    reason: "",
+    incidentDate: "",
+    severity: "สูง" as "สูง" | "กลาง",
+  });
+
+  const blacklist = state.driverBlacklist || [];
+  const blacklistMatch = useMemo(() => {
+    const nameQ = form.name.trim().toLowerCase();
+    const phoneQ = form.phone.replace(/\D/g, "");
+    const idTail = form.idCardNo.replace(/\D/g, "").slice(-3);
+    if (!nameQ && !phoneQ && !idTail) return null;
+    return (
+      blacklist.find((b) => {
+        if (nameQ && nameQ.length >= 3 && b.fullName.toLowerCase().includes(nameQ))
+          return true;
+        if (phoneQ && phoneQ.length >= 6 && (b.phone || "").replace(/\D/g, "").includes(phoneQ))
+          return true;
+        if (idTail && idTail.length === 3 && b.idCardMasked.replace(/\D/g, "").endsWith(idTail))
+          return true;
+        return false;
+      }) || null
+    );
+  }, [blacklist, form.name, form.phone, form.idCardNo]);
 
   useEffect(() => {
     setNow(todayISO());
@@ -214,15 +249,140 @@ export function DriversMasterView() {
             ทะเบียนประวัติ ใบขับขี่ ท.3/ท.4 บัตรผ่านท่าเรือ บัญชีเงินเดือน และผู้ติดต่อฉุกเฉิน
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          เพิ่มพนักงานขับรถ
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowBlacklist((p) => !p)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-colors ${
+              showBlacklist
+                ? "bg-rose-700 text-white border-rose-700"
+                : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            บัญชีดำคนขับ PDPA ({blacklist.length})
+          </button>
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            เพิ่มพนักงานขับรถ
+          </button>
+        </div>
       </div>
+
+      {/* Driver Blacklist PDPA Panel */}
+      {showBlacklist && (
+        <div className="bg-white rounded-2xl border-2 border-rose-200 p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-base font-bold text-rose-800 flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4" />
+                ระบบบัญชีดำคนขับ (Driver Blacklist — PDPA Safe)
+              </h2>
+              <p className="text-xs text-slate-500">
+                ระบบซ่อนเลขบัตรประชาชนบางส่วนอัตโนมัติตาม PDPA และตรวจเตือนทันทีเมื่อ HR กดรับสมัคร พขร. ใหม่
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!blForm.fullName.trim() || !blForm.reason.trim()) return;
+              addBlacklistEntry({
+                fullName: blForm.fullName.trim(),
+                idCardMasked: blForm.idCardMasked,
+                phone: blForm.phone.trim() || undefined,
+                reason: blForm.reason.trim(),
+                incidentDate: blForm.incidentDate || now || todayISO(),
+                severity: blForm.severity,
+                addedBy: "ฝ่ายบุคคล (HR)",
+              });
+              setBlForm({
+                fullName: "",
+                idCardMasked: "",
+                phone: "",
+                reason: "",
+                incidentDate: "",
+                severity: "สูง",
+              });
+            }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 rounded-xl bg-rose-50/50 border border-rose-200 p-3.5"
+          >
+            <input
+              required
+              placeholder="ชื่อ–นามสกุล *"
+              value={blForm.fullName}
+              onChange={(e) => setBlForm((p) => ({ ...p, fullName: e.target.value }))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              placeholder="เลขบัตร 13 หลัก (จะซ่อนอัตโนมัติ)"
+              value={blForm.idCardMasked}
+              onChange={(e) => setBlForm((p) => ({ ...p, idCardMasked: e.target.value }))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              placeholder="เบอร์โทร"
+              value={blForm.phone}
+              onChange={(e) => setBlForm((p) => ({ ...p, phone: e.target.value }))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              required
+              placeholder="เหตุผล/พฤติการณ์ (เช่น ทิ้งรถ, ดูดน้ำมัน) *"
+              value={blForm.reason}
+              onChange={(e) => setBlForm((p) => ({ ...p, reason: e.target.value }))}
+              className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold px-3 py-1.5"
+            >
+              + บันทึกบัญชีดำ
+            </button>
+          </form>
+
+          {blacklist.length === 0 ? (
+            <div className="text-xs text-slate-400 text-center py-4">
+              ยังไม่มีรายชื่อในบัญชีดำ
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {blacklist.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-rose-100 bg-rose-50/30 px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-rose-900">{b.fullName}</span>
+                    <span className="ml-2 font-mono text-[11px] text-slate-600">
+                      บัตร: {b.idCardMasked}
+                    </span>
+                    {b.phone && (
+                      <span className="ml-2 text-slate-600">โทร: {b.phone}</span>
+                    )}
+                    <div className="text-rose-700 mt-0.5">
+                      เหตุผล: {b.reason} ({formatThaiDate(b.incidentDate)})
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteBlacklistEntry(b.id)}
+                    className="p-1.5 text-slate-400 hover:text-rose-700"
+                    title="ลบออกจากบัญชีดำ"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -282,6 +442,18 @@ export function DriversMasterView() {
               <X className="h-5 w-5" />
             </button>
           </div>
+
+          {/* Auto Blacklist Match Alert */}
+          {blacklistMatch && (
+            <div className="rounded-xl border-2 border-rose-500 bg-rose-50 px-4 py-3 text-xs text-rose-900 font-semibold flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                🚨 <strong>พบประวัติตรงกับบัญชีดำ (Blacklist)!</strong> —{" "}
+                {blacklistMatch.fullName} (บัตร {blacklistMatch.idCardMasked}) ·
+                เหตุผล: {blacklistMatch.reason}
+              </div>
+            </div>
+          )}
 
           {/* Section 1: Basic Info */}
           <div className="space-y-3">

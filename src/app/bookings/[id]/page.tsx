@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -12,6 +12,8 @@ import {
   Calculator,
   Wallet,
   Snowflake,
+  Ban,
+  RotateCcw,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -27,7 +29,11 @@ import {
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { state, ready, deleteBooking } = useTMS();
+  const { state, ready, deleteBooking, cancelBooking, restoreBooking } =
+    useTMS();
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [dryRunFee, setDryRunFee] = useState<number>(0);
 
   const bookingId = decodeURIComponent(params.id || "");
   const booking = state.jobs.find((j) => j.id === bookingId);
@@ -90,7 +96,7 @@ export default function BookingDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           กลับหน้าติดตามงาน
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link
             href={`/bookings/${encodeURIComponent(booking.id)}/edit`}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -98,10 +104,37 @@ export default function BookingDetailPage() {
             <Edit3 className="h-3.5 w-3.5" />
             แก้ไขบุ๊กกิ้ง
           </Link>
+          {booking.cancelled ? (
+            <button
+              type="button"
+              onClick={() => restoreBooking(booking.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              กู้คืนงาน (Restore)
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCancelReason("");
+                setDryRunFee(0);
+                setShowCancelModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              <Ban className="h-3.5 w-3.5" />
+              ยกเลิกงาน (เก็บประวัติ)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
-              if (confirm(`ต้องการลบบุ๊กกิ้ง ${booking.id} และตู้ทั้งหมดในบุ๊กกิ้งนี้ใช่ไหม?`)) {
+              if (
+                confirm(
+                  `ต้องการลบถาวรบุ๊กกิ้ง ${booking.id} ใช่ไหม? (แนะนำใช้ปุ่ม "ยกเลิกงาน (เก็บประวัติ)" แทนเพื่อเก็บ Audit)`
+                )
+              ) {
                 deleteBooking(booking.id);
                 router.push("/");
               }
@@ -109,10 +142,102 @@ export default function BookingDetailPage() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            ลบ
+            ลบถาวร
           </button>
         </div>
       </div>
+
+      {/* Cancelled Banner (Soft-Cancel + Dry Run Fee) */}
+      {booking.cancelled && (
+        <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-sm font-bold text-rose-800 flex items-center gap-1.5">
+              <Ban className="h-4 w-4" />
+              บุ๊กกิ้งนี้ถูกยกเลิกแล้ว (เก็บประวัติ 100%)
+            </div>
+            <div className="text-xs text-rose-700">
+              เหตุผล: <strong>{booking.cancelReason || "—"}</strong>
+              {Number(booking.dryRunFee || 0) > 0 && (
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">
+                  ค่าเสียเที่ยว (Dry Run Fee): ฿{formatMoney(booking.dryRunFee)}
+                </span>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => restoreBooking(booking.id)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            กู้คืนงานกลับเข้าคิว
+          </button>
+        </div>
+      )}
+
+      {/* Soft-Cancel Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!cancelReason.trim()) return;
+              cancelBooking(booking.id, cancelReason, dryRunFee);
+              setShowCancelModal(false);
+            }}
+            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Ban className="h-5 w-5 text-amber-600" />
+              ยกเลิกบุ๊กกิ้ง {booking.id} (แบบเก็บประวัติ)
+            </h3>
+            <p className="text-xs text-slate-500">
+              ระบบจะเก็บประวัติการยกเลิกและสามารถกดกู้คืนได้ทุกเมื่อ ไม่ลบทิ้งถาวร
+            </p>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                เหตุผลการยกเลิก *
+              </label>
+              <textarea
+                required
+                rows={2}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="เช่น ลูกค้าเลื่อนเรือ, ยกเลิกหน้างานหลังรถออกแล้ว, เอกสารไม่พร้อม..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                ค่าเสียเที่ยวเรียกเก็บลูกค้า — Dry Run Fee (บาท, ถ้ามี)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={dryRunFee || ""}
+                onChange={(e) => setDryRunFee(Number(e.target.value))}
+                placeholder="เช่น 2500"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                ปิด
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+              >
+                ยืนยันยกเลิกงาน (เก็บประวัติ)
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
