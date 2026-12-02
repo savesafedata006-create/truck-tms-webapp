@@ -544,10 +544,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-4 w-4" />
               <span className="hidden xs:inline sm:inline">เมนู</span>
             </button>
-            <span className="lg:hidden font-bold text-slate-800 text-sm truncate">
+            <span className="md:hidden font-bold text-slate-800 text-sm truncate">
               Truck TMS
             </span>
-            <span className="hidden lg:inline font-semibold text-slate-800 text-sm xl:text-base truncate">
+            <span className="hidden xl:inline font-semibold text-slate-800 text-sm xl:text-base truncate">
               ระบบบริหารและติดตามงานขนส่งตู้คอนเทนเนอร์
             </span>
           </div>
@@ -560,8 +560,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title="ค้นหาด่วน (Ctrl+K)"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">ค้นหา</span>
-              <span className="hidden md:inline font-mono text-[10px] px-1 rounded bg-white border border-slate-200 text-slate-500">
+              <span className="hidden xl:inline">ค้นหา</span>
+              <span className="hidden xl:inline font-mono text-[10px] px-1 rounded bg-white border border-slate-200 text-slate-500">
                 Ctrl+K
               </span>
             </button>
@@ -613,7 +613,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setActiveRole(nextRole);
                   router.push(DEPARTMENT_ROLES[nextRole].defaultPath);
                 }}
-                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[140px] md:max-w-none truncate"
+                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[115px] lg:max-w-[160px] xl:max-w-none truncate"
               >
                 {roleKeys.map((rk) => (
                   <option key={rk} value={rk}>
@@ -623,7 +623,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </select>
             </div>
             <span
-              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
                 mode === "supabase"
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                   : "bg-amber-50 text-amber-800 border-amber-200"
@@ -726,11 +726,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <Link
               href="/bookings/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
             >
-              <PlusCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">ลงบุ๊กกิ้งใหม่</span>
-              <span className="sm:hidden">เพิ่มงาน</span>
+              <PlusCircle className="h-4 w-4 shrink-0" />
+              <span className="hidden lg:inline">ลงบุ๊กกิ้งใหม่</span>
+              <span className="lg:hidden">เพิ่มงาน</span>
             </Link>
           </div>
         </header>

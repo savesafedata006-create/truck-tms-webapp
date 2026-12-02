@@ -150,9 +150,25 @@ export default function SalesPipelinePage() {
     };
   }, [leads, now]);
 
+  const salesStaffOptions = useMemo(() => {
+    const activeUsers = (state.users || []).filter(
+      (u) => u.active && u.role !== "driver"
+    );
+    return [...activeUsers].sort((a, b) => {
+      const aPri = a.role === "sales" ? 0 : a.role === "admin" ? 1 : 2;
+      const bPri = b.role === "sales" ? 0 : b.role === "admin" ? 1 : 2;
+      return aPri - bPri || a.employeeCode.localeCompare(b.employeeCode);
+    });
+  }, [state.users]);
+
+  const defaultOwnerLabel = useMemo(() => {
+    const first = salesStaffOptions[0];
+    return first ? `[${first.employeeCode}] ${first.name}` : "";
+  }, [salesStaffOptions]);
+
   const openNew = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, ownerName: defaultOwnerLabel });
     setShowForm(true);
   };
 
@@ -428,15 +444,31 @@ export default function SalesPipelinePage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>เซลล์ผู้ดูแล</label>
-                <input
+                <label className={labelCls}>เซลล์ผู้ดูแล / รหัสพนักงานผู้ทำ *</label>
+                <select
+                  required
                   className={inputCls}
                   value={form.ownerName}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, ownerName: e.target.value }))
                   }
-                  placeholder="เช่น เซลล์ก้อง"
-                />
+                >
+                  <option value="">— เลือกรหัสพนักงานผู้ทำเอกสาร —</option>
+                  {salesStaffOptions.map((u) => {
+                    const label = `[${u.employeeCode}] ${u.name}`;
+                    return (
+                      <option key={u.id} value={label}>
+                        {label}
+                      </option>
+                    );
+                  })}
+                  {form.ownerName &&
+                    !salesStaffOptions.some(
+                      (u) => `[${u.employeeCode}] ${u.name}` === form.ownerName
+                    ) && (
+                      <option value={form.ownerName}>{form.ownerName}</option>
+                    )}
+                </select>
               </div>
               <div>
                 <label className={labelCls}>ประเภทงาน</label>
