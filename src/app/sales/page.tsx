@@ -167,6 +167,10 @@ export default function SalesPipelinePage() {
 
   useEffect(() => {
     setNow(todayISO());
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "documents") setActiveTab("DOCUMENTS");
+    }
   }, []);
 
   const leads = useMemo(() => state.salesLeads || [], [state.salesLeads]);

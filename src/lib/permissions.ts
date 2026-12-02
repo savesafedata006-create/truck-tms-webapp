@@ -48,7 +48,7 @@ export function canAccessPath(
   if (pathname.startsWith("/payroll")) {
     return role === "accounting" || role === "hr";
   }
-  if (pathname.startsWith("/requests")) {
+  if (pathname.startsWith("/requests") || pathname.startsWith("/my-portal")) {
     return true; // All office roles (driver already returned early above)
   }
   if (pathname.startsWith("/it")) {

@@ -38,6 +38,10 @@ import {
   Type,
   Layers,
   LogIn,
+  User,
+  FileText,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -82,6 +86,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [startupMode, setStartupMode] = useState(false);
   const [themeMode, setThemeMode] = useState<"light" | "warm" | "dark">("light");
   const [fontMode, setFontMode] = useState<"normal" | "large" | "xlarge">("normal");
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [mastersExpanded, setMastersExpanded] = useState(false);
+
+  const toggleGroup = (title: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
 
   // Role-Aware Smart Alerts (Never disturb unrelated departments!)
   const roleAlerts = alerts.filter(
@@ -185,6 +195,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }>;
   }> = [
     {
+      title: "ฝ่ายขาย & ลูกค้า (ใช้ประจำ)",
+      roles: ["admin", "sales", "fleet_fuel"],
+      items: [
+        {
+          href: "/sales",
+          label: "งานขาย & ใบเสนอราคา",
+          icon: <Briefcase className="h-4 w-4" />,
+          active: pathname === "/sales",
+          roles: ["admin", "sales"],
+        },
+        {
+          href: "/sales?tab=documents",
+          label: "ค้นหาอินวอย & ประวัติเอกสาร",
+          icon: <FileText className="h-4 w-4" />,
+          active: false,
+          roles: ["admin", "sales"],
+        },
+        {
+          href: "/fuel-pricing",
+          label: "คำนวณเรทน้ำมัน & ราคาขาย",
+          icon: <Fuel className="h-4 w-4" />,
+          active: pathname === "/fuel-pricing",
+          roles: ["admin", "sales", "fleet_fuel", "accounting"],
+        },
+      ],
+    },
+    {
       title: "ผู้บริหาร & ภาพรวม",
       roles: ["admin", "dispatch", "accounting"],
       items: [
@@ -201,33 +238,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <BarChart3 className="h-4 w-4" />,
           active: pathname === "/reports",
           roles: ["admin", "accounting"],
-        },
-        {
-          href: "/requests",
-          label: "คำขอข้อมูลข้ามแผนก",
-          icon: <Bell className="h-4 w-4" />,
-          active: pathname === "/requests",
-          roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
-        },
-      ],
-    },
-    {
-      title: "ฝ่ายขาย & ตั้งราคา",
-      roles: ["admin", "sales", "fleet_fuel"],
-      items: [
-        {
-          href: "/sales",
-          label: "ฝ่ายขาย & ใบเสนอราคา",
-          icon: <Briefcase className="h-4 w-4" />,
-          active: pathname === "/sales",
-          roles: ["admin", "sales"],
-        },
-        {
-          href: "/fuel-pricing",
-          label: "คำนวณเรทน้ำมัน & ราคาขาย",
-          icon: <Fuel className="h-4 w-4" />,
-          active: pathname === "/fuel-pricing",
-          roles: ["admin", "sales", "fleet_fuel", "accounting"],
         },
       ],
     },
@@ -312,6 +322,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         },
       ],
     },
+    {
+      title: "พื้นที่ส่วนตัวพนักงาน (My Portal)",
+      roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
+      items: [
+        {
+          href: "/my-portal",
+          label: "ส่วนตัว: ลา / เงินเดือน / สลิป / คำขอ",
+          icon: <User className="h-4 w-4" />,
+          active: pathname === "/my-portal",
+          roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
+        },
+        {
+          href: "/requests",
+          label: "กล่องคำขอข้ามแผนก",
+          icon: <Bell className="h-4 w-4" />,
+          active: pathname === "/requests",
+          roles: ["admin", "sales", "dispatch", "fleet_fuel", "accounting", "hr", "it"],
+        },
+      ],
+    },
   ];
 
   const STARTUP_CORE_PATHS = new Set([
@@ -322,7 +352,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     "/accounting",
     "/payroll",
     "/sales",
+    "/sales?tab=documents",
     "/fuel-pricing",
+    "/my-portal",
     "/masters/drivers",
     "/it",
   ]);
@@ -418,54 +450,79 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
-          {visibleGroups.map((group) => (
-            <div key={group.title} className="space-y-1">
-              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-cyan-300/80 mb-1.5">
-                {group.title}
-              </p>
-              {group.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    item.active
-                      ? "bg-cyan-600 text-white shadow-sm"
-                      : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
-                  }`}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
+          {visibleGroups.map((group) => {
+            const isCollapsed = Boolean(collapsedGroups[group.title]);
+            return (
+              <div key={group.title} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.title)}
+                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300/85 hover:text-cyan-200 transition-colors"
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
+                  <span>{group.title}</span>
+                  {isCollapsed ? (
+                    <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                  )}
+                </button>
+                {!isCollapsed &&
+                  group.items.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        item.active
+                          ? "bg-cyan-600 text-white shadow-sm"
+                          : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                      }`}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+              </div>
+            );
+          })}
 
           {visibleMasters.length > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-800/80">
-              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                ฐานข้อมูลกลาง (Master Data)
-              </p>
-              {visibleMasters.map((kind) => {
-                const href = `/masters/${kind}`;
-                const active = pathname === href;
-                return (
-                  <Link
-                    key={kind}
-                    href={href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
-                      active
-                        ? "bg-slate-700/90 text-white font-medium"
-                        : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
-                    }`}
-                  >
-                    {masterIcons[kind]}
-                    <span>{MASTER_CATALOG[kind].title}</span>
-                  </Link>
-                );
-              })}
+              <button
+                type="button"
+                onClick={() => setMastersExpanded((v) => !v)}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition-colors"
+              >
+                <span>
+                  ฐานข้อมูลกลาง ({visibleMasters.length})
+                </span>
+                {mastersExpanded || pathname.startsWith("/masters/") ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+              {(mastersExpanded || pathname.startsWith("/masters/")) &&
+                visibleMasters.map((kind) => {
+                  const href = `/masters/${kind}`;
+                  const active = pathname === href;
+                  return (
+                    <Link
+                      key={kind}
+                      href={href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+                        active
+                          ? "bg-slate-700/90 text-white font-medium"
+                          : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                      }`}
+                    >
+                      {masterIcons[kind]}
+                      <span>{MASTER_CATALOG[kind].title}</span>
+                    </Link>
+                  );
+                })}
             </div>
           )}
         </nav>
