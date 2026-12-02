@@ -34,6 +34,39 @@ export interface MaintenanceLog {
   odometerKm?: number;
 }
 
+export const DRIVER_DOC_CATEGORIES = [
+  "รูปถ่ายหน้าตรง พขร.",
+  "สำเนาบัตรประชาชน",
+  "สำเนาทะเบียนบ้าน",
+  "วุฒิการศึกษา",
+  "หน้าสมุดบัญชีธนาคาร (Book Bank)",
+  "สำเนาใบขับขี่ ท.3 / ท.4",
+  "สำเนาบัตรผ่านท่าเรือ",
+  "ใบรับรองอบรมขับขี่ปลอดภัย / Safety",
+  "ใบรับรองแพทย์ / ผลตรวจสารเสพติด",
+  "ผลตรวจประวัติอาชญากรรม",
+  "ใบสมัครงาน / สัญญาจ้าง / PDPA",
+  "สัญญาค้ำประกัน & เอกสารผู้ค้ำ",
+] as const;
+
+export type DriverDocCategory = (typeof DRIVER_DOC_CATEGORIES)[number];
+
+export const DRIVER_DISPATCH_ALLOWED_DOCS: DriverDocCategory[] = [
+  "รูปถ่ายหน้าตรง พขร.",
+  "สำเนาใบขับขี่ ท.3 / ท.4",
+  "สำเนาบัตรผ่านท่าเรือ",
+  "ใบรับรองอบรมขับขี่ปลอดภัย / Safety",
+];
+
+export interface DriverDocument {
+  id: string;
+  category: DriverDocCategory;
+  fileName: string;
+  fileDataUrl: string;
+  note?: string;
+  uploadedAt: string;
+}
+
 export interface CompanyProfile {
   name: string;
   address: string;
@@ -66,6 +99,7 @@ export interface MasterEntry {
   emergencyPhone?: string;
   guarantorName?: string;
   guarantorPhone?: string;
+  driverDocuments?: DriverDocument[];
   note?: string;
   // Vehicle (Tractor & Trailer) fields
   vehicleType?: "หัวลาก" | "หางพ่วง";

@@ -19,18 +19,25 @@ import {
   ChevronUp,
   Table2,
   LayoutGrid,
+  FolderOpen,
+  Download,
+  Upload,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import {
+  DRIVER_DISPATCH_ALLOWED_DOCS,
+  DRIVER_DOC_CATEGORIES,
   DRIVER_LICENSE_TYPES,
   DRIVER_STATUSES,
   generateNextEmployeeCode,
   THAI_BANKS,
+  type DriverDocCategory,
+  type DriverDocument,
   type DriverLicenseType,
   type DriverStatus,
   type MasterEntry,
 } from "@/types/tms";
-import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
+import { formatMoney, formatThaiDate, generateId, todayISO } from "@/lib/calculations";
 
 function expiryStatus(
   dateStr?: string,
@@ -88,6 +95,10 @@ export function DriversMasterView() {
   const [statusFilter, setStatusFilter] = useState<string>("ทั้งหมด");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [showHrExtra, setShowHrExtra] = useState(false);
+  const [docDriverId, setDocDriverId] = useState<string | null>(null);
+  const [docCategory, setDocCategory] = useState<DriverDocCategory>("สำเนาใบขับขี่ ท.3 / ท.4");
+  const [docNote, setDocNote] = useState("");
+  const [docFile, setDocFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const [editing, setEditing] = useState<MasterEntry | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -959,6 +970,19 @@ export function DriversMasterView() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => {
+                                setDocDriverId(d.id);
+                                setDocFile(null);
+                                setDocNote("");
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-cyan-200 bg-cyan-50/70 text-[11px] font-bold text-[#195c72] hover:bg-cyan-100"
+                              title="เปิดแฟ้มเอกสาร พขร. (บัตร ปชช./ใบขับขี่/สัญญาจ้าง)"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5" />
+                              เอกสาร ({(d.driverDocuments || []).length})
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => openEdit(d)}
                               className="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                             >
@@ -1065,6 +1089,18 @@ export function DriversMasterView() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => {
+                        setDocDriverId(d.id);
+                        setDocFile(null);
+                        setDocNote("");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-200 bg-cyan-50/70 text-xs font-bold text-[#195c72] hover:bg-cyan-100"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      แฟ้มเอกสาร ({(d.driverDocuments || []).length})
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEdit(d)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
@@ -1152,6 +1188,201 @@ export function DriversMasterView() {
         )}
       </div>
       )}
+
+      {/* Driver Document Vault Modal (12 Categories + Role-Based Privacy) */}
+      {(() => {
+        const docDriver = docDriverId
+          ? state.masters.drivers.find((x) => x.id === docDriverId)
+          : null;
+        if (!docDriver) return null;
+        const allDocs = docDriver.driverDocuments || [];
+        const visibleDocs = canViewSensitiveHR
+          ? allDocs
+          : allDocs.filter((doc) =>
+              DRIVER_DISPATCH_ALLOWED_DOCS.includes(doc.category)
+            );
+        const allowedCats = canViewSensitiveHR
+          ? [...DRIVER_DOC_CATEGORIES]
+          : DRIVER_DISPATCH_ALLOWED_DOCS;
+
+        const handleUploadDoc = (e: React.FormEvent) => {
+          e.preventDefault();
+          if (!docFile) return;
+          const nextDoc: DriverDocument = {
+            id: generateId(),
+            category: docCategory,
+            fileName: docFile.name,
+            fileDataUrl: docFile.dataUrl,
+            note: docNote.trim() || undefined,
+            uploadedAt: new Date().toISOString(),
+          };
+          const { id, ...rest } = docDriver;
+          saveMaster(
+            "drivers",
+            { ...rest, driverDocuments: [nextDoc, ...allDocs] },
+            id
+          );
+          setDocFile(null);
+          setDocNote("");
+        };
+
+        const handleDeleteDoc = (docId: string) => {
+          const { id, ...rest } = docDriver;
+          saveMaster(
+            "drivers",
+            { ...rest, driverDocuments: allDocs.filter((x) => x.id !== docId) },
+            id
+          );
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4 text-[#195c72]" />
+                    แฟ้มเอกสารประวัติ พขร. — {docDriver.name}
+                    {docDriver.employeeCode ? ` (${docDriver.employeeCode})` : ""}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {canViewSensitiveHR
+                      ? `สิทธิ์ HR/Admin: แนบและดูได้ครบทั้ง 12 หมวด (แนบแล้ว ${allDocs.length} ไฟล์)`
+                      : `สิทธิ์ฝ่ายจัดรถ: แสดงเฉพาะเอกสารหน้างาน (รูปถ่าย / ใบขับขี่ / บัตรผ่านท่า / ใบอบรม Safety)`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDocDriverId(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-4">
+                {/* Upload Form */}
+                <form
+                  onSubmit={handleUploadDoc}
+                  className="rounded-xl border border-cyan-200 bg-cyan-50/40 p-3.5 space-y-3 text-xs"
+                >
+                  <div className="font-bold text-[#195c72] flex items-center gap-1.5">
+                    <Upload className="h-3.5 w-3.5" />
+                    อัปโหลดเอกสารใหม่ (รูปภาพ / PDF)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        หมวดเอกสาร
+                      </label>
+                      <select
+                        value={
+                          allowedCats.includes(docCategory)
+                            ? docCategory
+                            : allowedCats[0]
+                        }
+                        onChange={(e) =>
+                          setDocCategory(e.target.value as DriverDocCategory)
+                        }
+                        className={inputCls}
+                      >
+                        {allowedCats.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        หมายเหตุ (เช่น หมดอายุ 2570)
+                      </label>
+                      <input
+                        type="text"
+                        value={docNote}
+                        onChange={(e) => setDocNote(e.target.value)}
+                        placeholder="ระบุรายละเอียดเพิ่มเติม (ไม่บังคับ)"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const reader = new FileReader();
+                        reader.onload = () =>
+                          setDocFile({
+                            name: f.name,
+                            dataUrl: String(reader.result || ""),
+                          });
+                        reader.readAsDataURL(f);
+                      }}
+                      className="text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#195c72] file:text-white file:font-semibold"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!docFile}
+                      className="shrink-0 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs"
+                    >
+                      บันทึกไฟล์เข้าแฟ้ม
+                    </button>
+                  </div>
+                </form>
+
+                {/* Attached Documents List */}
+                {visibleDocs.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">
+                    ยังไม่มีไฟล์เอกสารในแฟ้มนี้ — เลือกหมวดด้านบนแล้วอัปโหลดไฟล์รูป/PDF ได้เลยครับ
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {visibleDocs.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-cyan-200 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900">
+                            {doc.category}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {doc.fileName}
+                            {doc.note ? ` • ${doc.note}` : ""}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={doc.fileDataUrl}
+                            download={doc.fileName}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] hover:bg-emerald-100"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            เปิด/โหลด
+                          </a>
+                          {canViewSensitiveHR && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDoc(doc.id)}
+                              className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                              title="ลบไฟล์"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
