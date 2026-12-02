@@ -53,6 +53,14 @@ export const CONTAINER_SIZE_OPTIONS = [
     isReefer: true,
   },
   {
+    code: "45'RH",
+    label: "45' RH",
+    abbrMeaning: "RH = Reefer High Cube (ตู้เย็นยาว 45')",
+    dimensions: "ยาว 13.72 × กว้าง 2.44 × สูง 2.90 ม. • -25°C ถึง +25°C",
+    desc: "ตู้เย็นยาวพิเศษ 45 ฟุต (ส่งออกผลไม้/สินค้าแช่เย็นปริมาณมาก)",
+    isReefer: true,
+  },
+  {
     code: "20'OT",
     label: "20' OT",
     abbrMeaning: "OT = Open Top (ตู้เปิดหลังคาผ้าใบ)",

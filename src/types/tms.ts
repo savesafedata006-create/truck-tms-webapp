@@ -857,11 +857,18 @@ export const TRIP_STAGES: TripStage[] = [
 ];
 
 export const CONTAINER_SIZES = [
-  "20 ฟุต",
-  "40 ฟุต",
-  "40' HC",
-  "40' Reefer",
-  "20' Reefer",
+  "20'GP (ตู้แห้ง 20 ฟุต)",
+  "40'GP (ตู้แห้ง 40 ฟุต)",
+  "40'HC (ตู้แห้งสูง 40 ฟุต)",
+  "45'HC (ตู้แห้งยาวพิเศษ 45 ฟุต)",
+  "20'RF (ตู้เย็น 20 ฟุต)",
+  "40'RH (ตู้เย็นสูง 40 ฟุต)",
+  "45'RH (ตู้เย็นยาวพิเศษ 45 ฟุต)",
+  "20'OT (เปิดหลังคา 20 ฟุต)",
+  "40'OT (เปิดหลังคา 40 ฟุต)",
+  "20'FR (Flat Rack 20 ฟุต)",
+  "40'FR (Flat Rack 40 ฟุต)",
+  "20'ISO Tank (ตู้แทงค์)",
 ];
 
 export const EXPENSE_TYPES: ExpenseType[] = [
