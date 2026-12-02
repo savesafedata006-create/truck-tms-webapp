@@ -373,7 +373,16 @@ export interface Booking {
   preCooling?: boolean; // ทำความเย็นล่วงหน้าก่อนบรรจุ (Pre-Cooling)
   needGenset?: boolean; // ต้องใช้ชุดปั่นไฟ Genset ระหว่างขนส่ง
   cargoWeightTon?: number; // น้ำหนักสินค้าโดยประมาณ (ตัน)
-  operationMode?: "วิ่งรอโหลดกลับเลย (Live Load)" | "วางหางทิ้งไว้ (Drop Trailer)" | "ทอยตู้เปล่า / สลับหัว";
+  operationMode?:
+    | "วิ่งรอโหลดกลับเลย (Live Load)"
+    | "วางหางทิ้งไว้ (Drop Trailer)"
+    | "สลับหาง / ชนหาง (Drop & Hook)"
+    | "ทอยตู้ / ชัทเทิล (Shuttle)"
+    | "แวะโหลดหลายจุด (Multi-Stop)"
+    | "วางตู้ลงพื้น (Sideloader / Crane)"
+    | "ลาก 2 ตู้ 20' พร้อมกัน (Twin-20)"
+    | "ตีตู้เวียน (Street Turn)"
+    | "ทอยตู้เปล่า / สลับหัว"; // legacy alias
   factoryRequirements?: string; // เงื่อนไขพิเศษหน้าโรงงาน (ชุดเซฟตี้/แจ้งทะเบียนล่วงหน้า)
   containerSize?: string; // ขนาดและประเภทตู้ เช่น 20'GP, 40'HC, 40'RH
   cargoCategory?: string; // หมวดสินค้า (General / Frozen / Chilled / DG / OOG)
@@ -462,6 +471,17 @@ export interface SalesLineItem {
   unitPrice: number;
 }
 
+export interface OceanFreightItem {
+  goods: string; // ชื่อสินค้า เช่น ทุเรียนสด
+  pol: string; // Port of Loading เช่น Laem Chabang
+  pod: string; // Port of Delivery เช่น Nansha / Shekou
+  sizeCont: string; // เช่น 40'RH
+  etd: string; // วันที่เรือออก
+  qty: number; // จำนวนตู้
+  rateUsd: number; // อัตรา USD / ตู้
+  remark?: string;
+}
+
 export interface SalesLead {
   id: string;
   quoteNo: string; // เช่น QT-202612-001
@@ -477,7 +497,8 @@ export interface SalesLead {
   containerSpec?: string; // เช่น 40' Reefer (-18°C)
   monthlyVolume?: number; // จำนวนตู้/เดือน
   quotedRate: number; // ราคาเสนอต่อตู้รวม (บาท)
-  lineItems?: SalesLineItem[]; // รายการย่อยหลายบรรทัดในใบเสนอราคา / Invoice
+  oceanFreightItems?: OceanFreightItem[]; // หมวด 1: Ocean Freight (USD)
+  lineItems?: SalesLineItem[]; // หมวด 2: Thailand Local Charge (THB)
   validUntil?: string; // วันหมดอายุใบเสนอราคา YYYY-MM-DD
   estimatedCost?: number; // ต้นทุนประมาณการต่อตู้ (บาท)
   nextFollowUpDate?: string; // วันนัดโทร/ทัก LINE ติดตาม

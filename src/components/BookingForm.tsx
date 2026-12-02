@@ -64,10 +64,8 @@ export function BookingForm({ existing }: BookingFormProps) {
     preCooling: existing?.preCooling ?? false,
     needGenset: existing?.needGenset ?? false,
     cargoWeightTon: existing?.cargoWeightTon ?? 0,
-    operationMode: (existing?.operationMode || "วิ่งรอโหลดกลับเลย (Live Load)") as
-      | "วิ่งรอโหลดกลับเลย (Live Load)"
-      | "วางหางทิ้งไว้ (Drop Trailer)"
-      | "ทอยตู้เปล่า / สลับหัว",
+    operationMode: (existing?.operationMode ||
+      "วิ่งรอโหลดกลับเลย (Live Load)") as NonNullable<Booking["operationMode"]>,
     factoryRequirements: existing?.factoryRequirements || "",
     cargo: existing?.cargo || "",
     shipper: existing?.shipper || "",
@@ -745,14 +743,56 @@ export function BookingForm({ existing }: BookingFormProps) {
                 onChange={(e) =>
                   setForm((p) => ({
                     ...p,
-                    operationMode: e.target.value as typeof p.operationMode,
+                    operationMode: e.target.value as NonNullable<
+                      Booking["operationMode"]
+                    >,
                   }))
                 }
               >
-                <option value="วิ่งรอโหลดกลับเลย (Live Load)">วิ่งรอโหลดกลับเลย (Live Load)</option>
-                <option value="วางหางทิ้งไว้ (Drop Trailer)">วางหางทิ้งไว้ (Drop Trailer)</option>
-                <option value="ทอยตู้เปล่า / สลับหัว">ทอยตู้เปล่า / สลับหัว</option>
+                <option value="วิ่งรอโหลดกลับเลย (Live Load)">
+                  1. วิ่งรอโหลดกลับเลย (Live Load)
+                </option>
+                <option value="วางหางทิ้งไว้ (Drop Trailer)">
+                  2. วางหางทิ้งไว้ (Drop Trailer)
+                </option>
+                <option value="สลับหาง / ชนหาง (Drop & Hook)">
+                  3. สลับหาง / ชนหาง (Drop &amp; Hook)
+                </option>
+                <option value="ทอยตู้ / ชัทเทิล (Shuttle)">
+                  4. ทอยตู้ / ชัทเทิล (Shuttle)
+                </option>
+                <option value="แวะโหลดหลายจุด (Multi-Stop)">
+                  5. แวะโหลดหลายจุด (Multi-Stop)
+                </option>
+                <option value="วางตู้ลงพื้น (Sideloader / Crane)">
+                  6. วางตู้ลงพื้น (Sideloader / Crane)
+                </option>
+                <option value="ลาก 2 ตู้ 20' พร้อมกัน (Twin-20)">
+                  7. ลาก 2 ตู้ 20&apos; พร้อมกัน (Twin-20)
+                </option>
+                <option value="ตีตู้เวียน (Street Turn)">
+                  8. ตีตู้เวียน (Street Turn — ขาเข้าต่อขาออก)
+                </option>
               </select>
+              <div className="text-[11px] mt-1 font-medium text-emerald-800/90">
+                {form.operationMode === "วิ่งรอโหลดกลับเลย (Live Load)" &&
+                  "ℹ️ ฟรีรอโหลดปกติ 2–4 ชม. — เกินเวลาคิดค่ารอคอย (Waiting Charge)"}
+                {form.operationMode === "วางหางทิ้งไว้ (Drop Trailer)" &&
+                  "⚠️ ปลดหาง+ตู้ไว้โรงงาน — จัดรถเช็กคิวหางพ่วง & บัญชีเช็กค่าวางหางค้างคืน"}
+                {form.operationMode === "สลับหาง / ชนหาง (Drop & Hook)" &&
+                  "✅ วางตู้ใหม่แล้วลากหางเก่าออกในเที่ยวเดียว — คุ้มน้ำมันและรอบหัวลากที่สุด"}
+                {(form.operationMode === "ทอยตู้ / ชัทเทิล (Shuttle)" ||
+                  form.operationMode === "ทอยตู้เปล่า / สลับหัว") &&
+                  "🔄 วิ่งรอบสั้น ท่าเรือ ↔ ลานพักตู้ — คิดค่าเที่ยวแบบรอบสั้น/เหมา"}
+                {form.operationMode === "แวะโหลดหลายจุด (Multi-Stop)" &&
+                  "⚠️ แวะมากกว่า 1 โรงงาน — แจ้งบัญชีบวกค่าแวะจุดเพิ่ม (Extra Stop Fee)"}
+                {form.operationMode === "วางตู้ลงพื้น (Sideloader / Crane)" &&
+                  "🏗️ จัดรถต้องส่งรถเครนข้าง (Sideloader) หรือเช็กว่าโรงงานมีเครนยก"}
+                {form.operationMode === "ลาก 2 ตู้ 20' พร้อมกัน (Twin-20)" &&
+                  "⚖️ หาง 40' วาง 20' คู่ — เช็กน้ำหนักรวมรถ+ตู้+สินค้า ไม่เกิน 50.5 ตัน"}
+                {form.operationMode === "ตีตู้เวียน (Street Turn)" &&
+                  "♻️ ขาเข้าลงของเสร็จแล้วใช้ตู้ใบเดิมโหลดขาออกต่อเลย (ประหยัดเที่ยวเข้า-ออกลาน)"}
+              </div>
             </div>
             <div>
               <label className={labelCls}>ข้อกำหนดพิเศษหน้าโรงงาน</label>
