@@ -199,6 +199,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       roles: ["admin", "sales", "fleet_fuel"],
       items: [
         {
+          href: "/sales?tab=dashboard",
+          label: "แดชบอร์ดภาพรวม & สถานะงาน",
+          icon: <BarChart3 className="h-4 w-4" />,
+          active: false,
+          roles: ["admin", "sales"],
+        },
+        {
           href: "/sales",
           label: "งานขาย & ใบเสนอราคา",
           icon: <Briefcase className="h-4 w-4" />,

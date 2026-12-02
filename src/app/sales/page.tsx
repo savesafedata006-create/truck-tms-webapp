@@ -23,6 +23,9 @@ import {
   History,
   Calendar,
   FileText,
+  LayoutDashboard,
+  Truck,
+  Clock,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
@@ -135,7 +138,11 @@ export default function SalesPipelinePage() {
     "NEWEST"
   );
   const [historyCompany, setHistoryCompany] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"PIPELINE" | "DOCUMENTS">("PIPELINE");
+  const [activeTab, setActiveTab] = useState<
+    "DASHBOARD" | "PIPELINE" | "DOCUMENTS"
+  >("PIPELINE");
+  const [dashJobSearch, setDashJobSearch] = useState("");
+  const [dashBillingFilter, setDashBillingFilter] = useState("ALL");
   const [docSearch, setDocSearch] = useState("");
   const [docTypeFilter, setDocTypeFilter] = useState<
     "ALL" | "QT_IV" | "INVOICE_BN" | "JOB_DOC"
@@ -170,6 +177,7 @@ export default function SalesPipelinePage() {
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam === "documents") setActiveTab("DOCUMENTS");
+      else if (tabParam === "dashboard") setActiveTab("DASHBOARD");
     }
   }, []);
 
@@ -487,6 +495,80 @@ export default function SalesPipelinePage() {
     sortBy,
   ]);
 
+  const dashboardStats = useMemo(() => {
+    const stageCounts = SALES_STAGES.map((st) => {
+      const list = leads.filter((l) => l.stage === st);
+      const val = list.reduce(
+        (s, l) => s + Number(l.quotedRate || 0) * Number(l.monthlyVolume || 1),
+        0
+      );
+      return { stage: st, count: list.length, value: val };
+    });
+
+    const activeJobs = (state.jobs || []).filter((j) => !j.cancelled);
+    const allTrips = activeJobs.flatMap((j) => j.containers || []);
+    const tripStages = {
+      รอบรรจุ: allTrips.filter((t) => t.stage === "รอบรรจุ").length,
+      รับตู้แล้ว: allTrips.filter((t) => t.stage === "รับตู้แล้ว").length,
+      ถึงหน้างาน: allTrips.filter((t) => t.stage === "ถึงหน้างาน").length,
+      กำลังวิ่ง: allTrips.filter((t) => t.stage === "กำลังวิ่ง").length,
+      คืนตู้: allTrips.filter((t) => t.stage === "คืนตู้").length,
+    };
+
+    const waitingDocsCount = activeJobs.filter(
+      (j) => j.billingStatus === "รอเอกสารครบ"
+    ).length;
+
+    const q = dashJobSearch.trim().toLowerCase();
+    const visibleJobs = activeJobs
+      .filter((j) => {
+        if (
+          dashBillingFilter !== "ALL" &&
+          (j.billingStatus || "ยังไม่วางบิล") !== dashBillingFilter
+        ) {
+          return false;
+        }
+        if (q) {
+          const hay = [
+            j.id,
+            j.customer,
+            j.refDocNo,
+            j.pickupYard,
+            j.returnYard,
+            j.billingNoteNo,
+            ...(j.containers || []).map((c) => `${c.number} ${c.stage}`),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) =>
+        (b.plannedPickup || b.id).localeCompare(a.plannedPickup || a.id)
+      );
+
+    const winRate =
+      leads.length > 0
+        ? Math.round(
+            (leads.filter((l) => l.stage === "ปิดดีลได้งาน").length /
+              leads.length) *
+              100
+          )
+        : 0;
+
+    return {
+      stageCounts,
+      tripStages,
+      totalTrips: allTrips.length,
+      activeJobsCount: activeJobs.length,
+      waitingDocsCount,
+      visibleJobs,
+      winRate,
+    };
+  }, [leads, state.jobs, dashJobSearch, dashBillingFilter]);
+
   const stats = useMemo(() => {
     const active = leads.filter(
       (l) => l.stage !== "ปิดดีลได้งาน" && l.stage !== "ไม่ผ่าน"
@@ -643,8 +725,20 @@ export default function SalesPipelinePage() {
           </button>
         </div>
 
-        {/* Mode Switcher: Pipeline vs Invoice & Document History */}
+        {/* Mode Switcher: Dashboard vs Pipeline vs Invoice & Document History */}
         <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("DASHBOARD")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === "DASHBOARD"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <LayoutDashboard className="h-4 w-4" />
+            แดชบอร์ดภาพรวม & สถานะงาน
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("PIPELINE")}
@@ -670,6 +764,253 @@ export default function SalesPipelinePage() {
             ค้นหาอินวอย & ประวัติเอกสาร ({unifiedDocuments.length})
           </button>
         </div>
+
+        {/* Sales Overview & Live Job Status Dashboard (Customer-Facing Safe View) */}
+        {activeTab === "DASHBOARD" && (
+          <div className="space-y-4">
+            {/* Top Summary Row */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div className="text-xs font-semibold text-slate-500">
+                  อัตราปิดดีล (Win Rate)
+                </div>
+                <div className="text-2xl font-extrabold text-emerald-700 mt-1">
+                  {dashboardStats.winRate}%
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  ปิดดีลได้ {stats.wonCount} / {stats.total} ดีล
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div className="text-xs font-semibold text-slate-500">
+                  ใบงานลูกค้าที่กำลังวิ่งอยู่
+                </div>
+                <div className="text-2xl font-extrabold text-[#195c72] mt-1">
+                  {dashboardStats.activeJobsCount} ใบงาน
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  รวมทั้งหมด {dashboardStats.totalTrips} ตู้คอนเทนเนอร์
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-amber-200 bg-amber-50/40 p-4 shadow-sm">
+                <div className="text-xs font-semibold text-amber-800">
+                  งานรอเอกสารครบ (ช่วยตามลูกค้า)
+                </div>
+                <div className="text-2xl font-extrabold text-amber-700 mt-1">
+                  {dashboardStats.waitingDocsCount} ใบงาน
+                </div>
+                <div className="text-[11px] text-amber-700/80">
+                  ช่วยตาม POD / EIR เพื่อวางบิลไวขึ้น
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-sm">
+                <div className="text-xs font-semibold text-rose-800">
+                  นัดติดตามลูกค้าวันนี้
+                </div>
+                <div className="text-2xl font-extrabold text-rose-700 mt-1">
+                  {stats.dueToday} ราย
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyDueToday(true);
+                    setActiveTab("PIPELINE");
+                  }}
+                  className="text-[11px] font-bold text-rose-700 hover:underline mt-0.5"
+                >
+                  กดดูรายชื่อที่ต้องตามวันนี้ →
+                </button>
+              </div>
+            </div>
+
+            {/* 2-Column Visual Breakdown: Sales Funnel + Live Container Status */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Sales Pipeline Stage Breakdown */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <TrendingUp className="h-4 w-4 text-[#195c72]" />
+                  สถานะงานขายแยกตามขั้นตอน (Sales Funnel)
+                </h2>
+                <div className="space-y-2.5">
+                  {dashboardStats.stageCounts.map((s) => {
+                    const pct =
+                      leads.length > 0
+                        ? Math.round((s.count / leads.length) * 100)
+                        : 0;
+                    return (
+                      <div key={s.stage} className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-slate-700">
+                            {s.stage}
+                          </span>
+                          <span className="text-slate-600">
+                            <strong>{s.count} ดีล</strong> • ฿
+                            {formatMoney(s.value)} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              s.stage === "ปิดดีลได้งาน"
+                                ? "bg-emerald-500"
+                                : s.stage === "ไม่ผ่าน"
+                                ? "bg-rose-400"
+                                : "bg-[#195c72]"
+                            }`}
+                            style={{ width: `${Math.max(pct, s.count > 0 ? 6 : 0)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Live Container Operation Status (for answering customer calls) */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <Truck className="h-4 w-4 text-[#195c72]" />
+                  สถานะตู้คอนเทนเนอร์หน้างานแบบเรียลไทม์ (ไว้ตอบลูกค้า)
+                </h2>
+                <div className="grid grid-cols-5 gap-2 text-center">
+                  {(
+                    [
+                      ["รอบรรจุ", dashboardStats.tripStages["รอบรรจุ"], "bg-slate-100 text-slate-800 border-slate-200"],
+                      ["รับตู้แล้ว", dashboardStats.tripStages["รับตู้แล้ว"], "bg-cyan-50 text-cyan-800 border-cyan-200"],
+                      ["ถึงหน้างาน", dashboardStats.tripStages["ถึงหน้างาน"], "bg-amber-50 text-amber-800 border-amber-200"],
+                      ["กำลังวิ่ง", dashboardStats.tripStages["กำลังวิ่ง"], "bg-blue-50 text-blue-800 border-blue-200"],
+                      ["คืนตู้", dashboardStats.tripStages["คืนตู้"], "bg-emerald-50 text-emerald-800 border-emerald-200"],
+                    ] as const
+                  ).map(([label, cnt, cls]) => (
+                    <div
+                      key={label}
+                      className={`rounded-xl border p-2.5 ${cls}`}
+                    >
+                      <div className="text-lg font-extrabold">{cnt}</div>
+                      <div className="text-[10px] font-bold mt-0.5">{label}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  * แสดงเฉพาะสถานะการวิ่งงานและการวางบิลที่เกี่ยวข้องกับฝ่ายขาย (ซ่อนต้นทุนคนขับและกำไรภายในตามสิทธิ์ความปลอดภัย)
+                </p>
+              </div>
+            </div>
+
+            {/* Live Customer Bookings Status Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-[#195c72]" />
+                  ติดตามสถานะงานวิ่งจริงของลูกค้า ({dashboardStats.visibleJobs.length} ใบงาน)
+                </h2>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="relative">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={dashJobSearch}
+                      onChange={(e) => setDashJobSearch(e.target.value)}
+                      placeholder="ค้นหาบริษัท, เลข BK, เบอร์ตู้..."
+                      className="rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  <select
+                    aria-label="กรองตามสถานะวางบิล"
+                    value={dashBillingFilter}
+                    onChange={(e) => setDashBillingFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="ALL">สถานะบิล: ทั้งหมด</option>
+                    <option value="ยังไม่วางบิล">ยังไม่วางบิล</option>
+                    <option value="รอเอกสารครบ">รอเอกสารครบ</option>
+                    <option value="วางบิลแล้ว">วางบิลแล้ว</option>
+                    <option value="รับเงินแล้ว">รับเงินแล้ว</option>
+                  </select>
+                </div>
+              </div>
+
+              {dashboardStats.visibleJobs.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  ไม่พบใบงานที่ตรงกับเงื่อนไข
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  {dashboardStats.visibleJobs.map((jb) => (
+                    <div
+                      key={jb.id}
+                      className="p-3.5 flex items-start justify-between gap-3 flex-wrap hover:bg-slate-50 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-[#195c72]">
+                            {jb.id}
+                          </span>
+                          <span className="font-bold text-slate-900">
+                            {jb.customer}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                            {jb.jobType || "ขนส่ง"} • {jb.quantity} ตู้
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                              jb.billingStatus === "รับเงินแล้ว"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : jb.billingStatus === "วางบิลแล้ว"
+                                ? "bg-cyan-100 text-cyan-800"
+                                : jb.billingStatus === "รอเอกสารครบ"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {jb.billingStatus || "ยังไม่วางบิล"}
+                          </span>
+                        </div>
+                        <div className="text-slate-600">
+                          {jb.pickupYard || "—"} → {jb.returnYard || "—"}
+                          {jb.plannedPickup
+                            ? ` • วันวิ่ง ${formatThaiDate(jb.plannedPickup)}`
+                            : ""}
+                        </div>
+                        {(jb.containers || []).length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {jb.containers.map((c) => (
+                              <span
+                                key={c.id}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-semibold text-slate-700"
+                              >
+                                <span className="font-mono">
+                                  {c.number || "รอระบุตู้"}
+                                </span>
+                                <span className="text-[#195c72]">({c.stage})</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={`/bookings/${encodeURIComponent(jb.id)}`}
+                          className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold"
+                        >
+                          ดูใบงาน
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setHistoryCompany(jb.customer)}
+                          className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold"
+                        >
+                          ประวัติบริษัท
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Invoice & Document History Panel (Read-Only Lookup for Sales) */}
         {activeTab === "DOCUMENTS" && (
