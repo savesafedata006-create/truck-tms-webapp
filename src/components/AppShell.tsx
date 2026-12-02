@@ -396,7 +396,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {toast && (
           <div
             role="status"
-            className="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg border border-slate-700 whitespace-nowrap"
+            className="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg border border-slate-700 max-w-[calc(100vw-2rem)]"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
             <span>{toast}</span>
@@ -407,7 +407,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-100 text-slate-900">
+    <div className="min-h-screen flex bg-[var(--tms-bg-canvas)] text-slate-900">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
@@ -450,7 +450,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {visibleGroups.map((group) => {
             const isCollapsed = Boolean(collapsedGroups[group.title]);
             return (
@@ -458,7 +458,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.title)}
-                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300/85 hover:text-cyan-200 transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-400 hover:text-slate-200 transition-colors"
                 >
                   <span>{group.title}</span>
                   {isCollapsed ? (
@@ -473,14 +473,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                         item.active
-                          ? "bg-cyan-600 text-white shadow-sm"
-                          : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                          ? "bg-[#195c72] text-white font-semibold border-l-2 border-cyan-300"
+                          : "text-slate-300 font-medium hover:bg-white/5 hover:text-white"
                       }`}
                     >
                       {item.icon}
-                      <span>{item.label}</span>
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   ))}
               </div>

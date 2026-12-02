@@ -13,13 +13,13 @@
    3-Mode Circadian Eye-Care Engine: Light Crisp | Warm Paper | Night Shift
    ========================================================================== */
 :root {
-  --tms-bg-canvas: #f5f6f4;
+  --tms-bg-canvas: #f6f5f1;
   --tms-bg-surface: #ffffff;
-  --tms-bg-subtle: #f8f9f7;
-  --tms-bg-hover: #eff1ee;
-  --tms-border: #dfe3de;
-  --tms-border-strong: #c7cdc6;
-  --tms-text-primary: #14191f;
+  --tms-bg-subtle: #f8f7f4;
+  --tms-bg-hover: #efeee9;
+  --tms-border: #e3e2dc;
+  --tms-border-strong: #cccac2;
+  --tms-text-primary: #171a1f;
   --tms-text-secondary: #475569;
   --tms-text-muted: #64748b;
 
