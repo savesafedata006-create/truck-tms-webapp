@@ -385,14 +385,78 @@ export function BookingForm({ existing }: BookingFormProps) {
 
         {/* SMART CONDITIONAL: Reefer Specs (ONLY shown when Reefer is selected!) */}
         {isReefer && (
-          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
-            <div className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
-              <Snowflake className="h-4 w-4 text-sky-600" />
-              สเปกตู้เย็น (Reefer: Set Temp • Vent • Humidity)
+          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                <Snowflake className="h-4 w-4 text-sky-600" />
+                ตั้งค่าตู้เย็น (Reefer) — กดเลือกสูตรมาตรฐาน 1 คลิก หรือกรอกเองได้
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(
+                  [
+                    {
+                      label: "🧊 แช่แข็ง (-18°C)",
+                      temp: "-18",
+                      vent: "0",
+                      unit: "%" as const,
+                      hum: "",
+                      pre: false,
+                      gen: true,
+                    },
+                    {
+                      label: "🍈 ทุเรียนส่งออก (+13.5°C)",
+                      temp: "+13.5",
+                      vent: "25",
+                      unit: "CMH" as const,
+                      hum: "65",
+                      pre: true,
+                      gen: true,
+                    },
+                    {
+                      label: "🥬 ผัก/ผลไม้สด (+2°C)",
+                      temp: "+2",
+                      vent: "25",
+                      unit: "%" as const,
+                      hum: "85",
+                      pre: true,
+                      gen: true,
+                    },
+                    {
+                      label: "🧪 แช่เย็นทั่วไป (+15°C)",
+                      temp: "+15",
+                      vent: "0",
+                      unit: "%" as const,
+                      hum: "",
+                      pre: true,
+                      gen: true,
+                    },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setForm((p) => ({
+                        ...p,
+                        temperature: preset.temp,
+                        ventilationValue: preset.vent,
+                        ventilationUnit: preset.unit,
+                        humidityPct: preset.hum,
+                        preCooling: preset.pre,
+                        needGenset: preset.gen,
+                      }))
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-300 text-[11px] font-bold text-sky-900 transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className={labelCls}>Set Temp (°C)</label>
+                <label className={labelCls}>อุณหภูมิตู้ (Set Temp °C)</label>
                 <input
                   type="text"
                   className={inputCls}
@@ -400,29 +464,32 @@ export function BookingForm({ existing }: BookingFormProps) {
                   onChange={(e) =>
                     setForm((p) => ({ ...p, temperature: e.target.value }))
                   }
-                  placeholder="-18, +2"
+                  placeholder="-18 หรือ +13.5"
                 />
+                <div className="text-[10px] text-sky-800/80 mt-0.5">
+                  แช่แข็งใส่ติดลบ (-) • แช่เย็นใส่บวก (+)
+                </div>
               </div>
               <div>
                 <label className={labelCls}>
                   <span className="inline-flex items-center gap-1">
                     <Wind className="h-3.5 w-3.5 text-sky-600" />
-                    Vent
+                    ช่องระบายอากาศ (Vent)
                   </span>
                 </label>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <input
                     type="text"
-                    className={inputCls}
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none"
                     value={form.ventilationValue}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, ventilationValue: e.target.value }))
                     }
-                    placeholder="0, 25"
+                    placeholder="0 = ปิด"
                   />
                   <select
                     aria-label="หน่วย Vent"
-                    className="rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold"
+                    className="shrink-0 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold text-slate-800"
                     value={form.ventilationUnit}
                     onChange={(e) =>
                       setForm((p) => ({
@@ -435,9 +502,12 @@ export function BookingForm({ existing }: BookingFormProps) {
                     <option value="CMH">CMH</option>
                   </select>
                 </div>
+                <div className="text-[10px] text-sky-800/80 mt-0.5">
+                  แช่แข็ง = 0 (ปิด) • ผลไม้ = 15–30
+                </div>
               </div>
               <div>
-                <label className={labelCls}>Humidity (%)</label>
+                <label className={labelCls}>ความชื้น Humidity (%) — ไม่บังคับ</label>
                 <input
                   type="text"
                   className={inputCls}
@@ -445,11 +515,14 @@ export function BookingForm({ existing }: BookingFormProps) {
                   onChange={(e) =>
                     setForm((p) => ({ ...p, humidityPct: e.target.value }))
                   }
-                  placeholder="65%"
+                  placeholder="เว้นว่างได้ (ผลไม้ 65–85)"
                 />
+                <div className="text-[10px] text-sky-800/80 mt-0.5">
+                  กรอกเฉพาะสินค้าที่สายเรือระบุคุมชื้น
+                </div>
               </div>
-              <div className="flex flex-col justify-end gap-1.5 pb-1">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-900 cursor-pointer">
+              <div className="flex flex-col justify-center gap-1.5 rounded-lg bg-white/80 border border-sky-200 px-3 py-2">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-sky-900 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.preCooling}
@@ -458,9 +531,9 @@ export function BookingForm({ existing }: BookingFormProps) {
                     }
                     className="h-4 w-4 rounded border-sky-400"
                   />
-                  Pre-Cooling
+                  ทำเย็นล่วงหน้า (Pre-Cool)
                 </label>
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-900 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-sky-900 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.needGenset}
