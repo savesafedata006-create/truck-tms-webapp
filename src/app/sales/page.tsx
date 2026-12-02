@@ -998,15 +998,15 @@ function SalesPipelineInner() {
           </button>
         </div>
 
-        {/* Mode Switcher: Dashboard vs Pipeline vs Invoice & Document History */}
-        <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-2">
+        {/* Mode Switcher: Clean Underline Tabs (Uncluttered Navigation) */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-slate-200">
           <button
             type="button"
             onClick={() => selectTab("DASHBOARD")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === "DASHBOARD"
-                ? "bg-[#195c72] text-white shadow-sm"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                ? "border-[#0f5e78] text-[#0f5e78]"
+                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
             }`}
           >
             <LayoutDashboard className="h-4 w-4" />
@@ -1015,10 +1015,10 @@ function SalesPipelineInner() {
           <button
             type="button"
             onClick={() => selectTab("PIPELINE")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === "PIPELINE"
-                ? "bg-[#195c72] text-white shadow-sm"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                ? "border-[#0f5e78] text-[#0f5e78]"
+                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
             }`}
           >
             <Briefcase className="h-4 w-4" />
@@ -1027,10 +1027,10 @@ function SalesPipelineInner() {
           <button
             type="button"
             onClick={() => selectTab("DOCUMENTS")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === "DOCUMENTS"
-                ? "bg-[#195c72] text-white shadow-sm"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                ? "border-[#0f5e78] text-[#0f5e78]"
+                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
             }`}
           >
             <FileText className="h-4 w-4" />
@@ -1039,10 +1039,10 @@ function SalesPipelineInner() {
           <button
             type="button"
             onClick={() => selectTab("TEAM")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === "TEAM"
-                ? "bg-[#195c72] text-white shadow-sm"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                ? "border-[#0f5e78] text-[#0f5e78]"
+                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
             }`}
           >
             <Users className="h-4 w-4" />
@@ -1707,7 +1707,7 @@ function SalesPipelineInner() {
                               setPreviewDocMode("QT");
                               setQuotePreview(doc.lead!);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#195c72] text-white font-semibold"
+                            className="px-2.5 py-1 rounded-lg bg-cyan-50 text-[#0f5e78] border border-cyan-200 hover:bg-cyan-100 font-semibold"
                           >
                             เปิด QT
                           </button>
@@ -1717,7 +1717,7 @@ function SalesPipelineInner() {
                               setPreviewDocMode("IV");
                               setQuotePreview(doc.lead!);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold"
                           >
                             เปิด IV
                           </button>
@@ -2563,16 +2563,16 @@ function SalesPipelineInner() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 items-center">
             {/* Instant Search */}
-            <div className="md:col-span-5 relative">
+            <div className="sm:col-span-2 xl:col-span-5 relative">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาชื่อบริษัท, เลข QT, รหัสลูกค้า, ผู้ติดต่อ, เบอร์โทร, เส้นทาง, ประวัติการคุย..."
-                className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+                className="w-full h-10 rounded-lg border border-slate-300 bg-white pl-9 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
               />
               {searchQuery && (
                 <button
@@ -2587,12 +2587,12 @@ function SalesPipelineInner() {
             </div>
 
             {/* Filter by Sales Owner */}
-            <div className="md:col-span-3">
+            <div className="sm:col-span-1 xl:col-span-3">
               <select
                 aria-label="กรองตามเซลล์ผู้ดูแล"
                 value={ownerFilter}
                 onChange={(e) => setOwnerFilter(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
+                className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30 focus:border-[#195c72]"
               >
                 <option value="ALL">เซลล์ผู้ดูแล: ทั้งหมด</option>
                 {ownerFilterOptions.map((o) => (

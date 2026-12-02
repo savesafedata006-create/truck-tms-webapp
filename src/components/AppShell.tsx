@@ -42,6 +42,8 @@ import {
   FileText,
   ChevronDown,
   ChevronRight,
+  Share2,
+  Clock,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -89,6 +91,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [mastersExpanded, setMastersExpanded] = useState(false);
   const [salesTab, setSalesTab] = useState<string>("pipeline");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareRole, setShareRole] = useState<DepartmentRole>("sales");
+  const [shareDays, setShareDays] = useState<number>(2);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [linkExpiresAt, setLinkExpiresAt] = useState<number | null>(null);
+  const [linkExpired, setLinkExpired] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -129,6 +137,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const roleParam = urlParams.get("role") as DepartmentRole | null;
     if (roleParam && roleParam in DEPARTMENT_ROLES) {
       setActiveRole(roleParam);
+    }
+    // Expiring Temporary Share Link Gate (?exp=<unix_ms>)
+    const expParam = urlParams.get("exp");
+    const storedExp = window.sessionStorage.getItem("tms-share-exp");
+    const effectiveExp = expParam ? Number(expParam) : storedExp ? Number(storedExp) : null;
+    if (effectiveExp && Number.isFinite(effectiveExp)) {
+      if (expParam) window.sessionStorage.setItem("tms-share-exp", String(effectiveExp));
+      setLinkExpiresAt(effectiveExp);
+      if (Date.now() > effectiveExp) {
+        setLinkExpired(true);
+      }
     }
     const savedTheme = window.localStorage.getItem("tms-theme") as
       | "light"
@@ -422,6 +441,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const masterKinds = Object.keys(MASTER_CATALOG) as MasterKind[];
   const isDriverApp = pathname.startsWith("/driver");
 
+  // Expiring Temporary Share Link Lock Screen
+  if (linkExpired) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-7 text-center shadow-lg space-y-3">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <Clock className="h-6 w-6" />
+          </div>
+          <h1 className="text-lg font-bold text-slate-900">
+            ลิงก์ทดสอบชั่วคราวนี้หมดอายุแล้ว
+          </h1>
+          <p className="text-sm text-slate-600">
+            ลิงก์สำหรับดูตัวอย่างระบบถูกตั้งเวลาไว้ชั่วคราวและครบกำหนดแล้ว
+            กรุณาขอลิงก์เวอร์ชันล่าสุดจากผู้ดูแลระบบครับ
+          </p>
+          {linkExpiresAt && (
+            <div className="text-xs text-slate-400">
+              หมดอายุเมื่อ:{" "}
+              {new Date(linkExpiresAt).toLocaleString("th-TH", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // Standalone Mobile Driver App Shell (no office sidebar or financial menus)
   if (isDriverApp) {
     return (
@@ -590,6 +638,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             หน้าล็อกอิน 8 แผนก
           </button>
 
+          {activeRole === "admin" && (
+            <button
+              type="button"
+              onClick={() => {
+                setShareCopied(false);
+                setShareOpen(true);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold border border-amber-400/25 transition-colors"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              สร้างลิงก์แชร์ชั่วคราว (1–7 วัน)
+            </button>
+          )}
+
           <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-900/60 text-xs">
             <span className="flex items-center gap-1.5 text-slate-300">
               {mode === "supabase" ? (
@@ -627,6 +689,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
+        {linkExpiresAt && !linkExpired && (
+          <div className="no-print bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-center text-[11px] font-semibold text-amber-900 flex items-center justify-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>
+              ลิงก์ทดสอบชั่วคราว • ใช้งานได้ถึง{" "}
+              {new Date(linkExpiresAt).toLocaleString("th-TH", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </span>
+          </div>
+        )}
         <header className="no-print sticky top-0 z-20 min-h-[56px] py-2 bg-white border-b border-slate-200 px-3 sm:px-5 md:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
@@ -934,6 +1008,107 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Command Palette (Ctrl+K) & Portal Login Modal */}
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
       <PortalLoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+
+      {/* Temporary Expiring Share Link Generator Modal */}
+      {shareOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+            <div className="flex items-center justify-between px-5 py-4 bg-[#195c72] text-white">
+              <div className="flex items-center gap-2">
+                <Share2 className="h-4 w-4" />
+                <span className="text-sm font-bold">
+                  สร้างลิงก์แชร์ชั่วคราว (กำหนดวันหมดอายุได้)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareOpen(false)}
+                className="p-1 rounded hover:bg-white/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  บทบาทที่ให้ผู้รับเปิดดู
+                </label>
+                <select
+                  value={shareRole}
+                  onChange={(e) => setShareRole(e.target.value as DepartmentRole)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="sales">ฝ่ายขาย (Sales) — เปิดหน้า /sales</option>
+                  <option value="dispatch">ฝ่ายจัดรถ (Dispatch) — เปิดหน้า /dispatch</option>
+                  <option value="accounting">ฝ่ายบัญชี (Accounting) — เปิดหน้า /accounting</option>
+                  <option value="hr">ฝ่ายบุคคล (HR) — เปิดหน้า /my-portal</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  ระยะเวลาที่ลิงก์ใช้งานได้
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[1, 2, 3, 7].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        setShareDays(d);
+                        setShareCopied(false);
+                      }}
+                      className={`py-2 rounded-lg font-bold border ${
+                        shareDays === d
+                          ? "bg-[#195c72] text-white border-[#195c72]"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {d} วัน
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {(() => {
+                const origin =
+                  typeof window !== "undefined" ? window.location.origin : "";
+                const targetPath =
+                  shareRole === "sales"
+                    ? "/sales"
+                    : shareRole === "dispatch"
+                    ? "/dispatch"
+                    : shareRole === "accounting"
+                    ? "/accounting"
+                    : "/my-portal";
+                const expMs = Date.now() + shareDays * 24 * 60 * 60 * 1000;
+                const url = `${origin}${targetPath}?role=${shareRole}&exp=${expMs}`;
+                return (
+                  <div className="space-y-2 pt-1">
+                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] break-all text-slate-700">
+                      {url}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          setShareCopied(true);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white font-bold"
+                    >
+                      {shareCopied
+                        ? "✓ คัดลอกลิงก์ชั่วคราวแล้ว ส่งเข้า LINE ได้เลย!"
+                        : `คัดลอกลิงก์ (ใช้ได้ ${shareDays} วัน)`}
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (

@@ -267,18 +267,18 @@ export default function FleetHistoryPage() {
         </p>
       </div>
 
-      {/* Mode Switch Tabs */}
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* Mode Switch Underline Tabs */}
+      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-slate-200">
         <button
           type="button"
           onClick={() => {
             setMode("tractor");
             setSelectedValue("");
           }}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
+          className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
             mode === "tractor"
-              ? "bg-[#195c72] text-white border-[#195c72] shadow-sm"
-              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              ? "border-[#0f5e78] text-[#0f5e78]"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
           <Truck className="h-4 w-4" />
@@ -290,10 +290,10 @@ export default function FleetHistoryPage() {
             setMode("trailer");
             setSelectedValue("");
           }}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
+          className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
             mode === "trailer"
-              ? "bg-[#195c72] text-white border-[#195c72] shadow-sm"
-              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              ? "border-[#0f5e78] text-[#0f5e78]"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
           <Wrench className="h-4 w-4" />
@@ -305,10 +305,10 @@ export default function FleetHistoryPage() {
             setMode("driver");
             setSelectedValue("");
           }}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
+          className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
             mode === "driver"
-              ? "bg-[#195c72] text-white border-[#195c72] shadow-sm"
-              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              ? "border-[#0f5e78] text-[#0f5e78]"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
           <Users className="h-4 w-4" />

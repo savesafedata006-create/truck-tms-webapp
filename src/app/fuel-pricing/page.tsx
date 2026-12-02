@@ -495,9 +495,9 @@ export default function FuelAndPricingPage() {
         <button
           type="button"
           onClick={handleSendToSales}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm"
+          className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm"
         >
-          <ArrowRightCircle className="h-4 w-4" />
+          <ArrowRightCircle className="h-4 w-4 shrink-0" />
           ส่งราคาไปสร้างใบเสนอราคา
         </button>
       </div>
@@ -788,7 +788,7 @@ export default function FuelAndPricingPage() {
         </div>
 
         {/* RIGHT: Live Results for Driver, Accounting & Sales */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
           {/* Box A: Driver Fuel Quota */}
           <div className="bg-[#102336] text-white rounded-2xl p-5 shadow-md space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">

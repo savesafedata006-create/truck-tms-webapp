@@ -269,9 +269,9 @@ export default function DriverPayrollPage() {
           <button
             type="button"
             onClick={exportPayrollCSV}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm"
+            className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0" />
             Export Excel โอนเงิน (.csv)
           </button>
         </div>
@@ -283,7 +283,7 @@ export default function DriverPayrollPage() {
               <span>จำนวน พขร. ในงวด</span>
               <Users className="h-4 w-4 text-cyan-700" />
             </div>
-            <div className="text-2xl font-bold text-slate-900 mt-1">
+            <div className="text-2xl font-bold text-slate-900 mt-1 tms-kpi-value">
               {rows.length}{" "}
               <span className="text-xs font-normal text-slate-500">คน</span>
             </div>
@@ -293,7 +293,7 @@ export default function DriverPayrollPage() {
               <span>รวมค่าเที่ยว & เบี้ยเลี้ยงทั้งหมด</span>
               <Wallet className="h-4 w-4 text-amber-600" />
             </div>
-            <div className="text-xl font-bold text-amber-700 mt-1">
+            <div className="text-xl font-bold text-amber-700 mt-1 tms-kpi-value">
               ฿{formatMoney(grandTotals.trip)}
             </div>
           </div>
@@ -302,7 +302,7 @@ export default function DriverPayrollPage() {
               <span>ยอดโอนสุทธิรวมทั้งบริษัท</span>
               <CreditCard className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="text-xl font-bold text-emerald-700 mt-1">
+            <div className="text-xl font-bold text-emerald-700 mt-1 tms-kpi-value">
               ฿{formatMoney(grandTotals.net)}
             </div>
           </div>

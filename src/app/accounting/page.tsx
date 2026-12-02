@@ -354,8 +354,8 @@ export default function AccountingVaultPage() {
 
       {/* Master-Detail Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT: Job Selector List */}
-        <div className="lg:col-span-4 space-y-3">
+        {/* LEFT: Job Selector List (Sticky on Desktop) */}
+        <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
           <div className="relative">
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
