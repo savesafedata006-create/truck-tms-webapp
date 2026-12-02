@@ -337,6 +337,10 @@ export interface Booking {
   ventilationUnit?: "%" | "CMH"; // หน่วยช่องระบายอากาศสายเรือ (% หรือ CMH)
   humidityPct?: string; // ความชื้นสัมพัทธ์ (%) สำหรับผักผลไม้
   preCooling?: boolean; // ทำความเย็นล่วงหน้าก่อนบรรจุ (Pre-Cooling)
+  needGenset?: boolean; // ต้องใช้ชุดปั่นไฟ Genset ระหว่างขนส่ง
+  cargoWeightTon?: number; // น้ำหนักสินค้าโดยประมาณ (ตัน)
+  operationMode?: "วิ่งรอโหลดกลับเลย (Live Load)" | "วางหางทิ้งไว้ (Drop Trailer)" | "ทอยตู้เปล่า / สลับหัว";
+  factoryRequirements?: string; // เงื่อนไขพิเศษหน้าโรงงาน (ชุดเซฟตี้/แจ้งทะเบียนล่วงหน้า)
   containerSize?: string; // ขนาดและประเภทตู้ เช่น 20'GP, 40'HC, 40'RH
   cargoCategory?: string; // หมวดสินค้า (General / Frozen / Chilled / DG / OOG)
   dgUnClass?: string; // เลข UN / IMO Class (กรณีวัตถุอันตราย DG)
@@ -783,9 +787,9 @@ export const DEPARTMENT_ROLES: Record<
     defaultPath: "/",
   },
   sales: {
-    label: "ฝ่ายขาย & การตลาด B2B",
-    shortLabel: "ฝ่ายขาย (Sales)",
-    description: "Pipeline ลูกค้า, ใบเสนอราคา A4, คำนวณตั้งราคาขาย",
+    label: "ฝ่ายขาย & CS (ประสานงานลูกค้า / เปิดงาน)",
+    shortLabel: "ฝ่ายขาย & CS",
+    description: "ใบเสนอราคา, คำนวณน้ำมัน, เปิดบุ๊กกิ้ง/แจ้งขอรถ, ติดตามสถานะ & ส่งทะเบียนรถให้ลูกค้า",
     defaultPath: "/sales",
   },
   dispatch: {

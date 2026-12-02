@@ -323,7 +323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }>;
   }> = [
     {
-      title: "ฝ่ายขาย & ลูกค้า (ใช้ประจำ)",
+      title: "ฝ่ายขาย + CS & ลูกค้า (ใช้ประจำ)",
       roles: ["admin", "sales", "fleet_fuel"],
       items: [
         {
@@ -339,6 +339,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <Briefcase className="h-4 w-4" />,
           active: pathname === "/sales" && salesTab === "pipeline",
           roles: ["admin", "sales"],
+        },
+        {
+          href: "/bookings/new",
+          label: "เปิดบุ๊กกิ้ง / แจ้งขอรถ (Sales + CS)",
+          icon: <PlusCircle className="h-4 w-4" />,
+          active: pathname === "/bookings/new",
+          roles: ["admin", "sales"],
+        },
+        {
+          href: "/print",
+          label: "ใบแจ้งขอรถใส่ทะเบียน / Jobwork",
+          icon: <Printer className="h-4 w-4" />,
+          active: pathname === "/print",
+          roles: ["sales"],
         },
         {
           href: "/sales?tab=documents",
@@ -365,14 +379,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       title: "ผู้บริหาร & ภาพรวม",
-      roles: ["admin", "dispatch", "accounting"],
+      roles: ["admin", "dispatch", "accounting", "sales"],
       items: [
         {
           href: "/",
           label: "ติดตามงานขนส่ง (ภาพรวม)",
           icon: <ClipboardList className="h-4 w-4" />,
           active: pathname === "/" || pathname.startsWith("/bookings/BK-"),
-          roles: ["admin", "dispatch", "accounting"],
+          roles: ["admin", "dispatch", "accounting", "sales"],
         },
         {
           href: "/reports",
@@ -388,15 +402,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       roles: ["admin", "dispatch", "fleet_fuel", "hr"],
       items: [
         {
-          href: "/bookings/new",
-          label: "ลงบุ๊กกิ้งใหม่",
-          icon: <PlusCircle className="h-4 w-4" />,
-          active: pathname === "/bookings/new",
-          roles: ["admin", "dispatch"],
-        },
-        {
           href: "/dispatch",
-          label: "ตารางจ๊อบงาน & จัดคิว",
+          label: "ตารางจ๊อบงาน & จัดคิวรถ",
           icon: <Sparkles className="h-4 w-4" />,
           active: pathname === "/dispatch",
           roles: ["admin", "dispatch"],
@@ -414,6 +421,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <History className="h-4 w-4" />,
           active: pathname === "/history",
           roles: ["admin", "dispatch", "fleet_fuel", "hr"],
+        },
+        {
+          href: "/bookings/new",
+          label: "ลงบุ๊กกิ้งด่วน (งานแทรก)",
+          icon: <PlusCircle className="h-4 w-4" />,
+          active: pathname === "/bookings/new",
+          roles: ["dispatch"],
         },
       ],
     },
@@ -494,6 +508,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     "/",
     "/bookings/new",
     "/dispatch",
+    "/print",
     "/driver",
     "/accounting",
     "/payroll",
@@ -998,13 +1013,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            {(activeRole === "admin" || activeRole === "dispatch") && (
+            {(activeRole === "admin" || activeRole === "sales" || activeRole === "dispatch") && (
               <Link
                 href="/bookings/new"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg bg-[#0f5e78] hover:bg-[#0c4d63] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
               >
                 <PlusCircle className="h-4 w-4 shrink-0" />
-                <span className="hidden lg:inline">ลงบุ๊กกิ้งใหม่</span>
+                <span className="hidden lg:inline">
+                  {activeRole === "dispatch" ? "บุ๊กกิ้งด่วน" : "เปิดบุ๊กกิ้งใหม่"}
+                </span>
                 <span className="lg:hidden">เพิ่มงาน</span>
               </Link>
             )}

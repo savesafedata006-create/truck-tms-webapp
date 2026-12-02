@@ -59,6 +59,7 @@ export default function DispatchSchedulePage() {
   const [chosenTrailer, setChosenTrailer] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [smartMatchEnabled, setSmartMatchEnabled] = useState(true);
+  const [compactMode, setCompactMode] = useState(true);
   const [swapTarget, setSwapTarget] = useState<{
     booking: Booking;
     trip: ContainerTrip;
@@ -458,13 +459,25 @@ export default function DispatchSchedulePage() {
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setCompactMode((v) => !v)}
+            className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
+              compactMode
+                ? "bg-slate-900 text-white border-slate-900"
+                : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
+            }`}
+            title="สลับความกระชับของตารางจัดคิว"
+          >
+            {compactMode ? "โหมดตารางกระชับ" : "โหมดปกติ"}
+          </button>
         </div>
       </div>
 
       {/* Main Job Schedule Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
+          <table className={`w-full text-left ${compactMode ? "text-xs [&_td]:!py-2 [&_th]:!py-2" : "text-sm"}`}>
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
               <tr>
                 <th className="px-4 py-3">บุ๊กกิ้ง / กำหนดเวลา</th>

@@ -3,7 +3,16 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save, Box, Snowflake, Wind } from "lucide-react";
+import {
+  ArrowLeft,
+  Save,
+  Box,
+  Snowflake,
+  Wind,
+  Copy,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { ContainerCargoPickerModal } from "./ContainerCargoPickerModal";
 import { JOB_TYPES, type Booking, type JobType } from "@/types/tms";
@@ -14,9 +23,17 @@ interface BookingFormProps {
 
 export function BookingForm({ existing }: BookingFormProps) {
   const router = useRouter();
-  const { state, saveBooking } = useTMS();
+  const { state, activeRole, saveBooking, showToast } = useTMS();
 
   const [showPicker, setShowPicker] = useState(false);
+  const [showMoreDetails, setShowMoreDetails] = useState(
+    Boolean(existing?.ship || existing?.voyage || existing?.shipper)
+  );
+
+  const canSeePrice =
+    activeRole === "admin" ||
+    activeRole === "sales" ||
+    activeRole === "accounting";
 
   const [form, setForm] = useState({
     jobType: (existing?.jobType || "Export") as JobType,
@@ -38,6 +55,13 @@ export function BookingForm({ existing }: BookingFormProps) {
     ventilationUnit: (existing?.ventilationUnit || "%") as "%" | "CMH",
     humidityPct: existing?.humidityPct || "",
     preCooling: existing?.preCooling ?? false,
+    needGenset: existing?.needGenset ?? false,
+    cargoWeightTon: existing?.cargoWeightTon ?? 0,
+    operationMode: (existing?.operationMode || "วิ่งรอโหลดกลับเลย (Live Load)") as
+      | "วิ่งรอโหลดกลับเลย (Live Load)"
+      | "วางหางทิ้งไว้ (Drop Trailer)"
+      | "ทอยตู้เปล่า / สลับหัว",
+    factoryRequirements: existing?.factoryRequirements || "",
     cargo: existing?.cargo || "",
     shipper: existing?.shipper || "",
     receiptName: existing?.receiptName || "",
@@ -49,37 +73,56 @@ export function BookingForm({ existing }: BookingFormProps) {
 
   const minQty = Math.max(existing?.containers.length || 0, 1);
 
-  const handleCustomerPick = (id: string) => {
-    const found = state.masters.customers.find((c) => c.id === id);
-    if (!found) {
-      setForm((prev) => ({ ...prev, customerRef: "" }));
-      return;
-    }
+  // Smart Conditional: Only show Reefer specs when container or cargo is actually Reefer!
+  const isReefer =
+    /rf|rh|reefer|เย็น|แช่แข็ง|ผลไม้/i.test(
+      `${form.containerSize} ${form.cargoCategory}`
+    ) || Boolean(form.temperature);
+
+  const handleCustomerChange = (val: string) => {
+    const found = state.masters.customers.find(
+      (c) => c.name.trim().toLowerCase() === val.trim().toLowerCase()
+    );
     setForm((prev) => ({
       ...prev,
-      customerRef: found.id,
-      customer: found.name,
-      receiptName: found.receiptName || prev.receiptName,
-      receiptAddress: found.receiptAddress || prev.receiptAddress,
+      customer: val,
+      customerRef: found ? found.id : "",
+      receiptName: found?.receiptName || prev.receiptName,
+      receiptAddress: found?.receiptAddress || prev.receiptAddress,
     }));
   };
 
-  const handlePickupPick = (id: string) => {
-    const found = state.masters.pickup.find((p) => p.id === id);
+  const handleDuplicateFrom = (bookingId: string) => {
+    const src = state.jobs.find((j) => j.id === bookingId);
+    if (!src) return;
     setForm((prev) => ({
       ...prev,
-      pickupYardRef: id,
-      pickupYard: found ? found.name : prev.pickupYard,
+      jobType: src.jobType || "Export",
+      customerRef: src.customerRef || "",
+      customer: src.customer || "",
+      quantity: src.quantity || 1,
+      pickupYardRef: src.pickupYardRef || "",
+      pickupYard: src.pickupYard || "",
+      returnYardRef: src.returnYardRef || "",
+      returnYard: src.returnYard || "",
+      containerSize: src.containerSize || "40'HC",
+      cargoCategory: src.cargoCategory || "สินค้าทั่วไป (General)",
+      dgUnClass: src.dgUnClass || "",
+      temperature: src.temperature || "",
+      ventilationValue: src.ventilationValue || "",
+      ventilationUnit: src.ventilationUnit || "%",
+      humidityPct: src.humidityPct || "",
+      preCooling: src.preCooling ?? false,
+      cargo: src.cargo || "",
+      shipper: src.shipper || "",
+      receiptName: src.receiptName || "",
+      receiptAddress: src.receiptAddress || "",
+      freightRate: src.freightRate ?? 0,
+      refDocNo: "",
+      plannedPickup: "",
+      cutoffDate: "",
     }));
-  };
-
-  const handleReturnPick = (id: string) => {
-    const found = state.masters.returns.find((r) => r.id === id);
-    setForm((prev) => ({
-      ...prev,
-      returnYardRef: id,
-      returnYard: found ? found.name : prev.returnYard,
-    }));
+    showToast(`ก๊อปข้อมูลจาก ${src.id} (${src.customer}) แล้ว — แก้แค่วันที่และเลข Booking ได้เลย ✓`);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -98,36 +141,73 @@ export function BookingForm({ existing }: BookingFormProps) {
   };
 
   const inputCls =
-    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20";
-  const labelCls = "block text-xs font-semibold text-slate-700 mb-1.5";
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20";
+  const labelCls = "block text-xs font-semibold text-slate-700 mb-1";
 
   return (
-    <div className="space-y-4">
-      <Link
-        href={existing ? `/bookings/${encodeURIComponent(existing.id)}` : "/"}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {existing ? `กลับหน้าบุ๊กกิ้ง ${existing.id}` : "กลับหน้าติดตามงาน"}
-      </Link>
+    <div className="space-y-4 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Link
+          href={
+            existing
+              ? `/bookings/${encodeURIComponent(existing.id)}`
+              : activeRole === "sales"
+              ? "/sales"
+              : "/dispatch"
+          }
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {existing
+            ? `กลับหน้าบุ๊กกิ้ง ${existing.id}`
+            : activeRole === "sales"
+            ? "กลับหน้าฝ่ายขาย + CS"
+            : "กลับตารางจัดคิวรถ"}
+        </Link>
+
+        {/* 1-Click Duplicate Booking for Repeat Contract Customers */}
+        {!existing && state.jobs.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Copy className="h-3.5 w-3.5 text-[#195c72]" />
+            <select
+              aria-label="ก๊อปข้อมูลจากงานเดิม 1 คลิก"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) handleDuplicateFrom(e.target.value);
+              }}
+              className="rounded-lg border border-cyan-300 bg-cyan-50 px-2.5 py-1.5 text-xs font-bold text-[#195c72]"
+            >
+              <option value="">ก๊อปจากงานเดิม (1 คลิก — ลูกค้าประจำ)</option>
+              {state.jobs.slice(0, 20).map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.id} • {j.customer} ({j.pickupYard || "—"} → {j.returnYard || "—"})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
 
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
-          {existing ? `แก้ไขบุ๊กกิ้ง ${existing.id}` : "ลงบุ๊กกิ้งใหม่"}
+          {existing ? `แก้ไขบุ๊กกิ้ง ${existing.id}` : "เปิดบุ๊กกิ้งงานขนส่ง (โหมดไว 6 ช่อง)"}
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          เลือกจากข้อมูลหลักเพื่อให้ระบบเติมชื่อ ลานรับ-คืน และข้อมูลออกใบเสร็จให้อัตโนมัติ
+        <p className="text-xs text-slate-500 mt-0.5">
+          {activeRole === "sales"
+            ? "ฝ่ายขาย + CS เปิดบุ๊กกิ้งแล้วส่งเข้าคิวให้ฝ่ายจัดรถจ่ายหัวลาก–พขร. ต่อทันที"
+            : "กรอกเฉพาะ 6 ข้อมูลหลักที่จำเป็น ส่วนรายละเอียดเรือ/ใบเสร็จพับเก็บไว้ด้านล่างไม่ให้ลายตา"}
         </p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-6"
+        className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-5"
       >
-        {/* Section 1: Customer & Booking Info */}
+        {/* 6 CORE FIELDS (Clean, Zero Clutter!) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* 1. Job Type */}
           <div>
-            <label className={labelCls}>ประเภทงานขนส่ง</label>
+            <label className={labelCls}>1. ประเภทงานขนส่ง</label>
             <select
               className={inputCls}
               value={form.jobType}
@@ -142,8 +222,11 @@ export function BookingForm({ existing }: BookingFormProps) {
               ))}
             </select>
           </div>
+
+          {/* 2. Ref Doc / Booking No */}
           <div>
             <label className={labelCls}>
+              2.{" "}
               {form.jobType === "Import"
                 ? "เลขที่ใบ D/O (Delivery Order)"
                 : "เลขที่ Booking สายเรือ / อ้างอิง"}
@@ -160,36 +243,29 @@ export function BookingForm({ existing }: BookingFormProps) {
             />
           </div>
 
-          <div>
-            <label className={labelCls}>เลือกลูกค้าจากข้อมูลหลัก</label>
-            <select
-              className={inputCls}
-              value={form.customerRef}
-              onChange={(e) => handleCustomerPick(e.target.value)}
-            >
-              <option value="">-- เลือกจากข้อมูลหลัก --</option>
-              {state.masters.customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>ชื่อลูกค้าผู้ว่าจ้าง *</label>
+          {/* 3. Customer (Single Smart Combo Input) */}
+          <div className="md:col-span-2">
+            <label className={labelCls}>
+              3. ลูกค้าผู้ว่าจ้าง * (พิมพ์หรือเลือกจากทะเบียน — เติมใบเสร็จให้อัตโนมัติ)
+            </label>
             <input
+              list="booking-customers-list"
               required
               className={inputCls}
               value={form.customer}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, customer: e.target.value }))
-              }
-              placeholder="ระบุชื่อบริษัทลูกค้า"
+              onChange={(e) => handleCustomerChange(e.target.value)}
+              placeholder="พิมพ์ชื่อบริษัทลูกค้า หรือคลิกเลือกจากทะเบียน..."
             />
+            <datalist id="booking-customers-list">
+              {state.masters.customers.map((c) => (
+                <option key={c.id} value={c.name} />
+              ))}
+            </datalist>
           </div>
 
+          {/* 4. Quantity + Container Size & Cargo */}
           <div>
-            <label className={labelCls}>จำนวนตู้ *</label>
+            <label className={labelCls}>4. จำนวนตู้ (แตกแถวอัตโนมัติ) *</label>
             <input
               type="number"
               required
@@ -203,7 +279,28 @@ export function BookingForm({ existing }: BookingFormProps) {
             />
           </div>
           <div>
-            <label className={labelCls}>วันที่นัดรับตู้</label>
+            <label className={labelCls}>ขนาดตู้ &amp; ประเภทสินค้า</label>
+            <div className="flex gap-2">
+              <input
+                className={inputCls}
+                value={`${form.containerSize}${form.cargo ? ` • ${form.cargo}` : ""}`}
+                readOnly
+                onClick={() => setShowPicker(true)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPicker(true)}
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold"
+              >
+                <Box className="h-3.5 w-3.5" />
+                เลือกตู้
+              </button>
+            </div>
+          </div>
+
+          {/* 5. Planned Pickup & Cut-off */}
+          <div>
+            <label className={labelCls}>5. วันที่นัดรับตู้</label>
             <input
               type="date"
               className={inputCls}
@@ -213,11 +310,11 @@ export function BookingForm({ existing }: BookingFormProps) {
               }
             />
           </div>
-          <div className="md:col-span-2">
+          <div>
             <label className={labelCls}>
               {form.jobType === "Import"
-                ? "วันครบกำหนด Free Time คืนตู้ (แจ้งเตือนกันค่าปรับ Detention)"
-                : "วันครบกำหนด Cut-off / Closing Time ท่าเรือ"}
+                ? "วันครบกำหนด Free Time คืนตู้"
+                : "วันครบกำหนด Cut-off ท่าเรือ"}
             </label>
             <input
               type="date"
@@ -229,24 +326,11 @@ export function BookingForm({ existing }: BookingFormProps) {
             />
           </div>
 
+          {/* 6. Route: Pickup Yard -> Return Yard (Single Smart Combo Inputs) */}
           <div>
-            <label className={labelCls}>เลือกลานรับตู้ (ข้อมูลหลัก)</label>
-            <select
-              className={inputCls}
-              value={form.pickupYardRef}
-              onChange={(e) => handlePickupPick(e.target.value)}
-            >
-              <option value="">-- เลือกลานรับตู้ --</option>
-              {state.masters.pickup.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>ลานรับตู้</label>
+            <label className={labelCls}>6. ลานรับตู้</label>
             <input
+              list="booking-pickup-list"
               className={inputCls}
               value={form.pickupYard}
               onChange={(e) =>
@@ -254,26 +338,16 @@ export function BookingForm({ existing }: BookingFormProps) {
               }
               placeholder="เช่น ลานลาดกระบัง (ICD)"
             />
-          </div>
-
-          <div>
-            <label className={labelCls}>เลือกลานคืนตู้ (ข้อมูลหลัก)</label>
-            <select
-              className={inputCls}
-              value={form.returnYardRef}
-              onChange={(e) => handleReturnPick(e.target.value)}
-            >
-              <option value="">-- เลือกลานคืนตู้ --</option>
-              {state.masters.returns.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
+            <datalist id="booking-pickup-list">
+              {state.masters.pickup.map((p) => (
+                <option key={p.id} value={p.name} />
               ))}
-            </select>
+            </datalist>
           </div>
           <div>
-            <label className={labelCls}>ลานคืนตู้</label>
+            <label className={labelCls}>ลานคืนตู้ / ท่าเรือ</label>
             <input
+              list="booking-return-list"
               className={inputCls}
               value={form.returnYard}
               onChange={(e) =>
@@ -281,70 +355,44 @@ export function BookingForm({ existing }: BookingFormProps) {
               }
               placeholder="เช่น ท่าเรือแหลมฉบัง (LCB)"
             />
+            <datalist id="booking-return-list">
+              {state.masters.returns.map((r) => (
+                <option key={r.id} value={r.name} />
+              ))}
+            </datalist>
           </div>
 
-          {/* Container Size & Cargo Category Quick Popup Picker */}
-          <div className="md:col-span-2 rounded-xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-bold text-[#195c72] flex items-center gap-1.5">
-                  <Box className="h-4 w-4" />
-                  ขนาดตู้คอนเทนเนอร์ &amp; ประเภทสินค้า (คลิกเปิด Popup เลือกได้ทันที)
-                </div>
-                <div className="text-xs text-slate-600 mt-0.5">
-                  ที่เลือก:{" "}
-                  <strong className="text-slate-900">{form.containerSize}</strong> •{" "}
-                  <strong className="text-emerald-700">{form.cargoCategory}</strong>
-                  {form.dgUnClass && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[11px]">
-                      DG: {form.dgUnClass}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPicker(true)}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold shadow-sm"
-              >
-                <Box className="h-3.5 w-3.5" />
-                เปิด Popup เลือกขนาดตู้ / สินค้า
-              </button>
+          {/* Freight Rate (Visible ONLY to Sales+CS, Accounting, Admin — hidden from Dispatch!) */}
+          {canSeePrice && (
+            <div className="md:col-span-2">
+              <label className={labelCls}>
+                ค่าขนส่งมาตรฐานต่อตู้ (บาท — เห็นเฉพาะ ฝ่ายขาย+CS / บัญชี / ผู้บริหาร)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                className={inputCls}
+                value={form.freightRate}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, freightRate: Number(e.target.value) }))
+                }
+                placeholder="0.00"
+              />
             </div>
+          )}
+        </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls}>ชนิดสินค้า (รายละเอียดเพิ่มเติม)</label>
-                <input
-                  className={inputCls}
-                  value={form.cargo}
-                  onChange={(e) => setForm((p) => ({ ...p, cargo: e.target.value }))}
-                  placeholder="เช่น ทุเรียนส่งออก, อาหารแช่แข็ง, ชิ้นส่วนยานยนต์"
-                />
-              </div>
-              <div>
-                <label className={labelCls}>ขนาดตู้ที่เลือก</label>
-                <input
-                  className={inputCls}
-                  value={form.containerSize}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, containerSize: e.target.value }))
-                  }
-                  placeholder="เช่น 20'GP, 40'HC, 40'RH"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Sea-Freight Reefer Specs: Set Temp + Vent (%/CMH) + Humidity + Pre-Cooling */}
-          <div className="md:col-span-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
+        {/* SMART CONDITIONAL: Reefer Specs (ONLY shown when Reefer is selected!) */}
+        {isReefer && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
             <div className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
               <Snowflake className="h-4 w-4 text-sky-600" />
-              สเปกตู้เย็นสายงานเรือ (Reefer: Set Temp • Vent % / CMH • Humidity)
+              สเปกตู้เย็น (Reefer: Set Temp • Vent • Humidity)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className={labelCls}>Set Temp อุณหภูมิที่ตั้ง (°C)</label>
+                <label className={labelCls}>Set Temp (°C)</label>
                 <input
                   type="text"
                   className={inputCls}
@@ -352,17 +400,17 @@ export function BookingForm({ existing }: BookingFormProps) {
                   onChange={(e) =>
                     setForm((p) => ({ ...p, temperature: e.target.value }))
                   }
-                  placeholder="เช่น -18, +2, +13.5"
+                  placeholder="-18, +2"
                 />
               </div>
               <div>
-                <label className={labelCls} title="ช่องระบายอากาศตู้เย็นสายเรือ">
+                <label className={labelCls}>
                   <span className="inline-flex items-center gap-1">
                     <Wind className="h-3.5 w-3.5 text-sky-600" />
-                    ค่า Vent (ช่องระบายอากาศ)
+                    Vent
                   </span>
                 </label>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1">
                   <input
                     type="text"
                     className={inputCls}
@@ -370,11 +418,11 @@ export function BookingForm({ existing }: BookingFormProps) {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, ventilationValue: e.target.value }))
                     }
-                    placeholder="เช่น 0, 15, 25, 30"
+                    placeholder="0, 25"
                   />
                   <select
                     aria-label="หน่วย Vent"
-                    className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800"
+                    className="rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold"
                     value={form.ventilationUnit}
                     onChange={(e) =>
                       setForm((p) => ({
@@ -389,7 +437,7 @@ export function BookingForm({ existing }: BookingFormProps) {
                 </div>
               </div>
               <div>
-                <label className={labelCls}>ความชื้น Humidity (%)</label>
+                <label className={labelCls}>Humidity (%)</label>
                 <input
                   type="text"
                   className={inputCls}
@@ -397,10 +445,10 @@ export function BookingForm({ existing }: BookingFormProps) {
                   onChange={(e) =>
                     setForm((p) => ({ ...p, humidityPct: e.target.value }))
                   }
-                  placeholder="เช่น 65% (ผลไม้)"
+                  placeholder="65%"
                 />
               </div>
-              <div className="flex items-end pb-2">
+              <div className="flex flex-col justify-end gap-1.5 pb-1">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-900 cursor-pointer">
                   <input
                     type="checkbox"
@@ -408,90 +456,172 @@ export function BookingForm({ existing }: BookingFormProps) {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, preCooling: e.target.checked }))
                     }
-                    className="h-4 w-4 rounded border-sky-400 text-[#195c72]"
+                    className="h-4 w-4 rounded border-sky-400"
                   />
-                  ต้อง Pre-Cooling ก่อนบรรจุ
+                  Pre-Cooling
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.needGenset}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, needGenset: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-sky-400"
+                  />
+                  ต้องใช้ Genset ปั่นไฟ
                 </label>
               </div>
             </div>
           </div>
+        )}
 
-          <div>
-            <label className={labelCls}>ชื่อเรือ (Vessel)</label>
-            <input
-              className={inputCls}
-              value={form.ship}
-              onChange={(e) => setForm((p) => ({ ...p, ship: e.target.value }))}
-            />
+        {/* CS Truck Request Details (Sales & CS -> Dispatch) */}
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+          <div className="text-xs font-bold text-emerald-900">
+            🚛 ข้อมูลแจ้งขอรถส่งฝ่ายจัดรถ (Sales &amp; CS → Dispatch)
           </div>
-          <div>
-            <label className={labelCls}>วอยเรือ (Voyage)</label>
-            <input
-              className={inputCls}
-              value={form.voyage}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, voyage: e.target.value }))
-              }
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className={labelCls}>น้ำหนักสินค้าโดยประมาณ (ตัน)</label>
+              <input
+                type="number"
+                min={0}
+                step="0.1"
+                className={inputCls}
+                value={form.cargoWeightTon || ""}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, cargoWeightTon: Number(e.target.value) }))
+                }
+                placeholder="เช่น 22.5 (เช็กพิกัด 50.5 ตัน)"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>รูปแบบการวิ่ง / โหลดสินค้า</label>
+              <select
+                className={inputCls}
+                value={form.operationMode}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    operationMode: e.target.value as typeof p.operationMode,
+                  }))
+                }
+              >
+                <option value="วิ่งรอโหลดกลับเลย (Live Load)">วิ่งรอโหลดกลับเลย (Live Load)</option>
+                <option value="วางหางทิ้งไว้ (Drop Trailer)">วางหางทิ้งไว้ (Drop Trailer)</option>
+                <option value="ทอยตู้เปล่า / สลับหัว">ทอยตู้เปล่า / สลับหัว</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>ข้อกำหนดพิเศษหน้าโรงงาน</label>
+              <input
+                className={inputCls}
+                value={form.factoryRequirements}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, factoryRequirements: e.target.value }))
+                }
+                placeholder="เช่น ชุดเซฟตี้/รองเท้าหัวเหล็ก/แจ้งทะเบียนก่อน 1 วัน"
+              />
+            </div>
           </div>
+        </div>
 
-          <div>
-            <label className={labelCls}>ชื่อชิปเปอร์ (Shipper)</label>
-            <input
-              className={inputCls}
-              value={form.shipper}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, shipper: e.target.value }))
-              }
-            />
-          </div>
-          <div>
-            <label className={labelCls}>ค่าขนส่งมาตรฐานต่อตู้ (บาท — ไว้คำนวณกำไร)</label>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              className={inputCls}
-              value={form.freightRate}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, freightRate: Number(e.target.value) }))
-              }
-            />
-          </div>
+        {/* COLLAPSIBLE ACCORDION: Vessel, Voyage, Shipper, Receipt Details (Hidden by default!) */}
+        <div className="border-t border-slate-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setShowMoreDetails((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#195c72]"
+          >
+            {showMoreDetails ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+            รายละเอียดเพิ่มเติม (ชื่อเรือ / Voyage / ชิปเปอร์ / ข้อมูลออกใบเสร็จ — ไม่บังคับ)
+          </button>
 
-          <div className="md:col-span-2">
-            <label className={labelCls}>ชื่อออกใบเสร็จ</label>
-            <input
-              className={inputCls}
-              value={form.receiptName}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, receiptName: e.target.value }))
-              }
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className={labelCls}>ที่อยู่ออกใบเสร็จ</label>
-            <textarea
-              rows={2}
-              className={inputCls}
-              value={form.receiptAddress}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, receiptAddress: e.target.value }))
-              }
-            />
-          </div>
+          {showMoreDetails && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <label className={labelCls}>ชื่อเรือ (Vessel)</label>
+                <input
+                  className={inputCls}
+                  value={form.ship}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, ship: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>วอยเรือ (Voyage)</label>
+                <input
+                  className={inputCls}
+                  value={form.voyage}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, voyage: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ชื่อชิปเปอร์ (Shipper)</label>
+                <input
+                  className={inputCls}
+                  value={form.shipper}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, shipper: e.target.value }))
+                  }
+                />
+              </div>
+              {canSeePrice && (
+                <>
+                  <div className="md:col-span-3">
+                    <label className={labelCls}>ชื่อออกใบเสร็จ</label>
+                    <input
+                      className={inputCls}
+                      value={form.receiptName}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, receiptName: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className={labelCls}>ที่อยู่ออกใบเสร็จ</label>
+                    <textarea
+                      rows={2}
+                      className={inputCls}
+                      value={form.receiptAddress}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          receiptAddress: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
           <Link
-            href={existing ? `/bookings/${encodeURIComponent(existing.id)}` : "/"}
-            className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            href={
+              existing
+                ? `/bookings/${encodeURIComponent(existing.id)}`
+                : activeRole === "sales"
+                ? "/sales"
+                : "/dispatch"
+            }
+            className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ยกเลิก
           </Link>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
           >
             <Save className="h-4 w-4" />
             บันทึกบุ๊กกิ้ง
