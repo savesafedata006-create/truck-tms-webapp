@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truck TMS Pro — เอกสารนำเสนอระบบ & เช็กลิสต์ตรวจรับทุกหน้างาน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body {
+      font-family: 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+      background: #0f172a;
+      color: #0f172a;
+      line-height: 1.45;
+    }
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+      display: flex;
+      flex-direction: column;
+      margin: 0 auto;
+    }
+    @media screen {
+      .slide {
+        margin: 24px auto;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        border-radius: 6px;
+      }
+    }
+    /* Slide Header */
+    .hdr {
+      padding: 24px 44px 16px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      background: #f8fafc;
+    }
+    .hdr-kicker {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #195c72;
+      margin-bottom: 4px;
+    }
+    .hdr-title {
+      font-size: 25px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .hdr-route {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #195c72;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .body {
+      flex: 1;
+      padding: 22px 44px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ftr {
+      height: 38px;
+      padding: 0 44px;
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ftr strong { color: #e2e8f0; }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 15px 17px;
+    }
+    .card-soft {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 15px 17px;
+    }
+    .card-teal {
+      background: #ecfeff;
+      border: 1.5px solid #a5f3fc;
+      border-radius: 14px;
+      padding: 15px 17px;
+    }
+    .card-amber {
+      background: #fffbeb;
+      border: 1.5px solid #fde68a;
+      border-radius: 14px;
+      padding: 15px 17px;
+    }
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill-teal { background: #195c72; color: #fff; }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-rose { background: #ffe4e6; color: #9f1239; }
+    .pill-slate { background: #e2e8f0; color: #334155; }
+
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #334155; }
+    ul.clean li { position: relative; padding-left: 16px; }
+    ul.clean li::before {
+      content: "▪";
+      position: absolute;
+      left: 0;
+      color: #195c72;
+      font-weight: 800;
+    }
+
+    /* Audit Checklist Table */
+    table.tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.tbl th {
+      background: #195c72;
+      color: #ffffff;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 11px;
+      border: 1px solid #134758;
+    }
+    table.tbl td {
+      padding: 7.5px 11px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+      color: #1e293b;
+    }
+    table.tbl tr:nth-child(even) td { background: #f8fafc; }
+    .chk-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .box {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid #64748b;
+      border-radius: 3px;
+      margin-right: 3px;
+      vertical-align: -2px;
+      background: #fff;
+    }
+
+    /* Cover Slide */
+    .cover {
+      background: linear-gradient(135deg, #0b2533 0%, #195c72 58%, #0f172a 100%);
+      color: #ffffff;
+      padding: 56px 64px;
+      justify-content: space-between;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 16px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+    .cover h1 {
+      font-size: 50px;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-top: 20px;
+    }
+    .cover h2 {
+      font-size: 22px;
+      font-weight: 500;
+      color: #bae6fd;
+      margin-top: 12px;
+      max-width: 920px;
+    }
+    .cover-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 32px;
+    }
+    .cover-stat {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .cover-stat-num { font-size: 30px; font-weight: 800; color: #fbbf24; }
+    .cover-stat-lbl { font-size: 13px; color: #e2e8f0; margin-top: 4px; }
+
+    /* Step Flow */
+    .step-box {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 16px 14px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #195c72;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kpi-card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .kpi-val { font-size: 24px; font-weight: 800; color: #195c72; margin-top: 2px; }
+    .kpi-lbl { font-size: 11.5px; font-weight: 700; color: #64748b; }
+
+    .note-strip {
+      background: #fffbeb;
+      border: 1.5px dashed #f59e0b;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #78350f;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: COVER ==================== -->
+<section class="slide cover">
+  <div>
+    <span class="cover-badge">EXECUTIVE PROPOSAL &amp; DEPARTMENT FEATURE AUDIT DECK</span>
+    <h1>Truck TMS Pro</h1>
+    <h2>ระบบบริหารจัดการงานขนส่งรถหัวลากและตู้คอนเทนเนอร์ครบวงจร<br/>เชื่อมโยง ฝ่ายขาย • จัดรถ • ปฏิบัติการ • บัญชีไทย • HR • ผู้บริหาร ในระบบเดียว</h2>
+
+    <div class="cover-stats">
+      <div class="cover-stat">
+        <div class="cover-stat-num">19 หน้า</div>
+        <div class="cover-stat-lbl">ครอบคลุมทุกขั้นตอนตั้งแต่เสนอราคาถึงปิดงบบัญชี</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-num">8 แผนก</div>
+        <div class="cover-stat-lbl">แยกสิทธิ์เข้าถึงข้อมูลตามบทบาท (RBAC + PDPA)</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-num">เปิด-ปิดได้</div>
+        <div class="cover-stat-lbl">มีสวิตช์ซ่อน/แสดงเมนูตามขนาดธุรกิจ ไม่รกหน้าจอ</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-num">24 ชม.</div>
+        <div class="cover-stat-lbl">ใช้งานได้ทั้งคอมและมือถือ (Cloud-Ready Vercel + Supabase)</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid rgba(255,255,255,0.2); padding-top:20px;">
+    <div>
+      <div style="font-size:12px; color:#94a3b8;">ลิงก์ทดลองใช้งานจริง (Live Demo URL)</div>
+      <div style="font-size:18px; font-weight:800; color:#38bdf8; margin-top:2px;">https://truck-tms-webapp.vercel.app</div>
+    </div>
+    <div style="text-align:right; font-size:12px; color:#cbd5e1;">
+      <div><strong>วัตถุประสงค์เอกสาร:</strong> ใช้เปิดตรวจร่วมกับทุกแผนกเพื่อ ปรับ • ลด • เพิ่ม ฟีเจอร์ให้ตรงหน้างาน 100%</div>
+      <div style="margin-top:3px; color:#fde68a;">มีช่องเช็กลิสต์ [ ] ใช้จริง  [ ] ปรับแก้  [ ] ซ่อนไว้ ครบทุกหน้า</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: END-TO-END FLOW ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">01 • ภาพรวมสถาปัตยกรรมระบบ (END-TO-END WORKFLOW)</div>
+      <div class="hdr-title">เชื่อมงานขนส่งตู้คอนเทนเนอร์ตั้งแต่ "รับโจทย์ลูกค้า" จนถึง "รับเงิน &amp; ปิดงบ" ไม่ต้องคีย์ซ้ำ</div>
+    </div>
+    <span class="hdr-route">All 19 Routes • Single Source of Truth</span>
+  </div>
+  <div class="body">
+    <div class="grid-5" style="margin-top:4px;">
+      <div class="step-box" style="border-color:#0ea5e9;">
+        <div class="step-num">1</div>
+        <div style="font-weight:800; font-size:14px; color:#0f172a;">ฝ่ายขาย &amp; ตั้งราคา</div>
+        <div style="font-size:11px; color:#0284c7; font-weight:700;">/sales • /fuel-pricing</div>
+        <ul class="clean" style="font-size:11.5px; margin-top:4px;">
+          <li>คำนวณเรทน้ำมัน 77 จว.</li>
+          <li>ออก QT / IV 2 ภาษา</li>
+          <li>ก๊อปส่ง LINE 1 คลิก</li>
+          <li>ปิดดีลส่งเปิดบุ๊กกิ้งทันที</li>
+        </ul>
+      </div>
+      <div class="step-box" style="border-color:#14b8a6;">
+        <div class="step-num" style="background:#0d9488;">2</div>
+        <div style="font-weight:800; font-size:14px; color:#0f172a;">ฝ่ายจัดรถ &amp; ใบงาน</div>
+        <div style="font-size:11px; color:#0d9488; font-weight:700;">/bookings • /dispatch • /print</div>
+        <ul class="clean" style="font-size:11.5px; margin-top:4px;">
+          <li>แตกตู้หลายใบอัตโนมัติ</li>
+          <li>จัดหัวลาก/หาง/พขร./รถร่วม</li>
+          <li>แบ่งขาวิ่ง / สลับหัวฉุกเฉิน</li>
+          <li>พิมพ์ใบงานคนขับ A4</li>
+        </ul>
+      </div>
+      <div class="step-box" style="border-color:#f59e0b;">
+        <div class="step-num" style="background:#d97706;">3</div>
+        <div style="font-weight:800; font-size:14px; color:#0f172a;">ติดตามหน้างาน 5 ขั้น</div>
+        <div style="font-size:11px; color:#d97706; font-weight:700;">/ • /bookings/[id] • /history</div>
+        <ul class="clean" style="font-size:11.5px; margin-top:4px;">
+          <li>รอบรรจุ → รับตู้ → ถึงหน้างาน</li>
+          <li>กำลังวิ่ง → คืนตู้ (100%)</li>
+          <li>เก็บ e-POD / EIR / ซีล</li>
+          <li>ประวัติรถ &amp; ซ่อมบำรุง 360°</li>
+        </ul>
+      </div>
+      <div class="step-box" style="border-color:#10b981;">
+        <div class="step-num" style="background:#059669;">4</div>
+        <div style="font-weight:800; font-size:14px; color:#0f172a;">บัญชี ภาษี &amp; ค่าเที่ยว</div>
+        <div style="font-size:11px; color:#059669; font-weight:700;">/accounting • /ocr • /payroll</div>
+        <ul class="clean" style="font-size:11.5px; margin-top:4px;">
+          <li>วางบิลรวมหลายเที่ยว BL</li>
+          <li>แยก VAT 0%/7% + หัก 1%/3%</li>
+          <li>ตรวจบิล OCR กันอ่านมั่ว</li>
+          <li>จ่าย พขร. &amp; รถร่วม + 50 ทวิ</li>
+        </ul>
+      </div>
+      <div class="step-box" style="border-color:#6366f1;">
+        <div class="step-num" style="background:#4f46e5;">5</div>
+        <div style="font-weight:800; font-size:14px; color:#0f172a;">ผู้บริหาร &amp; HR</div>
+        <div style="font-size:11px; color:#4f46e5; font-weight:700;">/reports • /my-portal • /it</div>
+        <ul class="clean" style="font-size:11.5px; margin-top:4px;">
+          <li>กำไรรายเที่ยว &amp; รายคัน</li>
+          <li>อายุหนี้ AR Aging 30/60/90</li>
+          <li>ปฏิทินงาน ลา OT สลิป</li>
+          <li>เปิด-ปิดเมนูตามขนาดทีม</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-top:4px;">
+      <div class="card-teal">
+        <div class="card-title">ข้อได้เปรียบเหนือ Excel / LINE เดิม</div>
+        <ul class="clean">
+          <li><strong>คีย์ลูกค้าครั้งเดียว</strong> ใช้ต่อได้ทั้งฝ่ายขาย จัดรถ และบัญชี</li>
+          <li>เซลล์ตอบลูกค้าได้ใน 3 วิว่า <strong>ตู้ถึงขั้นไหนแล้ว</strong> โดยไม่เห็นต้นทุนบริษัท</li>
+          <li>ป้องกันการลืมวางบิล ลืมตามใบ 50 ทวิ และลืมเก็บค่าสำรองจ่ายท่าเรือ</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title">ออกแบบเฉพาะธุรกิจรถหัวลากไทย</div>
+        <ul class="clean">
+          <li>รองรับภาษีขนส่งไทยแท้: <strong>ยกเว้น VAT 0% / หัก ณ ที่จ่าย 1% (ท.ป.104/2544)</strong></li>
+          <li>แยกบิล <strong>สำรองจ่ายท่าเรือ (Gate/Lift/ชั่งตู้)</strong> ออกจากค่าขนส่งอัตโนมัติ</li>
+          <li>รองรับตู้เย็น Reefer (-18°C), VGM (SOLAS), และ Time Slot ท่าเรือ</li>
+        </ul>
+      </div>
+      <div class="card-amber">
+        <div class="card-title">ยืดหยุ่น ปรับ-ลด-เพิ่ม ได้ตามหน้างาน</div>
+        <ul class="clean">
+          <li>มีสวิตช์ <strong>เปิด/ปิดโมดูล</strong> ซ่อนฟีเจอร์ที่ยังไม่ใช้ไม่ให้พนักงานงง</li>
+          <li>มีปุ่ม <strong>จดฟีดแบ็กมุมล่างขวา</strong> ทุกหน้า ให้พนักงานกดแจ้งสิ่งที่ขาดได้ทันที</li>
+          <li>รองรับขยายจาก Local Mode → <strong>Cloud Supabase</strong> เรียลไทม์หลายเครื่อง</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — เอกสารนำเสนอและตรวจรับระบบทุกหน้างาน</span>
+    <span>หน้า 2 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 3: 8-ROLE RBAC & SECURITY ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">02 • ระบบสิทธิ์ 8 แผนก &amp; ความปลอดภัย (RBAC, PDPA &amp; SHARE LOCK)</div>
+      <div class="hdr-title">แยกสิทธิ์ชัดเจน 8 แผนก — พนักงานเห็นเฉพาะงานที่เกี่ยวข้อง ปิดกั้นต้นทุนและกำไรภายใน 100%</div>
+    </div>
+    <span class="hdr-route">Portal Login • ?role=&amp;lock=1&amp;exp=</span>
+  </div>
+  <div class="body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:18%;">บทบาท / แผนก</th>
+          <th style="width:12%;">รหัสพนักงาน</th>
+          <th style="width:36%;">เมนูและสิทธิ์ที่เข้าถึงได้</th>
+          <th style="width:20%;">ข้อมูลที่ถูกซ่อน (Security)</th>
+          <th style="width:14%;">ตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. ผู้บริหาร / Admin</strong></td>
+          <td><code>ADM-001</code></td>
+          <td>เข้าได้ทุกหน้า 100% + แดชบอร์ดกำไร + ปุ่มเปิด/ปิดเมนู + สร้างลิงก์แชร์ชั่วคราว</td>
+          <td>เห็นครบทั้งหมด</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>2. ฝ่ายขาย (Sales)</strong></td>
+          <td><code>SLS-001</code></td>
+          <td><code>/sales</code> (4 แท็บ), <code>/fuel-pricing</code>, <code>/my-portal</code>, <code>/requests</code>, ลูกค้า/ลาน/ท่าเรือ</td>
+          <td>ซ่อนต้นทุนคนขับ, กำไรสุทธิ, เงินเดือน, บัญชี</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>3. ฝ่ายจัดรถ (Dispatch)</strong></td>
+          <td><code>DSP-001</code></td>
+          <td><code>/</code>, <code>/bookings/new</code>, <code>/dispatch</code>, <code>/print</code>, <code>/history</code>, <code>/my-portal</code>, ฐานข้อมูลรถ/พขร.</td>
+          <td>ซ่อนแท็บกำไร, รายงานการเงิน, บัญชี</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>4. ฝ่ายบัญชี (Accounting)</strong></td>
+          <td><code>ACC-001</code></td>
+          <td><code>/</code>, <code>/accounting</code> (4 แท็บ), <code>/accounting/ocr</code>, <code>/payroll</code>, <code>/reports</code>, <code>/my-portal</code></td>
+          <td>ซ่อนการตั้งค่า IT / สิทธิ์ระบบ</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>5. ฝ่ายน้ำมัน &amp; รถ (Fleet)</strong></td>
+          <td><code>FLT-001</code></td>
+          <td><code>/fuel-pricing</code>, <code>/history</code> (360°), <code>/masters/vehicles</code> (ซ่อมบำรุง), <code>/my-portal</code></td>
+          <td>ซ่อนยอดขาย, บัญชี, เงินเดือน</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>6. ฝ่ายบุคคล (HR)</strong></td>
+          <td><code>HR-001</code></td>
+          <td><code>/masters/drivers</code> (Blacklist PDPA), <code>/payroll</code>, <code>/my-portal</code> (อนุมัติลา/OT)</td>
+          <td>ซ่อนราคาขาย, วางบิลลูกค้า</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>7. ฝ่ายไอที (IT)</strong></td>
+          <td><code>IT-001</code></td>
+          <td><code>/it</code> (จัดการผู้ใช้, รหัสพนักงาน, Backup/Restore JSON, Company Profile)</td>
+          <td>ซ่อนข้อมูลการเงิน/ลูกค้าเชิงลึก</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ปรับ</div></td>
+        </tr>
+        <tr>
+          <td><strong>8. พขร. (Driver PWA)</strong></td>
+          <td><code>DRV-001</code></td>
+          <td><code>/driver</code> (ซ่อนจากเมนูออฟฟิศ — เปิดใช้เมื่อพร้อมให้ พขร. กดอัปเดตสถานะ &amp; ถ่ายรูป POD)</td>
+          <td>เห็นเฉพาะเที่ยวของตัวเอง</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note-strip">
+      <div><strong>ฟีเจอร์ความปลอดภัยพิเศษ:</strong> (1) <strong>ลิงก์แชร์ชั่วคราว 1–7 วัน (`&amp;lock=1&amp;exp=`)</strong> ล็อกสิทธิ์เฉพาะแผนกและหมดอายุอัตโนมัติ (2) <strong>ป๊อปอัปแจ้งเตือนแยกแผนก</strong> ไม่รบกวนข้ามฝ่าย (3) <strong>เมนู Sidebar พับ/กางได้</strong> แยกงานใช้ประจำกับฐานข้อมูลกลาง</div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — ระบบสิทธิ์ 8 แผนก &amp; ความปลอดภัยข้อมูล</span>
+    <span>หน้า 3 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 4: EXECUTIVE & REPORTS ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">03 • ผู้บริหาร &amp; รายงานการเงิน (EXECUTIVE DASHBOARD &amp; REPORTS)</div>
+      <div class="hdr-title">มองเห็นรายได้ ต้นทุน กำไรรายคัน อายุหนี้ค้างรับ และแจ้งเตือนรถใกล้หมดอายุในหน้าเดียว</div>
+    </div>
+    <span class="hdr-route">/ • /reports</span>
+  </div>
+  <div class="body">
+    <div class="grid-4">
+      <div class="kpi-card">
+        <div class="kpi-lbl">Executive Red Alert</div>
+        <div class="kpi-val" style="color:#be123c;">เตือนรถ/พขร.</div>
+        <div style="font-size:11px; color:#475569; margin-top:4px;">แจ้งเตือน พ.ร.บ. / ภาษี / ตรวจสภาพ 6 เดือน ขนส่ง / ใบขับขี่ ท.3-ท.4 ใกล้หมดอายุ</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">Per-Trip &amp; Per-Truck P&amp;L</div>
+        <div class="kpi-val" style="color:#059669;">กำไรรายคัน</div>
+        <div style="font-size:11px; color:#475569; margin-top:4px;">คำนวณรายได้ หักค่าน้ำมัน ค่าเที่ยว ค่าจ้างรถร่วม แยกตามทะเบียนหัวลากแต่ละคัน</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">AR Aging (FlowAccount Style)</div>
+        <div class="kpi-val" style="color:#d97706;">30/60/90 วัน</div>
+        <div style="font-size:11px; color:#475569; margin-top:4px;">แยกกลุ่มลูกหนี้ค้างชำระ 0–30, 31–60, 61–90 และ &gt;90 วัน เพื่อเร่งเก็บเงิน</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">Excel Export + Security</div>
+        <div class="kpi-val">1-Click CSV</div>
+        <div style="font-size:11px; color:#475569; margin-top:4px;">ส่งออกไฟล์ Excel (.csv) ภาษาไทยไม่เพี้ยน พร้อมระบบป้องกัน Formula Injection</div>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:26%;">หัวข้อ / ฟังก์ชัน</th>
+          <th style="width:48%;">รายละเอียดการทำงานในระบบปัจจุบัน</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน (ติ๊กเลือก)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>หน้าติดตามงานขนส่ง (<code>/</code>)</strong></td>
+          <td>ดูรายการ Booking ทั้งหมด ค้นหาเลข BK / ลูกค้า / เบอร์ตู้ / กรองสถานะงาน + แถบแจ้งเตือนเอกสารรถหมดอายุ</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>สรุปรายได้-ต้นทุน-กำไร (<code>/reports</code>)</strong></td>
+          <td>ตารางสรุปรายเที่ยว (รายได้, ค่าน้ำมัน, ต้นทุนรวม, กำไรสุทธิ, ยอดสำรองจ่ายรอเบิกคืนลูกค้า)</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>รายงานอายุหนี้ลูกหนี้ AR Aging</strong></td>
+          <td>การ์ดสรุปยอดค้างรับ 4 ช่วงวัน + รายชื่อใบงานที่ยังไม่รับเงินเรียงจากค้างนานสุด (เปิด/ปิดได้)</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>กำไรขาดทุนรายคัน (Per-Truck P&amp;L)</strong></td>
+          <td>สรุปจำนวนเที่ยว รายได้ ต้นทุน และกำไรสุทธิแยกตามทะเบียนรถหัวลากและรถร่วม Subcontract</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note-strip">
+      <div><strong>จุดที่ปรับเพิ่มได้ตามต้องการ:</strong> เพิ่มกราฟเปรียบเทียบยอดขายรายเดือน / เพิ่มการหักค่าใช้จ่ายคงที่ออฟฟิศ (ค่าเช่าลาน, เงินเดือนออฟฟิศ) เพื่อออกงบกำไรขาดทุนสุทธิบริษัท</div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดผู้บริหารและรายงานการเงิน</span>
+    <span>หน้า 4 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 5: SALES & CRM ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">04 • ฝ่ายขาย &amp; CRM (SALES PIPELINE, DOCUMENTS &amp; TEAM HANDOVER)</div>
+      <div class="hdr-title">ครบจบ 4 แท็บสำหรับเซลล์และหัวหน้าทีม — ออก QT/IV 2 ภาษา เช็กสถานะจ๊อบ 5 ขั้น และโอนงานในทีมได้</div>
+    </div>
+    <span class="hdr-route">/sales (?tab=dashboard | documents | team)</span>
+  </div>
+  <div class="body">
+    <div class="grid-4">
+      <div class="card-teal">
+        <div class="card-title"><span class="pill pill-teal">แท็บ 1</span> แดชบอร์ด &amp; สถานะจ๊อบ</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>Win Rate % &amp; Sales Funnel</li>
+          <li><strong>แถบสถานะจ๊อบ 5 ขั้น (20–100%)</strong> ไว้ตอบลูกค้าว่าตู้ถึงไหน</li>
+          <li>กรองจ๊อบตามสถานะวิ่ง &amp; สถานะบิล</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title"><span class="pill pill-teal">แท็บ 2</span> งานขาย &amp; ใบเสนอราคา</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>พิมพ์ <strong>QT (Rev.1/2) &amp; Proforma IV</strong> 2 ภาษา + ลายเซ็น 5 จุด</li>
+          <li>ดึงลูกค้าเดิม + Rate Card 1 คลิก</li>
+          <li>ก๊อปส่ง LINE + บันทึกประวัติคุย</li>
+          <li>เพิ่มลูกค้าใหม่เข้าฐานข้อมูลกลางอัตโนมัติ</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title"><span class="pill pill-teal">แท็บ 3</span> ค้นหาอินวอย &amp; เอกสาร</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ค้นหาเลข QT / IV / BN / BK / POD / EIR ย้อนหลังตามช่วงวันที่</li>
+          <li>ดู <strong>ประวัติบริษัทย้อนหลัง</strong> ครบทั้งเรทเดิม งานวิ่งจริง และไฟล์แนบ</li>
+          <li>สิทธิ์ Read-Only ไม่กระทบยอดบัญชี</li>
+        </ul>
+      </div>
+      <div class="card-amber">
+        <div class="card-title"><span class="pill pill-amber">แท็บ 4</span> หัวหน้าเซลล์ &amp; โอนทีม</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>การ์ดภาระงานเซลล์รายคน + เตือนลูกค้าเงียบเกิน 14 วัน</li>
+          <li><strong>โอน/ส่งต่องาน</strong> (ถาวร/ลางาน + กติกาค่าคอมฯ + บันทึกประวัติ)</li>
+          <li><strong>กันชนลูกค้า</strong> เตือนเมื่อเสนอซ้ำเจ้าเดียวกัน</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:28%;">ฟังก์ชันย่อยในหน้าฝ่ายขาย</th>
+          <th style="width:46%;">รายละเอียด</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ฟอร์มใบเสนอราคา &amp; ประเภทงาน 7 แบบ</strong></td>
+          <td>รองรับ Export / Import / ย้ายตู้เปล่า / ในประเทศ / ข้ามแดน / วางหาง / เหมาคัน + แยกรายการย่อยหลายบรรทัด + ลายน้ำ CANCELLED</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ระบบค้นหา &amp; กรองย้อนหลัง</strong></td>
+          <td>ค้นหาชื่อบริษัท/QT/ผู้ติดต่อ/เบอร์/ประวัติคุย + กรองเซลล์/ประเภทงาน/ช่วงวันที่ (เดือนนี้/3 เดือน/ปีนี้) + ปุ่ม "ต้องตามวันนี้"</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>สรุปค่าคอมมิชชัน &amp; ส่งเบิกค่าใช้จ่าย</strong></td>
+          <td>แยกคอมฯ รอรับชำระ vs พร้อมจ่าย (เมื่อบัญชีติ๊กรับเงินแล้ว) + ฟอร์มเบิกค่าน้ำมัน/ทางด่วน/รับรองลูกค้า</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ปิดดีลส่งเปิดบุ๊กกิ้ง 1 คลิก</strong></td>
+          <td>โอนข้อมูลลูกค้า เส้นทาง ราคา สเปกตู้ ไปสร้าง Booking ให้ฝ่ายจัดรถทำงานต่อทันที พร้อมแสดงสถานะจ๊อบสดบนการ์ดขาย</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดฝ่ายขาย, ใบเสนอราคา &amp; หัวหน้าทีมขาย</span>
+    <span>หน้า 5 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 6: FUEL & PRICING ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">05 • คำนวณเรทน้ำมัน &amp; ตั้งราคาขาย (LIVE FUEL BOARD &amp; 3-IN-1 CALCULATOR)</div>
+      <div class="hdr-title">ดึงราคาน้ำมันไทยสด 6 ค่าย 77 จังหวัด + หักส่วนลด Fleet Card คำนวณต้นทุน-ราคาขายแม่นยำ</div>
+    </div>
+    <span class="hdr-route">/fuel-pricing • /api/fuel-prices</span>
+  </div>
+  <div class="body">
+    <div class="grid-2">
+      <div class="card-teal">
+        <div class="card-title">1. กระดานราคาน้ำมันไทยวันนี้ (ฟรี 0 บาท • Live API)</div>
+        <ul class="clean">
+          <li>แสดงครบ <strong>6 ค่ายใหญ่</strong> (ปตท. OR / บางจาก / PT / เชลล์ / คาลเท็กซ์ / ซัสโก้) และระบุชนิดน้ำมันชัดเจน (ดีเซล B7, พรีเมียม, แก๊สโซฮอล์ 95/91/E20/E85, เบนซิน)</li>
+          <li><strong>ตัวเลือกครบ 77 จังหวัดไทย:</strong> ปรับบวกส่วนต่างค่าขนส่ง/ภาษีท้องถิ่นอัตโนมัติ (+0.00 ถึง +0.75 บ./ลิตร)</li>
+          <li><strong>ส่วนลด Fleet Card:</strong> กรอกส่วนลดหน้าปั๊มประจำ (เช่น -0.30 บ./ลิตร) เห็นราคาสุทธิที่จ่ายจริง</li>
+          <li><strong>ปุ่มปักหมุด (📌) &amp; ซ่อนตัวอื่น:</strong> ปักหมุดเฉพาะน้ำมันที่ใช้ประจำ แล้วกดซ่อนตัวอื่นไม่ให้รกหน้าจอ</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title">2. เครื่องคำนวณต้นทุน &amp; ตั้งราคา 3-in-1</div>
+        <ul class="clean">
+          <li><strong>ดึงเรทน้ำมันจากทะเบียนรถหัวลากอัตโนมัติ:</strong> แยกเรทวิ่งตู้หนัก (กม./ลิตร) และวิ่งตู้เบา/รถเปล่า</li>
+          <li><strong>รองรับตู้เย็น (Reefer Genset):</strong> คำนวณค่าน้ำมันเครื่องปั่นไฟเพิ่มตามชั่วโมงเดินเครื่อง</li>
+          <li><strong>รวมต้นทุนครบทุกมิติ:</strong> น้ำมัน + ค่าเสื่อม/ซ่อมบำรุงต่อ กม. + ค่าทอยตู้/ค่าเที่ยว พขร. + ค่าทางด่วน</li>
+          <li><strong>ตาราง Fuel Surcharge Sensitivity:</strong> จำลองกำไรเมื่อราคาน้ำมันขึ้น-ลง (-2 / +2 / +4 / +6 บ./ลิตร) และกด <strong>ส่งไปสร้างใบเสนอราคา</strong> ได้ทันที</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:30%;">หัวข้อตรวจสอบหน้างาน</th>
+          <th style="width:44%;">คำถามสำหรับคุยปรับจูนกับฝ่ายขาย / จัดรถ / น้ำมัน</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>เรทน้ำมันมาตรฐานรถหัวลาก</strong></td>
+          <td>บริษัทใช้เรท กม./ลิตร ตู้หนัก–ตู้เบา เท่าไหร่? และมีโบนัสประหยัดน้ำมัน (บาท/ลิตร) ให้ พขร. หรือไม่?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ส่วนลด Fleet Card &amp; จังหวัดหลัก</strong></td>
+          <td>เติมปั๊มค่ายไหนเป็นหลัก และได้ส่วนลดกี่สตางค์/ลิตร? (สามารถตั้งเป็นค่าเริ่มต้นได้เลย)</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ตาราง Fuel Surcharge &amp; Margin เป้าหมาย</strong></td>
+          <td>ต้องการล็อก % กำไรขั้นต่ำสำหรับเซลล์ (เช่น ห้ามต่ำกว่า 20%) หรือซ่อนต้นทุนจากเซลล์บางระดับไหม?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดคำนวณเรทน้ำมันและตั้งราคาขาย</span>
+    <span>หน้า 6 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 7: DISPATCH & OPERATIONS ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">06 • ฝ่ายจัดรถ &amp; ปฏิบัติการ (BOOKINGS, DISPATCH, DRIVER WORKSHEET &amp; 360° FLEET)</div>
+      <div class="hdr-title">จัดการคิวรถหัวลาก-หางพ่วง-รถร่วมครบทุกสถานการณ์จริง พร้อมประวัติซ่อมบำรุง 360°</div>
+    </div>
+    <span class="hdr-route">/bookings/new • /dispatch • /print • /history</span>
+  </div>
+  <div class="body">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">การลงบุ๊กกิ้ง &amp; จัดคิวรถ (/bookings/new &amp; /dispatch)</div>
+        <ul class="clean">
+          <li><strong>แตกตู้คอนเทนเนอร์อัตโนมัติ:</strong> กรอกจำนวน 5 ตู้ ระบบสร้างแถว Trip ย่อย 5 เที่ยวทันที</li>
+          <li><strong>รองรับงานรถร่วม (Subcontract):</strong> ติ๊กสลับเป็นรถร่วม กรอกชื่อเจ้าของรถร่วม &amp; ค่าจ้าง (เชื่อมบัญชีหัก 1%)</li>
+          <li><strong>แบ่งขาวิ่ง (Multi-Leg) &amp; สลับหัวฉุกเฉิน:</strong> รองรับทอยตู้เปล่า / วิ่งยาว Linehaul / คนขับมือ 1+2 / สลับหัวรถเสียกลางทาง</li>
+          <li><strong>ยกเลิกงานแบบ Soft-Cancel:</strong> เก็บเหตุผล + ค่าเสียเที่ยว (Dry Run Fee) และกู้คืนใบงานได้</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">ใบงานหน้างาน &amp; ประวัติรถ 360° (/print &amp; /history)</div>
+        <ul class="clean">
+          <li><strong>ใบงานคนขับรถ A4 (/print):</strong> พิมพ์ใบสั่งงานระบุเบอร์ตู้ ซีล ลานรับ-คืน เวลา Cut-off, VGM (SOLAS), Port Time Slot และเงินทดรองจ่าย</li>
+          <li><strong>บันทึกหน้างานรายตู้ (/bookings/[id]/trips/[tripId]):</strong> อัปเดต 5 ขั้นสถานะ, เช็กลิสต์ก่อนออกรถ 5 จุด, จับเวลารอคิวหน้าท่า (Waiting Fee), แจ้งเหตุฉุกเฉิน, อัปโหลดรูป 4 ช่อง (สภาพตู้/ซีล/EIR/POD)</li>
+          <li><strong>ประวัติรถ &amp; หางพ่วง 360° (/history):</strong> ดูประวัติวิ่งงาน + ประวัติซ่อมบำรุงรายคัน + ค่าใช้จ่ายสะสม</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:28%;">เมนูฝ่ายจัดรถ &amp; ปฏิบัติการ</th>
+          <th style="width:46%;">ประเด็นคุยปรับให้ตรงหน้างานจริง</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ตารางจัดคิวรถ (<code>/dispatch</code>)</strong></td>
+          <td>ต้องการมุมมองจัดคิวแบบตารางรายวัน/รายคัน หรือให้ดึงส่งข้อความเข้ากลุ่ม LINE คนขับด้วยไหม?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ใบงานคนขับ A4 (<code>/print</code>)</strong></td>
+          <td>หัวกระดาษและช่องข้อมูลบนใบงานตรงกับแบบฟอร์มที่ พขร. ใช้ยื่นหน้าลาน/ท่าเรือตอนนี้หรือไม่?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>โหมดแบ่งขาวิ่ง &amp; สลับหัวฉุกเฉิน</strong></td>
+          <td>บริษัทมีการวิ่งทอยตู้ (มือ 1 รับตู้ → มือ 2 วิ่งยาว) หรือจ่ายค่าเที่ยวแยกขาอย่างไร?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแก้ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>Driver App มือถือ (<code>/driver</code>)</strong></td>
+          <td>ปัจจุบันซ่อนไว้ตามแผน (ให้ พขร. ส่ง LINE ก่อน) — พร้อมเปิดให้ พขร. ทดลองใช้ช่วงไหน?</td>
+          <td><div class="chk-row"><span class="box"></span>เปิดเลย <span class="box"></span>รอเฟส 2 <span class="box"></span>ซ่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดฝ่ายจัดรถ, ใบงานคนขับ &amp; ประวัติรถ 360°</span>
+    <span>หน้า 7 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 8: ACCOUNTING PRO ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">07 • ฝ่ายบัญชี &amp; คลังเอกสาร (FLOWACCOUNT-STYLE ACCOUNTING + MODULE TOGGLE)</div>
+      <div class="hdr-title">วางบิลรวมหลายเที่ยว แยก VAT/WHT รายบรรทัด + ศูนย์ภาษี RD Prep + สวิตช์เปิด-ปิดเมนูตามขนาดธุรกิจ</div>
+    </div>
+    <span class="hdr-route">/accounting (4 Dynamic Tabs + Visibility Toggle)</span>
+  </div>
+  <div class="body">
+    <div class="grid-4">
+      <div class="card-teal">
+        <div class="card-title"><span class="pill pill-green">Core ON</span> คลังเอกสาร &amp; บิลรายจ๊อบ</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>เช็กลิสต์เอกสาร 6 หมวด (D/O, EIR, POD, ใบเสร็จท่าเรือ, BN/RC, 50 ทวิ)</li>
+          <li>พิมพ์ A4 5 แบบ: <strong>IV 10 คอลัมน์, ADV สำรองจ่าย, BN, RC, 50 ทวิ 1%</strong></li>
+          <li>ล็อกงวดบัญชีประจำเดือน (Period Lock)</li>
+        </ul>
+      </div>
+      <div class="card-teal">
+        <div class="card-title"><span class="pill pill-green">Core ON</span> วางบิลรวม + CN/DN</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ติ๊กรวมหลาย Booking ของลูกค้าเป็นใบวางบิลรวม <code>BL</code> / <code>INV</code> ใบเดียว</li>
+          <li><strong>Line-Item Tax:</strong> ขนส่ง 0%/1% + บริการ 7%/3% + สำรองจ่าย 0%</li>
+          <li>รองรับ <strong>ใบลดหนี้ (CN) / เพิ่มหนี้ (DN)</strong></li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title"><span class="pill pill-teal">Toggle</span> ศูนย์ภาษีไทย</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>สรุปรายได้ยกเว้น <code>ภ.พ.30</code> + เครดิต 50 ทวิ (1%) ที่ต้องได้รับ</li>
+          <li>สรุปยอดหัก 1% รถร่วม (<code>ภ.ง.ด.53</code>)</li>
+          <li><strong>Export `.txt` นำเข้า RD Prep</strong> สรรพากรได้ใน 1 คลิก</li>
+        </ul>
+      </div>
+      <div class="card-amber">
+        <div class="card-title"><span class="pill pill-amber">Toggle</span> สินทรัพย์ &amp; ธนาคาร</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ทะเบียนรถหัวลาก/หางพ่วง &amp; คำนวณค่าเสื่อมราคา 20%/ปี</li>
+          <li>กระทบยอดธนาคาร (Bank Reconciliation) เทียบใบงานรับเงินแล้ว</li>
+          <li>ตั้งค่าเริ่มต้นเป็น <strong>ซ่อนไว้</strong> กดเปิดได้ทันที</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:28%;">หัวข้อบัญชีที่ต้องยืนยันกับฝ่ายบัญชี</th>
+          <th style="width:46%;">รายละเอียด &amp; สิ่งที่ต่อยอดเพิ่มได้ (เฟสถัดไป)</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>แบบฟอร์ม A4 (IV 10 คอลัมน์ / ADV / BN)</strong></td>
+          <td>ตรงกับรูปแบบบิลจริงของบริษัท (Accord/ICL Style) หรือต้องการเพิ่ม/ลดคอลัมน์ไหน?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับแบบ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>ระบบสวิตช์เปิด-ปิดเมนูบัญชี</strong></td>
+          <td>เลือกโหมดเริ่มต้นแบบไหนดี: <code>SME เริ่มต้น</code> / <code>ขนส่งมาตรฐาน</code> / <code>บัญชีครบวงจร</code>?</td>
+          <td><div class="chk-row"><span class="box"></span>SME <span class="box"></span>มาตรฐาน <span class="box"></span>ครบ</div></td>
+        </tr>
+        <tr>
+          <td><strong>ส่วนต่อยอดที่แนะนำ (Optional)</strong></td>
+          <td>(1) รับเงินก้อนเดียวปิดหลายบิล (Batch Payment) (2) ทะเบียนเจ้าหนี้อู่ซ่อม/ปั๊มน้ำมัน (AP) (3) สมุดคุมเงินสดย่อย (Petty Cash)</td>
+          <td><div class="chk-row"><span class="box"></span>เพิ่มด่วน <span class="box"></span>รอเฟส 2</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดบัญชี, ใบวางบิลรวม, ศูนย์ภาษีไทย &amp; สวิตช์เปิด-ปิดเมนู</span>
+    <span>หน้า 8 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 9: OCR & PAYROLL ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">08 • ตรวจบิล OCR กันอ่านมั่ว &amp; ระบบจ่ายเงินเดือน/ค่าเที่ยว/รถร่วม</div>
+      <div class="hdr-title">ลดเวลาคีย์บิลซ่อม-น้ำมันด้วย OCR แยกความมั่นใจ 3 สี และคำนวณค่าเที่ยว พขร. + รถร่วมหัก 1% อัตโนมัติ</div>
+    </div>
+    <span class="hdr-route">/accounting/ocr • /payroll</span>
+  </div>
+  <div class="body">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">1. สแกนตรวจบิล OCR Anti-Hallucination (/accounting/ocr)</div>
+        <ul class="clean">
+          <li><strong>ระบบตรวจสอบ 3 ระดับสี (กัน AI อ่านบิลมั่ว):</strong>
+            <br/><span class="pill pill-green">🟢 ผ่านอัตโนมัติ</span> ยอดรวมตรงเป๊ะ • <span class="pill pill-amber">🟡 ควรตรวจซ้ำ</span> ลายมือจาง • <span class="pill pill-rose">🔴 ตัวเลขขัดแย้ง</span> บังคับคนตรวจก่อนลงบัญชี</li>
+          <li><strong>Split-Screen Review:</strong> เทียบภาพบิลจริงฝั่งซ้ายกับตัวเลขที่แกะได้ฝั่งขวา</li>
+          <li>ตรวจความถูกต้องของเลขผู้เสียภาษี 13 หลัก, ยอดก่อน VAT + VAT 7% = ยอดรวมสุทธิ</li>
+          <li>เหมาะสำหรับบิลน้ำมัน, บิลทางด่วน, และบิลลายมือจากอู่ซ่อมรถ</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">2. ค่าเที่ยว พขร. • เงินเดือนออฟฟิศ • รถร่วม (/payroll)</div>
+        <ul class="clean">
+          <li><strong>แท็บ พขร. (Driver Payroll):</strong> ดึงค่าเที่ยว/ค่าทอย/โบนัสประหยัดน้ำมันจากทุก Booking มาสรุปรวมตามรอบจ่าย + หักเงินเบิกล่วงหน้า</li>
+          <li><strong>แท็บพนักงานออฟฟิศ:</strong> เงินเดือนฐาน + ค่าตำแหน่ง/คอมมิชชัน - ประกันสังคม (5% สูงสุด 750 บ.)</li>
+          <li><strong>แท็บรถร่วม (Subcontract AP):</strong> สรุปยอดจ้างรถร่วมรายเจ้า + คำนวณ <strong>หัก ณ ที่จ่าย 1% (ท.ป.104/2544)</strong> อัตโนมัติ</li>
+          <li>พิมพ์ <strong>สลิปจ่ายเงิน A4</strong> และ Export Excel ส่งธนาคารทำ Payroll ได้ทันที</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:28%;">หัวข้อตรวจสอบหน้างาน</th>
+          <th style="width:46%;">รายละเอียดที่ควรตกลงให้ตรงระเบียบบริษัท</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>รอบจ่ายค่าเที่ยว พขร. &amp; เงินเดือน</strong></td>
+          <td>จ่ายรายเดือน (สิ้นเดือน) หรือรายวิก (วันที่ 15 &amp; สิ้นเดือน)? และตัดรอบเที่ยววันไหน?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับรอบ <span class="box"></span>ซ่อน</div></td>
+        </tr>
+        <tr>
+          <td><strong>การหัก 1% รถร่วม (Subcontract)</strong></td>
+          <td>มีรายการหักอื่นๆ ของรถร่วมเพิ่มไหม เช่น ค่าน้ำมันที่บริษัทเติมให้ก่อน หรือค่าประกันสินค้า?</td>
+          <td><div class="chk-row"><span class="box"></span>ใช้จริง <span class="box"></span>ปรับเพิ่ม</div></td>
+        </tr>
+        <tr>
+          <td><strong>โมดูลตรวจบิล OCR (<code>/accounting/ocr</code>)</strong></td>
+          <td>เปิดใช้งานเลยหรือซ่อนไว้ก่อน (เปิด/ปิดได้เองในหน้าตั้งค่าบัญชี)?</td>
+          <td><div class="chk-row"><span class="box"></span>เปิดใช้ <span class="box"></span>ซ่อนก่อน</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — หมวดตรวจบิล OCR &amp; ค่าเที่ยว/เงินเดือน/รถร่วม</span>
+    <span>หน้า 9 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 10: MY PORTAL & REQUESTS ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">09 • พื้นที่ส่วนตัวพนักงาน &amp; กล่องคำขอข้ามแผนก (EMPLOYEE SELF-SERVICE)</div>
+      <div class="hdr-title">พนักงานทุกคนจัดการวันลา OT ตารางงาน ออกพบลูกค้า คาดการณ์รายได้ และยื่นคำขอได้ในหน้าเดียว</div>
+    </div>
+    <span class="hdr-route">/my-portal (6 Sub-Tabs) • /requests</span>
+  </div>
+  <div class="body">
+    <div class="grid-3">
+      <div class="card-teal">
+        <div class="card-title">1. ปฏิทินงาน / วันหยุด / หลักฐาน OT</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>แสดงวันหยุดบริษัท/นักขัตฤกษ์ไทย + นัดลูกค้า + วันลา ในปฏิทินเดียว</li>
+          <li>เพิ่มแพลนงานรายวัน &amp; ติ๊กทำเสร็จแล้ว</li>
+          <li><strong>ยื่นหลักฐาน OT</strong> คำนวณตัวคูณอัตโนมัติ (x1.5 ปกติ / x2 วันหยุด) พร้อมอนุมัติ</li>
+        </ul>
+      </div>
+      <div class="card-teal">
+        <div class="card-title">2. ออกพบลูกค้า &amp; คำนวณงบรอบหน้า</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>เก็บชื่อลูกค้า, ลิงก์ Google Maps, โน้ตที่จอดรถ/ป้อมแลกบัตร, ระยะทาง กม.</li>
+          <li>แยกค่าน้ำมัน/ทางด่วน/รับรอง/จอดรถ + ส่งเบิกบัญชีอัตโนมัติ</li>
+          <li><strong>Next-Visit Estimator:</strong> คำนวณงบเฉลี่ยรอบหน้า &amp; ดึงข้อมูลเดิม 1 คลิก</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title">3. แจ้งลางาน &amp; โควต้าวันลาคงเหลือ</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>โชว์วันลาคงเหลือตามกฎหมายไทย (ลาป่วย 30 / ลากิจ 6 / พักร้อน 6)</li>
+          <li>แจ้งออกพบลูกค้านอกสถานที่ (ไม่หักวันลา)</li>
+          <li>ยื่นลาเต็มวัน/ครึ่งวัน + HR/Admin กดอนุมัติ</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title">4. คาดการณ์รายได้ &amp; E-Payslip</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>คำนวณเงินเดือนฐาน + คอมฯ พร้อมจ่าย - ประกันสังคม = ยอดรับสุทธิ</li>
+          <li>ดู/พิมพ์ E-Payslip ตัวอย่าง และกดยื่นขอสลิปตัวจริงประทับตรา</li>
+        </ul>
+      </div>
+      <div class="card-soft">
+        <div class="card-title">5. ยื่นขอเอกสาร &amp; ขอแก้ข้อมูลลูกค้า</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ขอหนังสือรับรองการทำงาน / 50 ทวิ / นามบัตร / ยูนิฟอร์ม</li>
+          <li><strong>ขอแก้ไขข้อมูลลูกค้า</strong> (Tax ID, ที่อยู่, เครดิตเทอม) ส่งเข้าคิวบัญชี/แอดมินอนุมัติ</li>
+        </ul>
+      </div>
+      <div class="card-amber">
+        <div class="card-title">6. โปรไฟล์ส่วนตัว &amp; คำขอข้ามแผนก</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>โปรไฟล์พนักงาน (ปิดเลขบัญชีบางหลักตาม PDPA) เห็นเฉพาะรหัสตัวเอง</li>
+          <li><strong>กล่องคำขอข้ามแผนก (/requests):</strong> ส่งคำขอข้อมูลระหว่าง เซลล์ ↔ จัดรถ ↔ บัญชี แบบมีเวลากำหนด</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note-strip">
+      <div><strong>เช็กลิสต์หน้างาน:</strong> โควต้าวันลา (ป่วย 30 / กิจ 6 / พักร้อน 6) และวันหยุดบริษัทตรงกับระเบียบปัจจุบันไหม? &nbsp; <span class="box"></span>ตรงแล้ว &nbsp; <span class="box"></span>ขอปรับแก้โควต้า/วันหยุด</div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — พื้นที่ส่วนตัวพนักงาน (My Portal) &amp; การประสานงานข้ามแผนก</span>
+    <span>หน้า 10 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 11: MASTER DATA, HR, IT & UX ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">10 • ฐานข้อมูลกลาง, HR, IT &amp; เครื่องมือช่วยใช้งาน (MASTER DATA, GOVERNANCE &amp; UX)</div>
+      <div class="hdr-title">ฐานข้อมูลกลาง 6 หมวด (พับซ่อนไม่รกเมนู) + ระบบ Blacklist พขร. (PDPA) + 3 ธีมถนอมสายตา</div>
+    </div>
+    <span class="hdr-route">/masters/[kind] • /it • Ctrl+K</span>
+  </div>
+  <div class="body">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">ฐานข้อมูลกลาง 6 หมวด (/masters/* — ซ่อนแบบพับเก็บได้)</div>
+        <ul class="clean">
+          <li><strong>1. พนักงานขับรถ (drivers):</strong> รหัส <code>DRV-001</code>, ใบขับขี่ ท.3/ท.4, วันหมดอายุ + <strong>ทะเบียน Blacklist พขร. (PDPA ปิดเลขบัตร)</strong> เตือนอัตโนมัติเมื่อชื่อซ้ำ</li>
+          <li><strong>2. รถหัวลาก &amp; หางพ่วง (vehicles):</strong> ทะเบียน, เรทน้ำมันหนัก/เบา, ชุดปั่นไฟ Reefer, วันหมดอายุ พ.ร.บ./ภาษี/ตรวจ 6 เดือน, <strong>บันทึกซ่อมบำรุงรายคัน</strong></li>
+          <li><strong>3. ลูกค้า (customers):</strong> รหัส <code>CUS-001</code>, Tax ID, เครดิตเทอม, ที่อยู่ออกใบเสร็จ, ผู้ติดต่อ (เซลล์เพิ่มใหม่แล้วดึงใช้ได้ทั้งบริษัท)</li>
+          <li><strong>4–6. สถานที่โหลด (loading) • ลานรับตู้ (pickup) • ท่าเรือคืนตู้ (returns):</strong> เก็บพิกัด GPS &amp; Google Maps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">ระบบ IT &amp; เครื่องมือ UX ระดับองค์กร (/it &amp; Global Tools)</div>
+        <ul class="clean">
+          <li><strong>จัดการผู้ใช้งาน &amp; รหัสพนักงาน (/it):</strong> ออกรหัสมาตรฐาน 3 หลักอัตโนมัติ (<code>ADM/SLS/DSP/ACC/HR/IT/DRV-001</code>) + โปรไฟล์หัวกระดาษบริษัท</li>
+          <li><strong>สำรอง &amp; กู้คืนข้อมูล 1 คลิก:</strong> Export / Import ไฟล์ JSON Backup ทั้งระบบ</li>
+          <li><strong>ค้นหาด่วนทั้งระบบ (<code>Ctrl+K</code>):</strong> พิมพ์เลข Booking, ชื่อลูกค้า, หรือเมนูเพื่อกระโดดไปทันที</li>
+          <li><strong>3 ธีมถนอมสายตา (สว่าง / อุ่น / มืด) + 3 ขนาดตัวอักษร (ก / ก+ / ก++)</strong></li>
+          <li><strong>ปุ่มลอย "จดฟีดแบ็ก / สิ่งที่ขาด" มุมล่างขวา:</strong> จับหน้าปัจจุบันอัตโนมัติ + ก๊อปส่ง LINE 1 คลิก</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:28%;">หัวข้อฐานข้อมูล &amp; ระบบกลาง</th>
+          <th style="width:46%;">รายการที่ต้องเตรียมก่อนเปิดใช้งานจริง</th>
+          <th style="width:26%;">มติตรวจรับหน้างาน</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>รายชื่อลูกค้า / รถ / พขร. ของบริษัท</strong></td>
+          <td>สามารถนำเข้าข้อมูลจริงจากไฟล์ Excel เดิมของบริษัทเข้าสู่ระบบได้ทันที</td>
+          <td><div class="chk-row"><span class="box"></span>พร้อมนำเข้า <span class="box"></span>ทยอยคีย์</div></td>
+        </tr>
+        <tr>
+          <td><strong>ข้อมูลหัวกระดาษบริษัท &amp; โลโก้</strong></td>
+          <td>ตั้งค่าชื่อบริษัท ที่อยู่ เลขผู้เสียภาษี เบอร์โทร และเลขบัญชีรับโอนเงินครั้งเดียว ออกทุกใบ A4</td>
+          <td><div class="chk-row"><span class="box"></span>เตรียมแล้ว <span class="box"></span>รอข้อมูล</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — ฐานข้อมูลกลาง, HR, IT &amp; ประสบการณ์ผู้ใช้งาน</span>
+    <span>หน้า 11 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 12: MEETING SIGN-OFF & ROADMAP ==================== -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="hdr-kicker">11 • ใบสรุปมติที่ประชุม (ปรับ • ลด • เพิ่ม) &amp; แผนเปิดใช้งานจริง (GO-LIVE ROADMAP)</div>
+      <div class="hdr-title">สรุปรายการปรับแต่งตามหน้างานของแต่ละแผนก เพื่อขึ้นใช้งานจริงบน Cloud (Supabase + Vercel)</div>
+    </div>
+    <span class="hdr-route">Action Plan &amp; Department Sign-Off</span>
+  </div>
+  <div class="body">
+    <div class="grid-3">
+      <div class="card-soft">
+        <div class="card-title"><span class="pill pill-slate">ขั้นที่ 1</span> ทดลองใช้งาน &amp; เก็บฟีดแบ็ก</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ส่งลิงก์ชั่วคราวล็อกสิทธิ์เฉพาะแผนกให้แต่ละฝ่ายลองกดในคอมและมือถือ</li>
+          <li>กดปุ่ม <strong>จดฟีดแบ็ก</strong> มุมล่างขวาแล้วส่งสรุปเข้า LINE</li>
+        </ul>
+      </div>
+      <div class="card-teal">
+        <div class="card-title"><span class="pill pill-teal">ขั้นที่ 2</span> ปรับ-ลด-เพิ่ม ตามหน้างาน</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>ปรับแบบฟอร์ม A4 (QT/IV/ใบงาน), ช่องกรอก, และเปิด-ปิดเมนูตามมติที่ประชุม</li>
+          <li>อัปเดตขึ้น Vercel อัตโนมัติใน 45 วินาที</li>
+        </ul>
+      </div>
+      <div class="card-amber">
+        <div class="card-title"><span class="pill pill-amber">ขั้นที่ 3</span> เชื่อม Cloud Supabase ใช้งานจริง</div>
+        <ul class="clean" style="font-size:11.5px;">
+          <li>เปิดฐานข้อมูล <strong>Supabase PostgreSQL</strong> ซิงก์เรียลไทม์ทุกเครื่องทุกแผนก</li>
+          <li>นำเข้าข้อมูลลูกค้า/รถ/พขร. จริง และเริ่มรันงานประจำวัน</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:18%;">แผนก / ผู้ตรวจ</th>
+          <th style="width:28%;">สิ่งที่ต้องการ "เพิ่ม"</th>
+          <th style="width:28%;">สิ่งที่ต้องการ "ปรับแก้"</th>
+          <th style="width:26%;">สิ่งที่ต้องการ "ตัดออก / ซ่อนไว้"</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="height:56px;">
+          <td><strong>ฝ่ายขาย (Sales)</strong></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr style="height:56px;">
+          <td><strong>ฝ่ายจัดรถ (Dispatch)</strong></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr style="height:56px;">
+          <td><strong>ฝ่ายบัญชี (Accounting)</strong></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr style="height:56px;">
+          <td><strong>HR / ผู้บริหาร</strong></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#475569; padding-top:4px;">
+      <div><strong>Live Demo:</strong> https://truck-tms-webapp.vercel.app</div>
+      <div><strong>วันที่ประชุม:</strong> ........ / ........ / ............ &nbsp;&nbsp;|&nbsp;&nbsp; <strong>ผู้อนุมัติขอบเขตงาน:</strong> ................................................</div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span><strong>Truck TMS Pro</strong> — พร้อมปรับแต่งและขยายระบบตามการเติบโตของบริษัท</span>
+    <span>หน้า 12 / 12</span>
+  </div>
+</section>
+
+</body>
+</html>
