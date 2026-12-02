@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -83,6 +83,26 @@ export function BookingForm({ existing }: BookingFormProps) {
   });
 
   const minQty = Math.max(existing?.containers.length || 0, 1);
+
+  // Smart Autocomplete pools pulled from previous bookings & customer masters
+  const knownVessels = useMemo(() => {
+    const set = new Set<string>();
+    for (const j of state.jobs) {
+      if (j.ship?.trim()) set.add(j.ship.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [state.jobs]);
+
+  const knownShippers = useMemo(() => {
+    const set = new Set<string>();
+    for (const j of state.jobs) {
+      if (j.shipper?.trim()) set.add(j.shipper.trim());
+    }
+    for (const c of state.masters.customers) {
+      if (c.name?.trim()) set.add(c.name.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [state.jobs, state.masters.customers]);
 
   // Smart Conditional: Only show Reefer specs when container or cargo is actually Reefer!
   const isReefer =
@@ -228,15 +248,15 @@ export function BookingForm({ existing }: BookingFormProps) {
 
         {/* 1-Click Duplicate Booking for Repeat Contract Customers */}
         {!existing && state.jobs.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <Copy className="h-3.5 w-3.5 text-[#195c72]" />
+          <div className="flex items-center gap-1.5 min-w-0 max-w-full w-full sm:w-auto">
+            <Copy className="h-3.5 w-3.5 text-[#195c72] shrink-0" />
             <select
               aria-label="ก๊อปข้อมูลจากงานเดิม 1 คลิก"
               defaultValue=""
               onChange={(e) => {
                 if (e.target.value) handleDuplicateFrom(e.target.value);
               }}
-              className="rounded-lg border border-cyan-300 bg-cyan-50 px-2.5 py-1.5 text-xs font-bold text-[#195c72]"
+              className="w-full sm:w-auto max-w-full min-w-0 truncate rounded-lg border border-cyan-300 bg-cyan-50 px-2.5 py-1.5 text-xs font-bold text-[#195c72]"
             >
               <option value="">ก๊อปจากงานเดิม (1 คลิก — ลูกค้าประจำ)</option>
               {state.jobs.slice(0, 20).map((j) => (
@@ -766,34 +786,53 @@ export function BookingForm({ existing }: BookingFormProps) {
           {showMoreDetails && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
               <div>
-                <label className={labelCls}>ชื่อเรือ (Vessel)</label>
+                <label className={labelCls}>
+                  ชื่อเรือ (Vessel — เลือกจากประวัติหรือพิมพ์ใหม่)
+                </label>
                 <input
+                  list="booking-vessels-list"
                   className={inputCls}
                   value={form.ship}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, ship: e.target.value }))
                   }
+                  placeholder="เช่น EVER GENIUS, MSC OSCAR..."
                 />
+                <datalist id="booking-vessels-list">
+                  {knownVessels.map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
               </div>
               <div>
-                <label className={labelCls}>วอยเรือ (Voyage)</label>
+                <label className={labelCls}>วอยเรือ (Voyage — กรอกตามใบ Booking)</label>
                 <input
                   className={inputCls}
                   value={form.voyage}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, voyage: e.target.value }))
                   }
+                  placeholder="เช่น 042E, 118W"
                 />
               </div>
               <div>
-                <label className={labelCls}>ชื่อชิปเปอร์ (Shipper)</label>
+                <label className={labelCls}>
+                  ชื่อชิปเปอร์ (Shipper — ดึงจากประวัติ/ทะเบียนลูกค้าได้)
+                </label>
                 <input
+                  list="booking-shippers-list"
                   className={inputCls}
                   value={form.shipper}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, shipper: e.target.value }))
                   }
+                  placeholder="เลือกจากประวัติหรือพิมพ์ชื่อ Shipper..."
                 />
+                <datalist id="booking-shippers-list">
+                  {knownShippers.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
               </div>
               {canSeePrice && (
                 <>
