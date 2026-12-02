@@ -132,6 +132,7 @@ interface TMSContextValue {
     responseData: string,
     respondedBy: string
   ) => void;
+  toggleLockedPeriod: (yearMonth: string) => void;
   saveTrip: (
     bookingId: string,
     data: Omit<ContainerTrip, "id" | "expenses" | "cost">,
@@ -1617,6 +1618,30 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast, pushAlert]
   );
 
+  const toggleLockedPeriod = useCallback(
+    (yearMonth: string) => {
+      if (!yearMonth) return;
+      let lockedNow = false;
+      commit((prev) => {
+        const curr = prev.lockedPeriods || [];
+        const exists = curr.includes(yearMonth);
+        lockedNow = !exists;
+        return {
+          ...prev,
+          lockedPeriods: exists
+            ? curr.filter((m) => m !== yearMonth)
+            : [...curr, yearMonth].sort(),
+        };
+      });
+      showToast(
+        lockedNow
+          ? `🔒 ล็อกงวดบัญชี ${yearMonth} แล้ว (ห้ามแก้บิลย้อนหลัง)`
+          : `🔓 ปลดล็อกงวดบัญชี ${yearMonth} แล้ว`
+      );
+    },
+    [commit, showToast]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1657,6 +1682,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         deleteBlacklistEntry,
         createDeptRequest,
         respondDeptRequest,
+        toggleLockedPeriod,
         saveTrip,
         deleteTrip,
         updateTripStage,

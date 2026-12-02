@@ -493,6 +493,7 @@ export interface TMSState {
   users?: SystemUser[];
   driverBlacklist?: DriverBlacklistEntry[];
   deptRequests?: DeptRequest[];
+  lockedPeriods?: string[]; // งวดบัญชีที่ล็อกปิดงบแล้ว เช่น ["2026-11"]
 }
 
 export interface CatalogField {

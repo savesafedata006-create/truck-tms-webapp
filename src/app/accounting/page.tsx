@@ -66,6 +66,7 @@ export default function AccountingVaultPage() {
     deleteJobDocument,
     addJobNote,
     deleteJobNote,
+    toggleLockedPeriod,
     showToast,
   } = useTMS();
 
@@ -73,6 +74,7 @@ export default function AccountingVaultPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobBillingStatus>("ALL");
   const [selectedBookingId, setSelectedBookingId] = useState<string>("");
   const [showBillingPreview, setShowBillingPreview] = useState(false);
+  const [printDocType, setPrintDocType] = useState<"BN" | "RC" | "WHT">("BN");
 
   // Add Document Form
   const [showDocForm, setShowDocForm] = useState(false);
@@ -454,23 +456,88 @@ export default function AccountingVaultPage() {
                     {activeBooking.customer} · {formatRoute(activeBooking)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => setShowBillingPreview(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                    onClick={() => {
+                      setPrintDocType("BN");
+                      setShowBillingPreview(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    พิมพ์ใบวางบิล (BN) A4
+                    ใบวางบิล (BN)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintDocType("RC");
+                      setShowBillingPreview(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    ใบเสร็จ (RC)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintDocType("WHT");
+                      setShowBillingPreview(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    50 ทวิ (1%)
                   </button>
                   <Link
-                    href={`/bookings/${encodeURIComponent(activeBooking.id)}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#195c72] hover:underline"
+                    href="/accounting/ocr"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100 text-xs font-semibold"
                   >
-                    เปิดหน้าบุ๊กกิ้ง <ExternalLink className="h-3.5 w-3.5" />
+                    ตรวจบิล OCR
+                  </Link>
+                  <Link
+                    href={`/bookings/${encodeURIComponent(activeBooking.id)}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#195c72] hover:underline ml-1"
+                  >
+                    เปิดบุ๊กกิ้ง <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               </div>
+
+              {/* Period Lock Bar */}
+              {(() => {
+                const periodYm = (
+                  activeBooking.plannedPickup || todayISO()
+                ).slice(0, 7);
+                const isLocked = (state.lockedPeriods || []).includes(periodYm);
+                return (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2 flex items-center justify-between gap-2 text-xs ${
+                      isLocked
+                        ? "bg-rose-50 border-rose-200 text-rose-800"
+                        : "bg-slate-50 border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    <span>
+                      {isLocked
+                        ? `🔒 งวดบัญชี ${periodYm} ถูกล็อกปิดงบแล้ว (ห้ามแก้ไขสถานะวางบิลย้อนหลัง)`
+                        : `งวดบัญชีของจ๊อบนี้: ${periodYm} (เปิดให้แก้ไขได้)`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleLockedPeriod(periodYm)}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] shrink-0 ${
+                        isLocked
+                          ? "bg-white border border-rose-300 text-rose-700 hover:bg-rose-100"
+                          : "bg-slate-800 text-white hover:bg-slate-700"
+                      }`}
+                    >
+                      {isLocked ? "🔓 ปลดล็อกงวด" : "🔒 ล็อกงวดบัญชี"}
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Billing Status + BN No + 50 Tawi Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
@@ -479,7 +546,10 @@ export default function AccountingVaultPage() {
                     สถานะวางบิล / รับเงิน
                   </label>
                   <select
-                    className={inputCls}
+                    disabled={(state.lockedPeriods || []).includes(
+                      (activeBooking.plannedPickup || todayISO()).slice(0, 7)
+                    )}
+                    className={`${inputCls} disabled:opacity-50 disabled:cursor-not-allowed`}
                     value={activeBooking.billingStatus || "ยังไม่วางบิล"}
                     onChange={(e) =>
                       updateBookingAccounting(activeBooking.id, {
@@ -1100,11 +1170,22 @@ export default function AccountingVaultPage() {
                     {state.companyProfile?.taxId ? `เลขผู้เสียภาษี: ${state.companyProfile.taxId}` : ""}
                     {state.companyProfile?.phone ? ` · โทร: ${state.companyProfile.phone}` : ""}
                   </div>
-                  <h2 className="text-2xl font-bold mt-1">ใบวางบิล / ใบแจ้งหนี้ (BILLING NOTE)</h2>
+                  <h2 className="text-2xl font-bold mt-1">
+                    {printDocType === "RC"
+                      ? "ใบเสร็จรับเงิน (RECEIPT)"
+                      : printDocType === "WHT"
+                      ? "หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ — 1%)"
+                      : "ใบวางบิล / ใบแจ้งหนี้ (BILLING NOTE)"}
+                  </h2>
                 </div>
                 <div className="text-right">
                   <div className="font-bold text-sm">
-                    เลขที่: {activeBooking.billingNoteNo || `BN-${activeBooking.id}`}
+                    เลขที่:{" "}
+                    {printDocType === "RC"
+                      ? `RC-${activeBooking.id}`
+                      : printDocType === "WHT"
+                      ? `WHT-${activeBooking.id}`
+                      : activeBooking.billingNoteNo || `BN-${activeBooking.id}`}
                   </div>
                   <div>อ้างอิงบุ๊กกิ้ง: {activeBooking.id}</div>
                   <div>วันที่ออกบิล: {formatThaiDate(todayISO())}</div>

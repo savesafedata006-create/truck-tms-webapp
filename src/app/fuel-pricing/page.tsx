@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Fuel,
@@ -51,6 +51,32 @@ export default function FuelAndPricingPage() {
   // Sales Target Margin
   const [targetMarginPct, setTargetMarginPct] = useState(25);
   const [customSellPrice, setCustomSellPrice] = useState("");
+
+  // Live Thai Diesel Price Board
+  const [liveFuel, setLiveFuel] = useState<{
+    source: "live" | "fallback";
+    updatedAt: string;
+    todayAvg: number;
+    stations: Array<{
+      brand: string;
+      brandTh: string;
+      dieselB7: number;
+      dieselPremium: number;
+      color: string;
+    }>;
+    history: Array<{ label: string; price: number }>;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/fuel-prices")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.stations)) setLiveFuel(d);
+      })
+      .catch(() => {
+        // ignore offline
+      });
+  }, []);
 
   const handleTractorChange = (id: string) => {
     setSelectedTractorId(id);
@@ -196,6 +222,63 @@ export default function FuelAndPricingPage() {
 
   return (
     <div className="space-y-5">
+      {/* Live Thai Diesel Price Board */}
+      {liveFuel && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Fuel className="h-4 w-4 text-amber-600" />
+              <span className="text-sm font-bold text-slate-900">
+                กระดานราคาน้ำมันดีเซลไทยวันนี้ (บาท/ลิตร)
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  liveFuel.source === "live"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {liveFuel.source === "live" ? "● Live API" : "ราคามาตรฐานอ้างอิง"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDieselPrice(liveFuel.todayAvg)}
+              className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
+            >
+              ใช้ราคาเฉลี่ย (฿{liveFuel.todayAvg.toFixed(2)}) คำนวณ
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {liveFuel.stations.map((st) => (
+              <button
+                key={st.brand}
+                type="button"
+                onClick={() => setDieselPrice(st.dieselB7)}
+                className="rounded-xl border border-slate-200 hover:border-[#195c72] bg-slate-50/70 hover:bg-cyan-50/50 p-2.5 text-left transition-colors"
+                title="คลิกเพื่อใช้ราคานี้คำนวณทันที"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: st.color }}
+                  />
+                  <span className="text-xs font-bold text-slate-800 truncate">
+                    {st.brandTh}
+                  </span>
+                </div>
+                <div className="text-base font-bold text-[#195c72] mt-1">
+                  ฿{st.dieselB7.toFixed(2)}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  พรีเมียม ฿{st.dieselPremium.toFixed(2)}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

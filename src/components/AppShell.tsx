@@ -272,6 +272,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           roles: ["admin", "accounting"],
         },
         {
+          href: "/accounting/ocr",
+          label: "ตรวจบิล OCR กันอ่านมั่ว",
+          icon: <CheckCircle2 className="h-4 w-4" />,
+          active: pathname === "/accounting/ocr",
+          roles: ["admin", "accounting"],
+        },
+        {
           href: "/payroll",
           label: "ค่าเที่ยว & เงินเดือน พขร.",
           icon: <Users className="h-4 w-4" />,

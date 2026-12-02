@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="th" data-school="swiss">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truck TMS Pro — Human-Crafted Design Schools Catalog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ============================================================
+       SCHOOL 1: SWISS INTERNATIONAL / SBB RAILWAY (1950s)
+       ============================================================ */
+    html[data-school="swiss"] {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --subtle: #f4f4f5;
+      --ink: #111111;
+      --muted: #52525b;
+      --border: #18181b;
+      --border-soft: #d4d4d8;
+      --accent: #d92d20;
+      --accent-ink: #ffffff;
+      --ok: #15803d;
+      --warn: #b45309;
+      --radius: 2px;
+      --btn-shadow: none;
+      --card-border-w: 1px;
+      --header-border-w: 2px;
+      --focus-ring: 0 0 0 2px #111111;
+    }
+
+    /* ============================================================
+       SCHOOL 2: DIETER RAMS / BRAUN INDUSTRIAL (1960s)
+       ============================================================ */
+    html[data-school="braun"] {
+      --bg: #e7e5df;
+      --surface: #f4f2ec;
+      --subtle: #dedbd3;
+      --ink: #1c1b18;
+      --muted: #5c5952;
+      --border: #b8b4aa;
+      --border-soft: #cfcbc2;
+      --accent: #ea580c;
+      --accent-ink: #ffffff;
+      --ok: #166534;
+      --warn: #b45309;
+      --radius: 6px;
+      --btn-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 1px 2px rgba(28,27,24,0.18);
+      --card-border-w: 1px;
+      --header-border-w: 1px;
+      --focus-ring: 0 0 0 2px #ea580c;
+    }
+
+    /* ============================================================
+       SCHOOL 3: BRITISH WAYFINDING / GOV.UK (1958–Present)
+       ============================================================ */
+    html[data-school="govuk"] {
+      --bg: #f3f2f1;
+      --surface: #ffffff;
+      --subtle: #f3f2f1;
+      --ink: #0b0c0c;
+      --muted: #505a5f;
+      --border: #0b0c0c;
+      --border-soft: #b1b4b6;
+      --accent: #00703c;
+      --accent-ink: #ffffff;
+      --ok: #00703c;
+      --warn: #d4351c;
+      --radius: 0px;
+      --btn-shadow: 0 2px 0 #002d18;
+      --card-border-w: 2px;
+      --header-border-w: 4px;
+      --focus-ring: 0 0 0 3px #ffdd00;
+    }
+
+    /* ============================================================
+       SCHOOL 4: JAPANESE "SUPER NORMAL" PAPER CRAFT (MUJI/HARA)
+       ============================================================ */
+    html[data-school="japan"] {
+      --bg: #f6f3ec;
+      --surface: #fcfaf5;
+      --subtle: #eee9de;
+      --ink: #1f1f1d;
+      --muted: #6b675e;
+      --border: #d5cfc1;
+      --border-soft: #e3ded1;
+      --accent: #2b4c7e;
+      --accent-ink: #ffffff;
+      --ok: #2f6f4e;
+      --warn: #b91c1c;
+      --radius: 4px;
+      --btn-shadow: none;
+      --card-border-w: 1px;
+      --header-border-w: 1px;
+      --focus-ring: 0 0 0 2px #2b4c7e;
+    }
+
+    body {
+      font-family: "IBM Plex Sans Thai", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      transition: background 0.2s ease, color 0.2s ease;
+      padding-bottom: 64px;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Switcher Bar */
+    .switcher {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #141414;
+      color: #f4f4f5;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #2e2e2e;
+    }
+    .switcher-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #d4d4d8;
+    }
+    .switcher-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .school-btn {
+      background: #262626;
+      color: #e4e4e7;
+      border: 1px solid #3f3f46;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 3px;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .school-btn:hover { background: #3f3f46; }
+    .school-btn.active {
+      background: #ffffff;
+      color: #111111;
+      border-color: #ffffff;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1160px;
+      margin: 28px auto 0;
+      padding: 0 20px;
+    }
+
+    /* Philosophy Banner */
+    .manifesto {
+      background: var(--surface);
+      border: var(--card-border-w) solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    .manifesto-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .manifesto h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .manifesto p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+      max-width: 720px;
+    }
+
+    /* Mock TMS Workspace */
+    .app-frame {
+      background: var(--surface);
+      border: var(--card-border-w) solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .app-header {
+      padding: 16px 24px;
+      border-bottom: var(--header-border-w) solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 12px;
+      height: 12px;
+      background: var(--accent);
+      border-radius: var(--radius);
+    }
+    .brand-name {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 1px solid var(--accent);
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius);
+      box-shadow: var(--btn-shadow);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary:focus, .btn-secondary:focus, input:focus {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .kpi-cell {
+      padding: 18px 24px;
+      border-right: 1px solid var(--border-soft);
+      background: var(--surface);
+    }
+    .kpi-cell:last-child { border-right: none; }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .kpi-val.alert { color: var(--accent); }
+    .kpi-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Table */
+    .section-bar {
+      padding: 14px 24px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .section-bar h2 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .search-input {
+      background: var(--surface);
+      color: var(--ink);
+      border: var(--card-border-w) solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 7px 12px;
+      font-size: 13px;
+      width: 260px;
+      font-family: inherit;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th {
+      text-align: left;
+      padding: 11px 24px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    td {
+      padding: 13px 24px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+    tr:hover td { background: var(--subtle); }
+    .num-right { text-align: right; }
+
+    /* Quiet Dot vs Signal Stamp */
+    .status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .status-dot::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--ok);
+    }
+    .status-urgent {
+      display: inline-block;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: var(--radius);
+      letter-spacing: 0.01em;
+    }
+  </style>
+</head>
+<body>
+  <div class="switcher">
+    <div class="switcher-title">🏛️ HUMAN-CRAFTED DESIGN CATALOG — คลิกสลับดู 4 สำนักบนข้อมูลจริง Truck TMS Pro</div>
+    <div class="switcher-btns">
+      <button class="school-btn active" onclick="setSchool('swiss', this)">1. Swiss SBB (1950s)</button>
+      <button class="school-btn" onclick="setSchool('braun', this)">2. Dieter Rams / Braun (1960s)</button>
+      <button class="school-btn" onclick="setSchool('govuk', this)">3. GOV.UK Wayfinding</button>
+      <button class="school-btn" onclick="setSchool('japan', this)">4. Japanese Paper Craft</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="manifesto">
+      <div>
+        <div class="manifesto-tag" id="m-tag">SWISS INTERNATIONAL STYLE · ZURICH & SBB RAILWAY (1950s)</div>
+        <h1 id="m-title">1. สำนักสวิส (Swiss Design / ตารางเดินรถไฟ SBB)</h1>
+        <p id="m-desc">เกิดจากการออกแบบตารางรถไฟสวิสและป้ายรถไฟใต้ดินนิวยอร์ก — ตัดเงาปลอมและของตกแต่งทั้งหมด ใช้เส้นกริดคมกริบ ตัวอักษรชัดเจน และแต้มสีแดงสัญญาณเฉพาะเคสที่ต้องตัดสินใจทันที</p>
+      </div>
+    </div>
+
+    <div class="app-frame">
+      <div class="app-header">
+        <div class="brand">
+          <div class="brand-mark"></div>
+          <div>
+            <div class="brand-name">TRUCK TMS PRO — ศูนย์จัดรถและควบคุมตู้คอนเทนเนอร์</div>
+            <div class="brand-sub">แหลมฉบัง · ท่าเรือกรุงเทพ · ลาดกระบัง ICD</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-secondary">ส่งออกรายงาน Excel</button>
+          <button class="btn-primary">+ เปิดใบงานใหม่</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-cell">
+          <div class="kpi-label">งานที่กำลังวิ่งวันนี้</div>
+          <div class="kpi-val mono">18</div>
+          <div class="kpi-note">ตู้หนัก 12 · ตู้เปล่า 6</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">งานด่วน / ใกล้ Cut-off</div>
+          <div class="kpi-val mono alert">02</div>
+          <div class="kpi-note">ต้องเข้าเกตภายใน 4 ชม.</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">รถหัวลากพร้อมจ่ายงาน</div>
+          <div class="kpi-val mono">07 / 10</div>
+          <div class="kpi-note">ซ่อมบำรุง 1 คัน</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">รอวางบิลลูกค้า (บาท)</div>
+          <div class="kpi-val mono">248,500</div>
+          <div class="kpi-note">เอกสาร POD ครบ 94%</div>
+        </div>
+      </div>
+
+      <div class="section-bar">
+        <h2>ตารางคิวรถประจำวัน (Dispatch Schedule)</h2>
+        <input class="search-input" placeholder="ค้นหาเลขบุ๊กกิ้ง / เบอร์ตู้ / ทะเบียน..." />
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>รหัสงาน</th>
+              <th>เบอร์ตู้ / ขนาด</th>
+              <th>ลูกค้า / เส้นทาง</th>
+              <th>หัวลาก · พขร.</th>
+              <th>สถานะ</th>
+              <th class="num-right">ค่าขนส่ง (บาท)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono" style="font-weight:700;">BK-0148</td>
+              <td class="mono">MSKU4821902 · 40'HC</td>
+              <td>บจก. สยามฟู้ด เอ็กซ์พอร์ต — นิคมอมตะ → แหลมฉบัง B5</td>
+              <td>70-4412 · สมชาย</td>
+              <td><span class="status-urgent">CUT-OFF 15:00</span></td>
+              <td class="mono num-right">14,500.00</td>
+            </tr>
+            <tr>
+              <td class="mono" style="font-weight:700;">BK-0149</td>
+              <td class="mono">OOLU7712041 · 40'RF</td>
+              <td>ไทยโคลด์เชน จำกัด — สมุทรสาคร → แหลมฉบัง C0</td>
+              <td>71-0891 · ประสิทธิ์</td>
+              <td><span class="status-dot">กำลังบรรจุสินค้า</span></td>
+              <td class="mono num-right">18,200.00</td>
+            </tr>
+            <tr>
+              <td class="mono" style="font-weight:700;">BK-0150</td>
+              <td class="mono">TCLU3301984 · 20'DC</td>
+              <td>อีสเทิร์น โพลิเมอร์ — ระยอง → ลาดกระบัง ICD</td>
+              <td>70-9104 · วิชัย</td>
+              <td><span class="status-dot">คืนตู้เปล่าเรียบร้อย</span></td>
+              <td class="mono num-right">9,800.00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const INFO = {
+      swiss: {
+        tag: "SWISS INTERNATIONAL STYLE · ZURICH & SBB RAILWAY (1950s)",
+        title: "1. สำนักสวิส (Swiss Design / ตารางเดินรถไฟ SBB)",
+        desc: "เกิดจากการออกแบบตารางรถไฟสวิสและป้ายรถไฟใต้ดินนิวยอร์ก — ตัดเงาปลอมและของตกแต่งทั้งหมด ใช้เส้นกริดคมกริบ ตัวอักษรชัดเจน และแต้มสีแดงสัญญาณเฉพาะเคสที่ต้องตัดสินใจทันที"
+      },
+      braun: {
+        tag: "DIETER RAMS / BRAUN FUNCTIONALISM · GERMANY (1960s–1980s)",
+        title: "2. สำนัก Dieter Rams / Braun (แผงควบคุมอุตสาหกรรม)",
+        desc: "ปรัชญา 'Less, but better' — พื้นผิวเทาอุ่นด้านแบบเครื่องมือวิศวกรรม ปุ่มกดมีมิติแบบสวิตช์กายภาพ และใช้สีส้ม Braun เฉพาะปุ่มทำงานหลัก 1 จุด ตรงจริตธุรกิจรถบรรทุกและงานช่าง"
+      },
+      govuk: {
+        tag: "BRITISH WAYFINDING & GOV.UK · KINNEIR & CALVERT (1958–PRESENT)",
+        title: "3. สำนักป้ายทางหลวงอังกฤษ & GOV.UK (เพื่อคนใช้งานจริงทุกวัย)",
+        desc: "เกิดจากการออกแบบป้ายทางด่วนอังกฤษให้อ่านออกใน 1 วินาที — คอนทราสต์สูงสุดระดับ AAA ขอบเข้มชัด กรอบโฟกัสสีเหลือง ปุ่มสีเขียวจับต้องได้ ลดความผิดพลาดตอนคีย์ข้อมูลให้เป็นศูนย์"
+      },
+      japan: {
+        tag: "JAPANESE SUPER NORMAL & PAPER CRAFT · KENYA HARA / MUJI",
+        title: "4. สำนักกระดาษและหมึกญี่ปุ่น (Super Normal Paper Craft)",
+        desc: "ความธรรมดาอย่างประณีต เหมือนเปิดสมุดบัญชีและใบขนส่งกระดาษชั้นดี — โทนกระดาษธรรมชาติตัดแสงสีฟ้า หมึกถ่านนุ่มตา สีครามญี่ปุ่น และตราประทับชาด อ่านได้ทั้งวัน 8 ชม. ไม่ล้าตา"
+      }
+    };
+    function setSchool(id, btn) {
+      document.documentElement.setAttribute("data-school", id);
+      document.querySelectorAll(".school-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("m-tag").textContent = INFO[id].tag;
+      document.getElementById("m-title").textContent = INFO[id].title;
+      document.getElementById("m-desc").textContent = INFO[id].desc;
+    }
+  </script>
+</body>
+</html>
