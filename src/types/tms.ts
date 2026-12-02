@@ -373,10 +373,20 @@ export type SalesStage =
   | "ปิดดีลได้งาน"
   | "ไม่ผ่าน";
 
+export interface SalesLineItem {
+  code: string; // เช่น TLC-1, TLC-2
+  description: string; // รายละเอียดค่าบริการ
+  unit: string; // เช่น ต่อตู้, ต่อเที่ยว
+  qty: number;
+  unitPrice: number;
+}
+
 export interface SalesLead {
   id: string;
   quoteNo: string; // เช่น QT-202612-001
   companyName: string;
+  customerCode?: string;
+  customerTaxId?: string;
   contactPerson?: string;
   phone?: string;
   jobType: JobType;
@@ -385,7 +395,9 @@ export interface SalesLead {
   returnYard?: string;
   containerSpec?: string; // เช่น 40' Reefer (-18°C)
   monthlyVolume?: number; // จำนวนตู้/เดือน
-  quotedRate: number; // ราคาเสนอต่อตู้ (บาท)
+  quotedRate: number; // ราคาเสนอต่อตู้รวม (บาท)
+  lineItems?: SalesLineItem[]; // รายการย่อยหลายบรรทัดในใบเสนอราคา / Invoice
+  validUntil?: string; // วันหมดอายุใบเสนอราคา YYYY-MM-DD
   estimatedCost?: number; // ต้นทุนประมาณการต่อตู้ (บาท)
   nextFollowUpDate?: string; // วันนัดโทร/ทัก LINE ติดตาม
   lostReason?: string; // เหตุผลกรณีปิดดีลไม่ผ่าน

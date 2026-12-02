@@ -25,6 +25,7 @@ import {
   SALES_STAGES,
   type JobType,
   type SalesLead,
+  type SalesLineItem,
   type SalesStage,
 } from "@/types/tms";
 import {
@@ -34,8 +35,49 @@ import {
   todayISO,
 } from "@/lib/calculations";
 
+const RATE_CARD_PRESETS = [
+  {
+    label: "บางพลี → แหลมฉบัง (40'RF)",
+    pickupYard: "ลานลาดกระบัง (ICD)",
+    loadingPlace: "นิคมอุตสาหกรรมบางพลี สมุทรปราการ",
+    returnYard: "ท่าเรือแหลมฉบัง (LCB)",
+    containerSpec: "40' Reefer (-18°C)",
+    quotedRate: 7500,
+    estimatedCost: 5200,
+  },
+  {
+    label: "มหาชัย → แหลมฉบัง (40'RH)",
+    pickupYard: "ลานบางนา กม.19",
+    loadingPlace: "แปซิฟิค ห้องเย็น (มหาชัย สมุทรสาคร)",
+    returnYard: "ท่าเรือแหลมฉบัง (LCB)",
+    containerSpec: "40' RH (-18°C)",
+    quotedRate: 8500,
+    estimatedCost: 6100,
+  },
+  {
+    label: "เวลโกรว์ → แหลมฉบัง (40'HC)",
+    pickupYard: "ลานลาดกระบัง (ICD)",
+    loadingPlace: "นิคมอุตสาหกรรมเวลโกรว์ ฉะเชิงเทรา",
+    returnYard: "ท่าเรือแหลมฉบัง (LCB)",
+    containerSpec: "40' HC",
+    quotedRate: 7200,
+    estimatedCost: 5000,
+  },
+  {
+    label: "จันทบุรี → แหลมฉบัง (ทุเรียน)",
+    pickupYard: "ลานแหลมฉบัง",
+    loadingPlace: "ล้งทุเรียน จันทบุรี",
+    returnYard: "ท่าเรือแหลมฉบัง (LCB)",
+    containerSpec: "40' Reefer (13°C)",
+    quotedRate: 20000,
+    estimatedCost: 13500,
+  },
+];
+
 const EMPTY_FORM = {
   companyName: "",
+  customerCode: "",
+  customerTaxId: "",
   contactPerson: "",
   phone: "",
   jobType: "Export" as JobType,
@@ -45,6 +87,8 @@ const EMPTY_FORM = {
   containerSpec: "40' HC",
   monthlyVolume: 10,
   quotedRate: 7000,
+  lineItems: [] as SalesLineItem[],
+  validUntil: "",
   estimatedCost: 5000,
   nextFollowUpDate: "",
   lostReason: "",
@@ -63,6 +107,7 @@ export default function SalesPipelinePage() {
     saveSalesLead,
     deleteSalesLead,
     convertLeadToBooking,
+    showToast,
   } = useTMS();
 
   const [now, setNow] = useState("");
@@ -71,6 +116,7 @@ export default function SalesPipelinePage() {
   const [editing, setEditing] = useState<SalesLead | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [quotePreview, setQuotePreview] = useState<SalesLead | null>(null);
+  const [previewDocMode, setPreviewDocMode] = useState<"QT" | "IV">("QT");
 
   useEffect(() => {
     setNow(todayISO());
@@ -114,6 +160,8 @@ export default function SalesPipelinePage() {
     setEditing(l);
     setForm({
       companyName: l.companyName,
+      customerCode: l.customerCode || "",
+      customerTaxId: l.customerTaxId || "",
       contactPerson: l.contactPerson || "",
       phone: l.phone || "",
       jobType: l.jobType,
@@ -123,6 +171,8 @@ export default function SalesPipelinePage() {
       containerSpec: l.containerSpec || "",
       monthlyVolume: l.monthlyVolume ?? 10,
       quotedRate: l.quotedRate ?? 0,
+      lineItems: l.lineItems ? [...l.lineItems] : [],
+      validUntil: l.validUntil || "",
       estimatedCost: l.estimatedCost ?? 0,
       nextFollowUpDate: l.nextFollowUpDate || "",
       lostReason: l.lostReason || "",
@@ -258,6 +308,71 @@ export default function SalesPipelinePage() {
               >
                 <X className="h-5 w-5" />
               </button>
+            </div>
+
+            {/* Quick-Pick Existing Customer + Standard Rate Card Presets */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#195c72] mb-1">
+                    ดึงข้อมูลลูกค้าเดิมอัตโนมัติ (1 คลิก)
+                  </label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const c = state.masters.customers.find(
+                        (x) => x.id === e.target.value
+                      );
+                      if (!c) return;
+                      setForm((p) => ({
+                        ...p,
+                        companyName: c.name,
+                        customerCode: c.customerCode || "",
+                        customerTaxId: c.taxId || "",
+                        contactPerson: c.contactPerson || "",
+                        phone: c.phone || "",
+                        creditTermDays: c.creditTermDays ?? 30,
+                      }));
+                    }}
+                    className={inputCls}
+                  >
+                    <option value="">— เลือกลูกค้าจากทะเบียนเพื่อเติมข้อมูลอัตโนมัติ —</option>
+                    {state.masters.customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.customerCode ? `[${c.customerCode}] ` : ""}
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#195c72] mb-1">
+                    เลือกเรทเส้นทางมาตรฐาน (Rate Card Preset)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {RATE_CARD_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            pickupYard: preset.pickupYard,
+                            loadingPlace: preset.loadingPlace,
+                            returnYard: preset.returnYard,
+                            containerSpec: preset.containerSpec,
+                            quotedRate: preset.quotedRate,
+                            estimatedCost: preset.estimatedCost,
+                          }))
+                        }
+                        className="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:border-[#195c72] hover:bg-cyan-50 text-[11px] font-semibold text-slate-700"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -500,6 +615,131 @@ export default function SalesPipelinePage() {
                   </Link>
                 </div>
               )}
+              {/* Multi-line Quotation / Invoice Items */}
+              <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-xs font-bold text-slate-800">
+                    รายการย่อยในใบเสนอราคา / Invoice (เพิ่มได้หลายบรรทัด เช่น ค่าพิธีการศุลกากร + ค่าขนส่ง)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((p) => ({
+                        ...p,
+                        lineItems: [
+                          ...p.lineItems,
+                          {
+                            code: `TLC-${p.lineItems.length + 1}`,
+                            description: "",
+                            unit: "ต่อตู้",
+                            qty: 1,
+                            unitPrice: 0,
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    เพิ่มบรรทัดรายการ
+                  </button>
+                </div>
+                {form.lineItems.length > 0 && (
+                  <div className="space-y-2">
+                    {form.lineItems.map((it, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                        <input
+                          className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono"
+                          value={it.code}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              lineItems: p.lineItems.map((x, i) =>
+                                i === idx ? { ...x, code: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="TLC-1"
+                        />
+                        <input
+                          className="col-span-5 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                          value={it.description}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              lineItems: p.lineItems.map((x, i) =>
+                                i === idx
+                                  ? { ...x, description: e.target.value }
+                                  : x
+                              ),
+                            }))
+                          }
+                          placeholder="เช่น ตรวจปล่อยพิธีการศุลกากร / ค่าขนส่ง"
+                        />
+                        <input
+                          className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                          value={it.unit}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              lineItems: p.lineItems.map((x, i) =>
+                                i === idx ? { ...x, unit: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          placeholder="ต่อตู้"
+                        />
+                        <input
+                          type="number"
+                          className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs text-right font-bold"
+                          value={it.unitPrice || ""}
+                          onChange={(e) => {
+                            const price = Number(e.target.value) || 0;
+                            setForm((p) => {
+                              const nextItems = p.lineItems.map((x, i) =>
+                                i === idx ? { ...x, unitPrice: price } : x
+                              );
+                              const sum = nextItems.reduce(
+                                (s, x) => s + Number(x.unitPrice || 0) * Number(x.qty || 1),
+                                0
+                              );
+                              return {
+                                ...p,
+                                lineItems: nextItems,
+                                quotedRate: sum > 0 ? sum : p.quotedRate,
+                              };
+                            });
+                          }}
+                          placeholder="ราคา"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => {
+                              const nextItems = p.lineItems.filter(
+                                (_, i) => i !== idx
+                              );
+                              const sum = nextItems.reduce(
+                                (s, x) => s + Number(x.unitPrice || 0) * Number(x.qty || 1),
+                                0
+                              );
+                              return {
+                                ...p,
+                                lineItems: nextItems,
+                                quotedRate: sum > 0 ? sum : p.quotedRate,
+                              };
+                            })
+                          }
+                          className="col-span-1 p-1 text-slate-400 hover:text-rose-600 flex justify-center"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="sm:col-span-2 lg:col-span-3">
                 <label className={labelCls}>
                   เงื่อนไขเสนอราคาลูกค้า (แสดงบนใบเสนอราคา A4)
@@ -645,11 +885,52 @@ export default function SalesPipelinePage() {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
-                      onClick={() => setQuotePreview(l)}
+                      onClick={() => {
+                        setPreviewDocMode("QT");
+                        setQuotePreview(l);
+                      }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      ใบเสนอราคา A4
+                      ใบเสนอราคา (QT)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewDocMode("IV");
+                        setQuotePreview(l);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      ใบแจ้งหนี้ (Invoice)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const routeStr = [l.pickupYard, l.loadingPlace, l.returnYard]
+                          .filter(Boolean)
+                          .join(" → ");
+                        const lines = [
+                          `📋 ใบเสนอราคาค่าขนส่ง (${l.quoteNo})`,
+                          `เรียน: ${l.companyName}${l.contactPerson ? ` (${l.contactPerson})` : ""}`,
+                          `ประเภทงาน: ${l.jobType} | ตู้: ${l.containerSpec || "40'"}`,
+                          routeStr ? `เส้นทาง: ${routeStr}` : "",
+                          `💰 อัตราค่าขนส่ง: ฿${formatMoney(l.quotedRate)} / ตู้ (ยกเว้น VAT 0%, หัก ณ ที่จ่าย 1%)`,
+                          `เครดิตเทอม: ${l.creditTermDays ? `${l.creditTermDays} วัน` : "เงินสด (Cash)"}`,
+                          l.note ? `หมายเหตุ: ${l.note}` : "",
+                          `ผู้เสนอราคา: ${l.ownerName || "ฝ่ายขาย"} (${state.companyProfile?.name || "Truck TMS Pro"})`,
+                        ].filter(Boolean);
+                        try {
+                          await navigator.clipboard.writeText(lines.join("\n"));
+                          showToast("คัดลอกข้อความเสนอราคาสำหรับส่ง LINE ลูกค้าแล้ว ✓");
+                        } catch {
+                          showToast("ไม่สามารถคัดลอกอัตโนมัติได้");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b04b] text-white text-xs font-semibold"
+                    >
+                      ก๊อปส่ง LINE
                     </button>
                     {l.convertedBookingId ? (
                       <Link
@@ -775,7 +1056,9 @@ export default function SalesPipelinePage() {
           <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
             <div className="no-print px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="font-bold text-slate-900 text-sm">
-                พรีวิวใบเสนอราคา {quotePreview.quoteNo} (A4)
+                {previewDocMode === "IV"
+                  ? `พรีวิวใบแจ้งหนี้ / Proforma Invoice — IV-${quotePreview.quoteNo.replace(/^QT-/, "")} (A4)`
+                  : `พรีวิวใบเสนอราคา ${quotePreview.quoteNo} (A4)`}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -812,13 +1095,23 @@ export default function SalesPipelinePage() {
                     {state.companyProfile?.phone ? ` · Tel: ${state.companyProfile.phone}` : ""}
                   </div>
                   <h2 className="text-xl font-bold mt-1">
-                    QUOTATION / ใบเสนอราคา
+                    {previewDocMode === "IV"
+                      ? "PROFORMA INVOICE / ใบแจ้งหนี้ค่าขนส่ง"
+                      : "QUOTATION / ใบเสนอราคา"}
                   </h2>
                 </div>
                 <div className="text-right text-xs">
-                  <div className="font-bold text-sm">Ref No: {quotePreview.quoteNo}</div>
-                  <div>Quotation Date: {formatThaiDate(quotePreview.createdAt)}</div>
-                  <div>Valid Period: 30 Days</div>
+                  <div className="font-bold text-sm">
+                    {previewDocMode === "IV"
+                      ? `Invoice No: IV-${quotePreview.quoteNo.replace(/^QT-/, "")}`
+                      : `Ref No: ${quotePreview.quoteNo}`}
+                  </div>
+                  <div>Date: {formatThaiDate(quotePreview.createdAt)}</div>
+                  <div>
+                    {previewDocMode === "IV"
+                      ? `Ref Quote: ${quotePreview.quoteNo}`
+                      : "Valid Period: 30 Days"}
+                  </div>
                 </div>
               </div>
 
@@ -849,37 +1142,98 @@ export default function SalesPipelinePage() {
                       <th className="p-2 text-right w-32">Total THB</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr>
-                      <td className="p-3 text-center font-mono border-r border-slate-400">TLC-1</td>
-                      <td className="p-3 border-r border-slate-400">
-                        <div className="font-semibold">
-                          ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
-                        </div>
-                        <div className="text-slate-600 mt-0.5">
-                          เส้นทาง:{" "}
-                          {[
-                            quotePreview.pickupYard,
-                            quotePreview.loadingPlace,
-                            quotePreview.returnYard,
-                          ]
-                            .filter(Boolean)
-                            .join(" → ") || "ตามตกลง"}
-                        </div>
-                      </td>
-                      <td className="p-3 text-center border-r border-slate-400">
-                        {quotePreview.containerSpec || "40'"}
-                      </td>
-                      <td className="p-3 text-center border-r border-slate-400">ต่อตู้</td>
-                      <td className="p-3 text-right font-bold text-sm">
-                        ฿{formatMoney(quotePreview.quotedRate)}
-                      </td>
-                    </tr>
+                  <tbody className="divide-y divide-slate-300">
+                    {quotePreview.lineItems && quotePreview.lineItems.length > 0 ? (
+                      quotePreview.lineItems.map((it, idx) => (
+                        <tr key={idx}>
+                          <td className="p-2.5 text-center font-mono border-r border-slate-400">
+                            {it.code || `TLC-${idx + 1}`}
+                          </td>
+                          <td className="p-2.5 border-r border-slate-400">
+                            <div className="font-semibold">{it.description}</div>
+                          </td>
+                          <td className="p-2.5 text-center border-r border-slate-400">
+                            {quotePreview.containerSpec || "40'"}
+                          </td>
+                          <td className="p-2.5 text-center border-r border-slate-400">
+                            {it.unit || "ต่อตู้"}
+                          </td>
+                          <td className="p-2.5 text-right font-bold text-sm">
+                            ฿{formatMoney(Number(it.unitPrice || 0) * Number(it.qty || 1))}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td className="p-3 text-center font-mono border-r border-slate-400">TLC-1</td>
+                        <td className="p-3 border-r border-slate-400">
+                          <div className="font-semibold">
+                            ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
+                          </div>
+                          <div className="text-slate-600 mt-0.5">
+                            เส้นทาง:{" "}
+                            {[
+                              quotePreview.pickupYard,
+                              quotePreview.loadingPlace,
+                              quotePreview.returnYard,
+                            ]
+                              .filter(Boolean)
+                              .join(" → ") || "ตามตกลง"}
+                          </div>
+                        </td>
+                        <td className="p-3 text-center border-r border-slate-400">
+                          {quotePreview.containerSpec || "40'"}
+                        </td>
+                        <td className="p-3 text-center border-r border-slate-400">ต่อตู้</td>
+                        <td className="p-3 text-right font-bold text-sm">
+                          ฿{formatMoney(quotePreview.quotedRate)}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
                 <div className="border border-slate-800 rounded px-3 py-1.5 text-center text-xs font-bold bg-slate-50">
-                  # {numberToThaiBahtText(quotePreview.quotedRate)} #
+                  #{" "}
+                  {numberToThaiBahtText(
+                    previewDocMode === "IV"
+                      ? quotePreview.quotedRate * 0.99
+                      : quotePreview.quotedRate
+                  )}{" "}
+                  #
                 </div>
+
+                {previewDocMode === "IV" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+                    <div className="border border-slate-300 rounded-lg p-3 bg-slate-50 space-y-1">
+                      <div className="font-bold text-slate-800">
+                        ช่องทางโอนเงินชำระค่าบริการ (Bank Transfer):
+                      </div>
+                      <div className="text-slate-700">
+                        {state.companyProfile?.bankAccount ||
+                          "ธ.กสิกรไทย (ตั้งค่าเลขบัญชีได้ที่เมนู ไอที & ระบบ)"}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        กรุณาส่งหลักฐานการโอนเงินและใบ 50 ทวิ (1%) มายังฝ่ายขาย/บัญชี
+                      </div>
+                    </div>
+                    <div className="border border-slate-800 rounded-lg p-3 space-y-1">
+                      <div className="flex justify-between">
+                        <span>ค่าขนส่ง (ยกเว้น VAT 0%)</span>
+                        <span className="font-semibold">
+                          ฿{formatMoney(quotePreview.quotedRate)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-rose-700">
+                        <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
+                        <span>−฿{formatMoney(quotePreview.quotedRate * 0.01)}</span>
+                      </div>
+                      <div className="flex justify-between border-t border-slate-800 pt-1 text-sm font-bold">
+                        <span>ยอดโอนชำระสุทธิ</span>
+                        <span>฿{formatMoney(quotePreview.quotedRate * 0.99)}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="text-xs border border-slate-300 rounded-lg p-3 space-y-1">
