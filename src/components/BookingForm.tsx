@@ -12,9 +12,13 @@ import {
   Copy,
   ChevronDown,
   ChevronRight,
+  Anchor,
+  Ship,
+  Clock,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { ContainerCargoPickerModal } from "./ContainerCargoPickerModal";
+import { PortShippingPickerModal } from "./PortShippingPickerModal";
 import { JOB_TYPES, type Booking, type JobType } from "@/types/tms";
 
 interface BookingFormProps {
@@ -26,6 +30,9 @@ export function BookingForm({ existing }: BookingFormProps) {
   const { state, activeRole, saveBooking, saveMaster, showToast } = useTMS();
 
   const [showPicker, setShowPicker] = useState(false);
+  const [portPickerTarget, setPortPickerTarget] = useState<
+    "pickup" | "return" | null
+  >(null);
   const [showMoreDetails, setShowMoreDetails] = useState(
     Boolean(existing?.ship || existing?.voyage || existing?.shipper)
   );
@@ -68,6 +75,10 @@ export function BookingForm({ existing }: BookingFormProps) {
     receiptAddress: existing?.receiptAddress || "",
     ship: existing?.ship || "",
     voyage: existing?.voyage || "",
+    shippingLine: existing?.shippingLine || "",
+    terminalCode: existing?.terminalCode || "",
+    demurrageDate: existing?.demurrageDate || "",
+    detentionDate: existing?.detentionDate || "",
     freightRate: existing?.freightRate ?? 0,
   });
 
@@ -117,10 +128,14 @@ export function BookingForm({ existing }: BookingFormProps) {
       shipper: src.shipper || "",
       receiptName: src.receiptName || "",
       receiptAddress: src.receiptAddress || "",
+      shippingLine: src.shippingLine || "",
+      terminalCode: src.terminalCode || "",
       freightRate: src.freightRate ?? 0,
       refDocNo: "",
       plannedPickup: "",
       cutoffDate: "",
+      demurrageDate: "",
+      detentionDate: "",
     }));
     showToast(`ก๊อปข้อมูลจาก ${src.id} (${src.customer}) แล้ว — แก้แค่วันที่และเลข Booking ได้เลย ✓`);
   };
@@ -372,18 +387,29 @@ export function BookingForm({ existing }: BookingFormProps) {
             />
           </div>
 
-          {/* 6. Route: Pickup Yard -> Return Yard (Single Smart Combo Inputs) */}
+          {/* 6. Route: Pickup Yard -> Return Yard (Single Smart Combo Inputs + Port Picker) */}
           <div>
-            <label className={labelCls}>6. ลานรับตู้</label>
-            <input
-              list="booking-pickup-list"
-              className={inputCls}
-              value={form.pickupYard}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, pickupYard: e.target.value }))
-              }
-              placeholder="เช่น ลานลาดกระบัง (ICD)"
-            />
+            <label className={labelCls}>6. ลานรับตู้ / ท่าเรือต้นทาง</label>
+            <div className="flex gap-2">
+              <input
+                list="booking-pickup-list"
+                className={inputCls}
+                value={form.pickupYard}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, pickupYard: e.target.value }))
+                }
+                placeholder="เช่น ลานลาดกระบัง (ICD)"
+              />
+              <button
+                type="button"
+                onClick={() => setPortPickerTarget("pickup")}
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-[#195c72] text-xs font-bold"
+                title="เลือกท่าเรือ / เทอร์มินอล / สายเรือ"
+              >
+                <Anchor className="h-3.5 w-3.5" />
+                เลือกท่า
+              </button>
+            </div>
             <datalist id="booking-pickup-list">
               {state.masters.pickup.map((p) => (
                 <option key={p.id} value={p.name} />
@@ -391,22 +417,98 @@ export function BookingForm({ existing }: BookingFormProps) {
             </datalist>
           </div>
           <div>
-            <label className={labelCls}>ลานคืนตู้ / ท่าเรือ</label>
-            <input
-              list="booking-return-list"
-              className={inputCls}
-              value={form.returnYard}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, returnYard: e.target.value }))
-              }
-              placeholder="เช่น ท่าเรือแหลมฉบัง (LCB)"
-            />
+            <label className={labelCls}>ลานคืนตู้ / ท่าเรือปลายทาง</label>
+            <div className="flex gap-2">
+              <input
+                list="booking-return-list"
+                className={inputCls}
+                value={form.returnYard}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, returnYard: e.target.value }))
+                }
+                placeholder="เช่น ท่าเรือแหลมฉบัง ท่า B4"
+              />
+              <button
+                type="button"
+                onClick={() => setPortPickerTarget("return")}
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-[#195c72] text-xs font-bold"
+                title="เลือกท่าเรือ / เทอร์มินอล / สายเรือ"
+              >
+                <Anchor className="h-3.5 w-3.5" />
+                เลือกท่า
+              </button>
+            </div>
             <datalist id="booking-return-list">
               {state.masters.returns.map((r) => (
                 <option key={r.id} value={r.name} />
               ))}
             </datalist>
           </div>
+
+          {/* Selected Shipping Line / Terminal Badge (shown when picked) */}
+          {(form.shippingLine || form.terminalCode) && (
+            <div className="md:col-span-2 flex items-center justify-between gap-2 flex-wrap rounded-xl bg-cyan-50/70 border border-cyan-200 px-3.5 py-2 text-xs">
+              <div className="flex items-center gap-2 flex-wrap text-slate-700">
+                <Ship className="h-4 w-4 text-[#195c72]" />
+                {form.shippingLine && (
+                  <span>
+                    สายเรือ:{" "}
+                    <strong className="text-[#195c72]">{form.shippingLine}</strong>
+                  </span>
+                )}
+                {form.terminalCode && (
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-cyan-200 font-mono text-[11px] font-bold text-[#195c72]">
+                    {form.terminalCode}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPortPickerTarget("return")}
+                className="text-[11px] font-bold text-[#195c72] hover:underline"
+              >
+                เปลี่ยนท่าเรือ / สายเรือ
+              </button>
+            </div>
+          )}
+
+          {/* Smart Conditional: Import Demurrage & Detention Free Time */}
+          {form.jobType === "Import" && (
+            <div className="md:col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
+              <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-amber-600" />
+                วันฟรีงานขาเข้า (Import Free Time — กันค่าปรับ Demurrage / Detention)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>
+                    Demurrage Free Time (วันฟรีจอดตู้ในท่าเรือ)
+                  </label>
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={form.demurrageDate}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, demurrageDate: e.target.value }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    Detention Free Time (วันฟรีคืนตู้เปล่าสายเรือ)
+                  </label>
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={form.detentionDate}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, detentionDate: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Freight Rate (Visible ONLY to Sales+CS, Accounting, Admin — hidden from Dispatch!) */}
           {canSeePrice && (
@@ -765,6 +867,32 @@ export function BookingForm({ existing }: BookingFormProps) {
             temperature: picked.suggestedTemp ?? p.temperature,
             ventilationValue: picked.suggestedVent ?? p.ventilationValue,
             ventilationUnit: picked.suggestedVentUnit ?? p.ventilationUnit,
+          }))
+        }
+      />
+
+      <PortShippingPickerModal
+        open={portPickerTarget !== null}
+        onClose={() => setPortPickerTarget(null)}
+        targetField={portPickerTarget || "return"}
+        currentPort={
+          portPickerTarget === "pickup" ? form.pickupYard : form.returnYard
+        }
+        currentTerminalCode={form.terminalCode}
+        currentShippingLine={form.shippingLine}
+        onApply={(picked) =>
+          setForm((p) => ({
+            ...p,
+            pickupYard:
+              portPickerTarget === "pickup" && picked.portName
+                ? picked.portName
+                : p.pickupYard,
+            returnYard:
+              portPickerTarget === "return" && picked.portName
+                ? picked.portName
+                : p.returnYard,
+            terminalCode: picked.terminalCode || p.terminalCode,
+            shippingLine: picked.shippingLine || p.shippingLine,
           }))
         }
       />

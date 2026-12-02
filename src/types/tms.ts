@@ -350,6 +350,10 @@ export interface Booking {
   receiptAddress?: string;
   ship?: string;
   voyage?: string;
+  shippingLine?: string; // สายเรือ เช่น Maersk, MSC, Evergreen, ONE
+  terminalCode?: string; // รหัสท่าเรือ เช่น LCB-B4, ICD-M2, BKP-EAST
+  demurrageDate?: string; // วันหมด Free Time ท่าเรือ (Import Demurrage)
+  detentionDate?: string; // วันหมด Free Time คืนตู้เปล่า (Import Detention)
   freightRate?: number; // ค่าขนส่งมาตรฐานต่อตู้ (บาท)
   // Accounting & Job Document Vault
   billingStatus?: JobBillingStatus;
