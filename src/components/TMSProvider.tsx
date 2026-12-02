@@ -285,7 +285,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem("truck-tms-module-visibility-v1");
+      const raw = window.localStorage.getItem("truck-tms-module-visibility-v2");
       if (raw) {
         const parsed = JSON.parse(raw);
         setModuleVisibilityState({ ...DEFAULT_MODULE_VISIBILITY, ...parsed });
@@ -300,7 +300,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
       const next = { ...prev, ...patch };
       try {
         window.localStorage.setItem(
-          "truck-tms-module-visibility-v1",
+          "truck-tms-module-visibility-v2",
           JSON.stringify(next)
         );
       } catch {

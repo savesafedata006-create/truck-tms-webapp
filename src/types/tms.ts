@@ -559,7 +559,7 @@ export interface ModuleVisibility {
 
 export const DEFAULT_MODULE_VISIBILITY: ModuleVisibility = {
   consolidatedBilling: true,
-  ocrScanner: true,
+  ocrScanner: false,
   thaiTaxCenter: true,
   assetsAndBank: false,
   arAgingAndTruckPnl: true,
