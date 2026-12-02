@@ -19,7 +19,7 @@ export function canAccessPath(
   }
 
   if (pathname === "/") {
-    return role === "dispatch" || role === "accounting";
+    return role === "dispatch" || role === "accounting" || role === "sales";
   }
   if (pathname.startsWith("/sales")) {
     return role === "sales" || role === "accounting";
@@ -34,7 +34,7 @@ export function canAccessPath(
     return role === "dispatch" || role === "fleet_fuel" || role === "accounting";
   }
   if (pathname.startsWith("/print")) {
-    return role === "dispatch" || role === "accounting";
+    return role === "dispatch" || role === "accounting" || role === "sales";
   }
   if (pathname.startsWith("/driver")) {
     return role === "dispatch";
