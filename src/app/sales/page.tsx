@@ -991,9 +991,9 @@ function SalesPipelineInner() {
           <button
             type="button"
             onClick={openNew}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+            className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             เพิ่มลูกค้าเป้าหมาย / ใบเสนอราคา
           </button>
         </div>
@@ -1574,15 +1574,15 @@ function SalesPipelineInner() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-              <div className="md:col-span-5 relative">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 items-center">
+              <div className="sm:col-span-2 xl:col-span-5 relative">
                 <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="พิมพ์เลข Invoice, เลข QT, เลข BN, เลข Booking, ชื่อบริษัท, POD/EIR..."
-                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
+                  className="w-full h-10 rounded-lg border border-slate-300 bg-white pl-9 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-[#195c72]/30"
                 />
                 {docSearch && (
                   <button
@@ -1594,7 +1594,7 @@ function SalesPipelineInner() {
                   </button>
                 )}
               </div>
-              <div className="md:col-span-3">
+              <div className="sm:col-span-1 xl:col-span-3">
                 <select
                   aria-label="ประเภทเอกสาร"
                   value={docTypeFilter}
@@ -1603,7 +1603,7 @@ function SalesPipelineInner() {
                       e.target.value as "ALL" | "QT_IV" | "INVOICE_BN" | "JOB_DOC"
                     )
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
                 >
                   <option value="ALL">เอกสารทุกประเภท</option>
                   <option value="INVOICE_BN">Invoice / ใบวางบิลจริง (บัญชี)</option>
@@ -1611,21 +1611,21 @@ function SalesPipelineInner() {
                   <option value="JOB_DOC">เอกสารแนบงาน (POD / EIR / D/O / 50 ทวิ)</option>
                 </select>
               </div>
-              <div className="md:col-span-4 flex items-center gap-1.5">
+              <div className="sm:col-span-1 xl:col-span-4 flex items-center gap-1.5 min-w-0">
                 <input
                   type="date"
                   aria-label="ตั้งแต่วันที่เอกสาร"
                   value={docDateFrom}
                   onChange={(e) => setDocDateFrom(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                  className="flex-1 min-w-0 h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs"
                 />
-                <span className="text-xs text-slate-400">ถึง</span>
+                <span className="text-xs text-slate-400 shrink-0">ถึง</span>
                 <input
                   type="date"
                   aria-label="ถึงวันที่เอกสาร"
                   value={docDateTo}
                   onChange={(e) => setDocDateTo(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                  className="flex-1 min-w-0 h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs"
                 />
                 {(docSearch || docTypeFilter !== "ALL" || docDateFrom || docDateTo) && (
                   <button
@@ -1636,7 +1636,7 @@ function SalesPipelineInner() {
                       setDocDateFrom("");
                       setDocDateTo("");
                     }}
-                    className="px-2.5 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap"
+                    className="shrink-0 h-10 px-2.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold whitespace-nowrap"
                   >
                     ล้าง
                   </button>

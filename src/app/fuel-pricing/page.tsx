@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   Snowflake,
   ArrowRightCircle,
+  Pin,
+  Eye,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { formatMoney } from "@/lib/calculations";
@@ -52,7 +54,7 @@ export default function FuelAndPricingPage() {
   const [targetMarginPct, setTargetMarginPct] = useState(25);
   const [customSellPrice, setCustomSellPrice] = useState("");
 
-  // Live Thai Diesel Price Board
+  // Live Thai Fuel Price Board (All Grades + Pin / Hide Others)
   const [liveFuel, setLiveFuel] = useState<{
     source: "live" | "fallback";
     updatedAt: string;
@@ -63,11 +65,35 @@ export default function FuelAndPricingPage() {
       dieselB7: number;
       dieselPremium: number;
       color: string;
+      grades?: Array<{
+        key: string;
+        nameTh: string;
+        price: number;
+        category: "diesel" | "gasohol" | "benzine";
+      }>;
     }>;
     history: Array<{ label: string; price: number }>;
   } | null>(null);
+  const [fuelCatFilter, setFuelCatFilter] = useState<
+    "ALL" | "diesel" | "gasohol_benzine"
+  >("ALL");
+  const [pinnedFuelKeys, setPinnedFuelKeys] = useState<string[]>([]);
+  const [showOnlyPinned, setShowOnlyPinned] = useState(false);
+  const [activeFuelLabel, setActiveFuelLabel] = useState<string>("");
 
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("tms-pinned-fuels-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.pinned)) setPinnedFuelKeys(parsed.pinned);
+        if (typeof parsed.onlyPinned === "boolean") {
+          setShowOnlyPinned(parsed.onlyPinned);
+        }
+      }
+    } catch {
+      // ignore
+    }
     fetch("/api/fuel-prices")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -77,6 +103,27 @@ export default function FuelAndPricingPage() {
         // ignore offline
       });
   }, []);
+
+  const savePinPrefs = (nextPinned: string[], nextOnly: boolean) => {
+    setPinnedFuelKeys(nextPinned);
+    setShowOnlyPinned(nextOnly);
+    try {
+      window.localStorage.setItem(
+        "tms-pinned-fuels-v1",
+        JSON.stringify({ pinned: nextPinned, onlyPinned: nextOnly })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const togglePinFuel = (fuelId: string) => {
+    const exists = pinnedFuelKeys.includes(fuelId);
+    const next = exists
+      ? pinnedFuelKeys.filter((k) => k !== fuelId)
+      : [...pinnedFuelKeys, fuelId];
+    savePinPrefs(next, next.length === 0 ? false : showOnlyPinned);
+  };
 
   const handleTractorChange = (id: string) => {
     setSelectedTractorId(id);
@@ -222,14 +269,14 @@ export default function FuelAndPricingPage() {
 
   return (
     <div className="space-y-5">
-      {/* Live Thai Diesel Price Board */}
+      {/* Live Thai Fuel Price Board (All Grades + Pin & Hide Others) */}
       {liveFuel && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Fuel className="h-4 w-4 text-amber-600" />
               <span className="text-sm font-bold text-slate-900">
-                กระดานราคาน้ำมันดีเซลไทยวันนี้ (บาท/ลิตร)
+                กระดานราคาน้ำมันไทยวันนี้ (บาท/ลิตร)
               </span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -240,41 +287,197 @@ export default function FuelAndPricingPage() {
               >
                 {liveFuel.source === "live" ? "● Live API" : "ราคามาตรฐานอ้างอิง"}
               </span>
+              {activeFuelLabel && (
+                <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 text-[#195c72] border border-cyan-200 text-[11px] font-bold">
+                  กำลังใช้คำนวณ: {activeFuelLabel}
+                </span>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => setDieselPrice(liveFuel.todayAvg)}
-              className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
-            >
-              ใช้ราคาเฉลี่ย (฿{liveFuel.todayAvg.toFixed(2)}) คำนวณ
-            </button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {liveFuel.stations.map((st) => (
+
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
-                key={st.brand}
                 type="button"
-                onClick={() => setDieselPrice(st.dieselB7)}
-                className="rounded-xl border border-slate-200 hover:border-[#195c72] bg-slate-50/70 hover:bg-cyan-50/50 p-2.5 text-left transition-colors"
-                title="คลิกเพื่อใช้ราคานี้คำนวณทันที"
+                onClick={() => {
+                  if (pinnedFuelKeys.length === 0) return;
+                  savePinPrefs(pinnedFuelKeys, !showOnlyPinned);
+                }}
+                disabled={pinnedFuelKeys.length === 0}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                  showOnlyPinned
+                    ? "bg-[#195c72] text-white border-[#195c72]"
+                    : pinnedFuelKeys.length > 0
+                    ? "bg-cyan-50 text-[#195c72] border-cyan-200 hover:bg-cyan-100"
+                    : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                }`}
               >
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: st.color }}
-                  />
-                  <span className="text-xs font-bold text-slate-800 truncate">
-                    {st.brandTh}
-                  </span>
-                </div>
-                <div className="text-base font-bold text-[#195c72] mt-1">
-                  ฿{st.dieselB7.toFixed(2)}
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  พรีเมียม ฿{st.dieselPremium.toFixed(2)}
-                </div>
+                {showOnlyPinned ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    แสดงทั้งหมด
+                  </>
+                ) : (
+                  <>
+                    <Pin className="h-3.5 w-3.5" />
+                    แสดงเฉพาะที่ปักหมุด ({pinnedFuelKeys.length})
+                  </>
+                )}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setDieselPrice(liveFuel.todayAvg);
+                  setActiveFuelLabel(
+                    `ราคาเฉลี่ยดีเซล B7 (฿${liveFuel.todayAvg.toFixed(2)})`
+                  );
+                }}
+                className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
+              >
+                ใช้เฉลี่ยดีเซล (฿{liveFuel.todayAvg.toFixed(2)})
+              </button>
+            </div>
+          </div>
+
+          {/* Category Filter + Hint */}
+          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 pb-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  ["ALL", "ทุกชนิดน้ำมัน"],
+                  ["diesel", "เฉพาะดีเซล (รถหัวลาก)"],
+                  ["gasohol_benzine", "แก๊สโซฮอล์ / เบนซิน (รถเซลล์)"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFuelCatFilter(k)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                    fuelCatFilter === k
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-slate-500">
+              กดไอคอน 📌 เพื่อปักหมุดน้ำมันที่ใช้ประจำ แล้วกด &quot;แสดงเฉพาะที่ปักหมุด&quot; เพื่อซ่อนตัวอื่น
+            </span>
+          </div>
+
+          {/* Station Cards with Full Fuel Grade Breakdown */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {liveFuel.stations
+              .map((st) => {
+                const rawGrades = st.grades || [
+                  {
+                    key: "diesel_b7",
+                    nameTh: "ดีเซล B7",
+                    price: st.dieselB7,
+                    category: "diesel" as const,
+                  },
+                  {
+                    key: "diesel_premium",
+                    nameTh: "ดีเซลพรีเมียม",
+                    price: st.dieselPremium,
+                    category: "diesel" as const,
+                  },
+                ];
+                const visibleGrades = rawGrades.filter((g) => {
+                  const fid = `${st.brand}:${g.key}`;
+                  if (showOnlyPinned && !pinnedFuelKeys.includes(fid)) {
+                    return false;
+                  }
+                  if (fuelCatFilter === "diesel" && g.category !== "diesel") {
+                    return false;
+                  }
+                  if (
+                    fuelCatFilter === "gasohol_benzine" &&
+                    g.category === "diesel"
+                  ) {
+                    return false;
+                  }
+                  return true;
+                });
+                return { st, visibleGrades };
+              })
+              .filter((x) => x.visibleGrades.length > 0)
+              .map(({ st, visibleGrades }) => (
+                <div
+                  key={st.brand}
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: st.color }}
+                      />
+                      <span className="text-xs font-extrabold text-slate-900">
+                        {st.brandTh}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      {visibleGrades.length} ชนิด
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    {visibleGrades.map((g) => {
+                      const fid = `${st.brand}:${g.key}`;
+                      const isPinned = pinnedFuelKeys.includes(fid);
+                      const isSelected =
+                        activeFuelLabel ===
+                        `${st.brandTh} • ${g.nameTh} (฿${g.price.toFixed(2)})`;
+                      return (
+                        <div
+                          key={fid}
+                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs transition-colors ${
+                            isSelected
+                              ? "bg-cyan-100/80 border border-cyan-300"
+                              : isPinned
+                              ? "bg-amber-50/70 border border-amber-200"
+                              : "bg-white border border-slate-100 hover:border-cyan-200"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDieselPrice(g.price);
+                              setActiveFuelLabel(
+                                `${st.brandTh} • ${g.nameTh} (฿${g.price.toFixed(2)})`
+                              );
+                            }}
+                            className="flex-1 flex items-center justify-between gap-2 text-left"
+                            title="คลิกเพื่อนำราคานี้ไปคำนวณทันที"
+                          >
+                            <span className="font-semibold text-slate-700 truncate">
+                              {g.nameTh}
+                            </span>
+                            <span className="font-extrabold text-[#195c72] whitespace-nowrap">
+                              ฿{g.price.toFixed(2)}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePinFuel(fid)}
+                            aria-label={isPinned ? "เลิกปักหมุด" : "ปักหมุดน้ำมันนี้"}
+                            title={isPinned ? "เลิกปักหมุด" : "ปักหมุดน้ำมันที่ใช้ประจำ"}
+                            className={`p-1 rounded transition-colors ${
+                              isPinned
+                                ? "bg-amber-400 text-white"
+                                : "text-slate-300 hover:text-amber-600 hover:bg-amber-50"
+                            }`}
+                          >
+                            <Pin className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
           </div>
         </div>
       )}
