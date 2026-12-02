@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Briefcase,
   Plus,
@@ -111,7 +111,22 @@ const EMPTY_FORM = {
 };
 
 export default function SalesPipelinePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-16 text-center text-slate-500 text-sm">
+          กำลังโหลดหน้าฝ่ายขาย...
+        </div>
+      }
+    >
+      <SalesPipelineInner />
+    </Suspense>
+  );
+}
+
+function SalesPipelineInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     state,
     ready,
@@ -192,30 +207,75 @@ export default function SalesPipelinePage() {
   const [actNote, setActNote] = useState("");
   const [notifiedDue, setNotifiedDue] = useState(false);
 
+  const tabParam = searchParams.get("tab");
+
   useEffect(() => {
     setNow(todayISO());
-    if (typeof window !== "undefined") {
-      const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam === "documents") setActiveTab("DOCUMENTS");
-      else if (tabParam === "dashboard") setActiveTab("DASHBOARD");
-      else if (tabParam === "team") setActiveTab("TEAM");
-    }
   }, []);
+
+  useEffect(() => {
+    if (tabParam === "documents") setActiveTab("DOCUMENTS");
+    else if (tabParam === "dashboard") setActiveTab("DASHBOARD");
+    else if (tabParam === "team") setActiveTab("TEAM");
+    else setActiveTab("PIPELINE");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("tms-sales-tab-change", { detail: tabParam || "pipeline" })
+      );
+    }
+  }, [tabParam]);
+
+  const selectTab = useCallback(
+    (next: "DASHBOARD" | "PIPELINE" | "DOCUMENTS" | "TEAM") => {
+      setActiveTab(next);
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "PIPELINE") params.delete("tab");
+      else params.set("tab", next.toLowerCase());
+      const qs = params.toString();
+      router.replace(qs ? `/sales?${qs}` : "/sales", { scroll: false });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("tms-sales-tab-change", {
+            detail: next === "PIPELINE" ? "pipeline" : next.toLowerCase(),
+          })
+        );
+      }
+    },
+    [router, searchParams]
+  );
 
   const leads = useMemo(() => state.salesLeads || [], [state.salesLeads]);
 
+  // Normalize owner name (e.g. "เซลล์ก้อง" -> "[SLS-001] เซลล์ก้อง") to prevent duplicate reps
+  const normalizeOwner = useCallback(
+    (raw?: string) => {
+      const cleaned = (raw || "").trim();
+      if (!cleaned) return "ยังไม่ระบุผู้ดูแล";
+      const match = (state.users || []).find(
+        (u) =>
+          u.active &&
+          u.role !== "driver" &&
+          (cleaned === `[${u.employeeCode}] ${u.name}` ||
+            cleaned === u.name ||
+            cleaned.includes(u.employeeCode))
+      );
+      return match ? `[${match.employeeCode}] ${match.name}` : cleaned;
+    },
+    [state.users]
+  );
+
   const ownerFilterOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const l of leads) {
-      if (l.ownerName?.trim()) set.add(l.ownerName.trim());
-    }
     for (const u of state.users || []) {
       if (u.active && u.role !== "driver") {
         set.add(`[${u.employeeCode}] ${u.name}`);
       }
     }
+    for (const l of leads) {
+      if (l.ownerName?.trim()) set.add(normalizeOwner(l.ownerName));
+    }
     return Array.from(set);
-  }, [leads, state.users]);
+  }, [leads, state.users, normalizeOwner]);
 
   const hasActiveFilters =
     stageFilter !== "ALL" ||
@@ -445,7 +505,7 @@ export default function SalesPipelinePage() {
     const q = searchQuery.trim().toLowerCase();
     const result = leads.filter((l) => {
       if (stageFilter !== "ALL" && l.stage !== stageFilter) return false;
-      if (ownerFilter !== "ALL" && (l.ownerName || "").trim() !== ownerFilter) {
+      if (ownerFilter !== "ALL" && normalizeOwner(l.ownerName) !== ownerFilter) {
         return false;
       }
       if (jobTypeFilter !== "ALL" && l.jobType !== jobTypeFilter) return false;
@@ -643,7 +703,7 @@ export default function SalesPipelinePage() {
         dormantDays: 0,
       };
       existing.leadIds.push(l.id);
-      if (l.ownerName?.trim()) existing.ownerName = l.ownerName.trim();
+      if (l.ownerName?.trim()) existing.ownerName = normalizeOwner(l.ownerName);
       if (!existing.customerCode && l.customerCode) {
         existing.customerCode = l.customerCode;
       }
@@ -687,7 +747,7 @@ export default function SalesPipelinePage() {
     const reps = Array.from(repNames).map((rep) => {
       const mine = companies.filter((c) => c.ownerName === rep);
       const repLeads = leads.filter(
-        (l) => (l.ownerName?.trim() || "ยังไม่ระบุผู้ดูแล") === rep
+        (l) => normalizeOwner(l.ownerName) === rep
       );
       const won = repLeads.filter((l) => l.stage === "ปิดดีลได้งาน").length;
       const active = repLeads.filter(
@@ -839,6 +899,7 @@ export default function SalesPipelinePage() {
   }, [salesStaffOptions]);
 
   const openNew = () => {
+    selectTab("PIPELINE");
     setEditing(null);
     setForm({ ...EMPTY_FORM, ownerName: defaultOwnerLabel });
     setShowForm(true);
@@ -932,7 +993,7 @@ export default function SalesPipelinePage() {
         <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-2">
           <button
             type="button"
-            onClick={() => setActiveTab("DASHBOARD")}
+            onClick={() => selectTab("DASHBOARD")}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
               activeTab === "DASHBOARD"
                 ? "bg-[#195c72] text-white shadow-sm"
@@ -944,7 +1005,7 @@ export default function SalesPipelinePage() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("PIPELINE")}
+            onClick={() => selectTab("PIPELINE")}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
               activeTab === "PIPELINE"
                 ? "bg-[#195c72] text-white shadow-sm"
@@ -956,7 +1017,7 @@ export default function SalesPipelinePage() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("DOCUMENTS")}
+            onClick={() => selectTab("DOCUMENTS")}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
               activeTab === "DOCUMENTS"
                 ? "bg-[#195c72] text-white shadow-sm"
@@ -968,7 +1029,7 @@ export default function SalesPipelinePage() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("TEAM")}
+            onClick={() => selectTab("TEAM")}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
               activeTab === "TEAM"
                 ? "bg-[#195c72] text-white shadow-sm"
@@ -1181,7 +1242,7 @@ export default function SalesPipelinePage() {
                   type="button"
                   onClick={() => {
                     setOnlyDueToday(true);
-                    setActiveTab("PIPELINE");
+                    selectTab("PIPELINE");
                   }}
                   className="text-[11px] font-bold text-rose-700 hover:underline mt-0.5"
                 >
@@ -1582,6 +1643,9 @@ export default function SalesPipelinePage() {
           </div>
         )}
 
+        {/* PIPELINE TAB BODY (Only shown when activeTab === "PIPELINE" — zero UI duplication!) */}
+        {activeTab === "PIPELINE" && (
+          <>
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
@@ -2912,6 +2976,8 @@ export default function SalesPipelinePage() {
             ))
           )}
         </div>
+          </>
+        )}
       </div>
 
       {/* A4 Quotation Preview Modal */}

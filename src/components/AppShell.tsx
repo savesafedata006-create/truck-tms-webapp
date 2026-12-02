@@ -88,6 +88,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [fontMode, setFontMode] = useState<"normal" | "large" | "xlarge">("normal");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [mastersExpanded, setMastersExpanded] = useState(false);
+  const [salesTab, setSalesTab] = useState<string>("pipeline");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncTab = () => {
+      const t = new URLSearchParams(window.location.search).get("tab") || "pipeline";
+      setSalesTab(t);
+    };
+    syncTab();
+    const onCustom = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) setSalesTab(detail);
+    };
+    window.addEventListener("tms-sales-tab-change", onCustom);
+    window.addEventListener("popstate", syncTab);
+    return () => {
+      window.removeEventListener("tms-sales-tab-change", onCustom);
+      window.removeEventListener("popstate", syncTab);
+    };
+  }, [pathname]);
 
   const toggleGroup = (title: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
@@ -202,21 +222,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           href: "/sales?tab=dashboard",
           label: "แดชบอร์ดภาพรวม & สถานะงาน",
           icon: <BarChart3 className="h-4 w-4" />,
-          active: false,
+          active: pathname === "/sales" && salesTab === "dashboard",
           roles: ["admin", "sales"],
         },
         {
           href: "/sales",
           label: "งานขาย & ใบเสนอราคา",
           icon: <Briefcase className="h-4 w-4" />,
-          active: pathname === "/sales",
+          active: pathname === "/sales" && salesTab === "pipeline",
           roles: ["admin", "sales"],
         },
         {
           href: "/sales?tab=documents",
           label: "ค้นหาอินวอย & ประวัติเอกสาร",
           icon: <FileText className="h-4 w-4" />,
-          active: false,
+          active: pathname === "/sales" && salesTab === "documents",
+          roles: ["admin", "sales"],
+        },
+        {
+          href: "/sales?tab=team",
+          label: "หัวหน้าเซลล์ & โอนงานทีม",
+          icon: <Users className="h-4 w-4" />,
+          active: pathname === "/sales" && salesTab === "team",
           roles: ["admin", "sales"],
         },
         {
@@ -359,7 +386,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     "/accounting",
     "/payroll",
     "/sales",
+    "/sales?tab=dashboard",
     "/sales?tab=documents",
+    "/sales?tab=team",
     "/fuel-pricing",
     "/my-portal",
     "/masters/drivers",
