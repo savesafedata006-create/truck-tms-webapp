@@ -20,8 +20,10 @@ import {
   LayoutGrid,
   Table2,
   CalendarDays,
+  FileSpreadsheet,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import { DispatchSheetView } from "@/components/DispatchSheetView";
 import {
   ActualTimestampsModal,
   FiveLegAssignModal,
@@ -72,7 +74,7 @@ export default function DispatchSchedulePage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"ALL" | "UNASSIGNED" | "IN_TRANSIT" | TripStage>("ALL");
   const [dateFilter, setDateFilter] = useState<"ALL" | "YESTERDAY" | "TODAY" | "TOMORROW">("ALL");
-  const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [viewMode, setViewMode] = useState<"sheet" | "table" | "card">("sheet");
   const [legModal, setLegModal] = useState<{
     bookingId: string;
     tripId: string;
@@ -109,13 +111,15 @@ export default function DispatchSchedulePage() {
       const saved = window.localStorage.getItem("truck-tms-smart-match");
       if (saved === "off") setSmartMatchEnabled(false);
       const savedView = window.localStorage.getItem("truck-tms-dispatch-view");
-      if (savedView === "card" || savedView === "table") setViewMode(savedView);
+      if (savedView === "sheet" || savedView === "card" || savedView === "table") {
+        setViewMode(savedView);
+      }
     } catch {
       // ignore
     }
   }, []);
 
-  const changeViewMode = (mode: "table" | "card") => {
+  const changeViewMode = (mode: "sheet" | "table" | "card") => {
     setViewMode(mode);
     try {
       window.localStorage.setItem("truck-tms-dispatch-view", mode);
@@ -637,6 +641,18 @@ export default function DispatchSchedulePage() {
           <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
             <button
               type="button"
+              onClick={() => changeViewMode("sheet")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                viewMode === "sheet"
+                  ? "bg-emerald-700 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              ชีต (Google Sheet)
+            </button>
+            <button
+              type="button"
               onClick={() => changeViewMode("table")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                 viewMode === "table"
@@ -663,8 +679,35 @@ export default function DispatchSchedulePage() {
         </div>
       </div>
 
-      {/* Main Job Schedule: Table View OR 5-Leg Card View */}
-      {viewMode === "table" ? (
+      {/* Main Job Schedule: Google Sheet View OR Table View OR 5-Leg Card View */}
+      {viewMode === "sheet" ? (
+        <DispatchSheetView
+          rows={filteredRows}
+          drivers={state.masters.drivers}
+          tractors={tractors}
+          trailers={trailers}
+          now={now}
+          onUpdateStage={(bookingId, tripId, stage) =>
+            updateTripStage(bookingId, tripId, stage, "ฝ่ายจัดรถ")
+          }
+          onPatchTrip={(bookingId, trip, patch) => {
+            const { id: _id, expenses: _exp, cost: _cost, ...rest } = trip;
+            void _id;
+            void _exp;
+            void _cost;
+            saveTrip(bookingId, { ...rest, ...patch }, trip.id);
+          }}
+          onOpenLegModal={(bookingId, tripId, legKey) =>
+            setLegModal({ bookingId, tripId, legKey })
+          }
+          onOpenTimeModal={(bookingId, tripId) =>
+            setTimeModal({ bookingId, tripId })
+          }
+          onCopyLine={copyLine}
+          copiedId={copiedId}
+          onExportToast={showToast}
+        />
+      ) : viewMode === "table" ? (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className={`w-full text-left ${compactMode ? "text-xs [&_td]:!py-2 [&_th]:!py-2" : "text-sm"}`}>
