@@ -3294,7 +3294,7 @@ function SalesPipelineInner() {
 
       {/* A4 Quotation / Proforma Invoice Preview Modal (Executive Corporate A4) */}
       {quotePreview && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
+        <div className="fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
           <div className="bg-slate-200/80 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden print:bg-white print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
             {/* Top Action Bar (Hidden on Print) */}
             <div className="no-print px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">

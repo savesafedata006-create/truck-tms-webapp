@@ -577,7 +577,7 @@ export function ConsolidatedBillingPanel() {
 
       {/* A4 Consolidated Print Modal (Executive Corporate A4) */}
       {showPrint && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
+        <div className="fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
           <div className="bg-slate-200/80 rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl print:bg-white print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
             <div className="no-print flex justify-between items-center bg-white border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2.5">

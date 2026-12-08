@@ -176,16 +176,16 @@ export function CorporateSignatureBlock({
           <div className="pt-7 pb-1 text-center space-y-1">
             <div className="border-b border-dotted border-slate-400 mx-2" />
             <div className="text-[10.5px] font-semibold text-slate-800 pt-0.5">
-              {slot.signerName ? `( ${slot.signerName} )` : "( ....................................... )"}
+              {slot.signerName ? `( ${slot.signerName} )` : "( ................................... )"}
             </div>
             {slot.position && (
               <div className="text-[10px] text-slate-500">{slot.position}</div>
             )}
-            <div className="text-[10px] text-slate-500 tabular-nums">
-              วันที่ / Date: {slot.dateText || "_____ / _____ / _________"}
+            <div className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
+              วันที่: {slot.dateText || "____ / ____ / ______"}
             </div>
             {slot.companyStampLabel && (
-              <div className="text-[9px] text-slate-400 pt-0.5 truncate">
+              <div className="text-[9px] text-slate-400 pt-0.5 leading-tight">
                 {slot.companyStampLabel}
               </div>
             )}

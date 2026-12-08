@@ -252,13 +252,13 @@ export function DispatchSheetView({
         <table className="w-full border-collapse text-[12px] whitespace-nowrap">
           <thead className="sticky top-0 z-20 bg-slate-100 text-slate-700 font-bold select-none">
             <tr className="border-b border-slate-300">
-              <th className="sticky left-0 z-30 bg-slate-100 border-r border-slate-300 px-2 py-2 text-center w-9 text-slate-500">
+              <th className="sticky left-0 z-30 bg-slate-100 border-r border-slate-300 px-1 py-2 text-center w-[36px] min-w-[36px] max-w-[36px] text-slate-500">
                 #
               </th>
-              <th className="sticky left-9 z-30 bg-slate-100 border-r border-slate-300 px-2.5 py-2 text-left min-w-[96px]">
+              <th className="sticky left-[36px] z-30 bg-slate-100 border-r border-slate-300 px-2.5 py-2 text-left w-[96px] min-w-[96px] max-w-[96px]">
                 บุ๊กกิ้ง
               </th>
-              <th className="sticky left-[132px] z-30 bg-slate-100 border-r border-slate-300 px-2.5 py-2 text-left min-w-[155px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+              <th className="sticky left-[132px] z-30 bg-slate-100 border-r border-slate-300 px-2.5 py-2 text-left w-[165px] min-w-[165px] max-w-[165px] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.12)]">
                 ลูกค้า
               </th>
               <th className="border-r border-slate-200 px-2 py-2 text-center">
@@ -370,11 +370,18 @@ export function DispatchSheetView({
                   trip.actualTimestamps?.factoryOut
                 );
                 const rowBg = !trip.driver
-                  ? "bg-rose-50/35"
+                  ? "bg-rose-50/40"
                   : trip.stage === "คืนตู้"
-                  ? "bg-emerald-50/25"
+                  ? "bg-emerald-50/30"
                   : idx % 2 === 1
-                  ? "bg-slate-50/45"
+                  ? "bg-slate-50/60"
+                  : "bg-white";
+                const stickyBg = !trip.driver
+                  ? "bg-[#fff5f6]"
+                  : trip.stage === "คืนตู้"
+                  ? "bg-[#f2fbf7]"
+                  : idx % 2 === 1
+                  ? "bg-[#f8fafc]"
                   : "bg-white";
 
                 return (
@@ -384,14 +391,14 @@ export function DispatchSheetView({
                   >
                     {/* Sticky # */}
                     <td
-                      className={`sticky left-0 z-10 ${rowBg} group-hover:bg-cyan-50/80 border-r border-slate-300 px-2 py-1.5 text-center text-slate-400 font-mono text-[11px]`}
+                      className={`sticky left-0 z-20 ${stickyBg} group-hover:bg-[#ecfeff] border-r border-slate-300 px-1 py-1.5 text-center w-[36px] min-w-[36px] max-w-[36px] text-slate-400 font-mono text-[11px]`}
                     >
                       {idx + 1}
                     </td>
 
                     {/* Sticky Booking ID */}
                     <td
-                      className={`sticky left-9 z-10 ${rowBg} group-hover:bg-cyan-50/80 border-r border-slate-300 px-2.5 py-1.5 font-mono font-bold`}
+                      className={`sticky left-[36px] z-20 ${stickyBg} group-hover:bg-[#ecfeff] border-r border-slate-300 px-2.5 py-1.5 w-[96px] min-w-[96px] max-w-[96px] font-mono font-bold`}
                     >
                       <Link
                         href={`/bookings/${encodeURIComponent(booking.id)}`}
@@ -403,7 +410,7 @@ export function DispatchSheetView({
 
                     {/* Sticky Customer */}
                     <td
-                      className={`sticky left-[132px] z-10 ${rowBg} group-hover:bg-cyan-50/80 border-r border-slate-300 px-2.5 py-1.5 font-semibold text-slate-900 max-w-[180px] truncate shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]`}
+                      className={`sticky left-[132px] z-20 ${stickyBg} group-hover:bg-[#ecfeff] border-r border-slate-300 px-2.5 py-1.5 w-[165px] min-w-[165px] max-w-[165px] font-semibold text-slate-900 truncate shadow-[3px_0_6px_-2px_rgba(0,0,0,0.12)]`}
                       title={booking.customer}
                     >
                       {booking.customer}
