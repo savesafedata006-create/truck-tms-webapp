@@ -17,8 +17,19 @@ import {
   Clock,
   ShieldAlert,
   Printer,
+  LayoutGrid,
+  Table2,
+  CalendarDays,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import {
+  ActualTimestampsModal,
+  FiveLegAssignModal,
+  countRecordedTimestamps,
+  diffMinutes,
+  formatDurationThai,
+  getLegByKey,
+} from "@/components/DispatchFiveLegModals";
 import {
   buildDriverLineMessage,
   formatRoute,
@@ -31,9 +42,12 @@ import {
   type DriverMatchRecommendation,
 } from "@/lib/matcher";
 import {
+  DISPATCH_FIVE_LEGS,
   TRIP_STAGES,
   type Booking,
   type ContainerTrip,
+  type DispatchLegKey,
+  type TripLeg,
   type TripStage,
 } from "@/types/tms";
 
@@ -47,6 +61,8 @@ export default function DispatchSchedulePage() {
     state,
     ready,
     saveTrip,
+    saveTripLeg,
+    deleteTripLeg,
     updateTripStage,
     resolveTripIncident,
     emergencySwapTractor,
@@ -55,11 +71,22 @@ export default function DispatchSchedulePage() {
   const [now, setNow] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"ALL" | "UNASSIGNED" | "IN_TRANSIT" | TripStage>("ALL");
+  const [dateFilter, setDateFilter] = useState<"ALL" | "YESTERDAY" | "TODAY" | "TOMORROW">("ALL");
+  const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [legModal, setLegModal] = useState<{
+    bookingId: string;
+    tripId: string;
+    legKey: DispatchLegKey;
+  } | null>(null);
+  const [timeModal, setTimeModal] = useState<{
+    bookingId: string;
+    tripId: string;
+  } | null>(null);
   const [selectedRow, setSelectedRow] = useState<JobRow | null>(null);
   const [chosenTrailer, setChosenTrailer] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [smartMatchEnabled, setSmartMatchEnabled] = useState(true);
-  const [compactMode, setCompactMode] = useState(true);
+  const [compactMode] = useState(true);
   const [swapTarget, setSwapTarget] = useState<{
     booking: Booking;
     trip: ContainerTrip;
@@ -81,10 +108,21 @@ export default function DispatchSchedulePage() {
     try {
       const saved = window.localStorage.getItem("truck-tms-smart-match");
       if (saved === "off") setSmartMatchEnabled(false);
+      const savedView = window.localStorage.getItem("truck-tms-dispatch-view");
+      if (savedView === "card" || savedView === "table") setViewMode(savedView);
     } catch {
       // ignore
     }
   }, []);
+
+  const changeViewMode = (mode: "table" | "card") => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem("truck-tms-dispatch-view", mode);
+    } catch {
+      // ignore
+    }
+  };
 
   const toggleSmartMatch = () => {
     setSmartMatchEnabled((prev) => {
@@ -132,7 +170,25 @@ export default function DispatchSchedulePage() {
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const targetDate = (() => {
+      if (dateFilter === "ALL" || !now) return "";
+      const base = new Date(`${now}T00:00:00`);
+      if (dateFilter === "YESTERDAY") base.setDate(base.getDate() - 1);
+      if (dateFilter === "TOMORROW") base.setDate(base.getDate() + 1);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}`;
+    })();
+
     return allRows.filter(({ booking, trip }) => {
+      if (targetDate) {
+        const candidates = [
+          trip.delivery?.slice(0, 10),
+          trip.pickup?.slice(0, 10),
+          booking.plannedPickup?.slice(0, 10),
+          booking.cutoffDate?.slice(0, 10),
+        ].filter(Boolean);
+        if (!candidates.includes(targetDate)) return false;
+      }
       if (filter === "UNASSIGNED" && (trip.driver || trip.stage === "คืนตู้")) return false;
       if (filter === "IN_TRANSIT" && (!trip.driver || trip.stage === "คืนตู้")) return false;
       if (
@@ -146,20 +202,23 @@ export default function DispatchSchedulePage() {
       if (!q) return true;
       const hay = [
         booking.id,
+        booking.refDocNo,
         booking.customer,
         booking.pickupYard,
         booking.returnYard,
         trip.number,
+        trip.seal,
         trip.driver,
         trip.tractor,
         trip.trailer,
+        ...(trip.legs || []).map((l) => l.driver),
       ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [allRows, filter, query]);
+  }, [allRows, filter, dateFilter, now, query]);
 
   const stats = useMemo(() => {
     const unassigned = allRows.filter(
@@ -191,6 +250,58 @@ export default function DispatchSchedulePage() {
     () => state.masters.vehicles.filter((v) => v.vehicleType === "หางพ่วง"),
     [state.masters.vehicles]
   );
+
+  const tractors = useMemo(
+    () => state.masters.vehicles.filter((v) => v.vehicleType === "หัวลาก"),
+    [state.masters.vehicles]
+  );
+
+  const handleSaveFiveLeg = (
+    bookingId: string,
+    tripId: string,
+    leg: Omit<TripLeg, "id">,
+    existingLegId?: string,
+    syncPrimaryDriver?: boolean
+  ) => {
+    saveTripLeg(bookingId, tripId, leg, existingLegId);
+    if (syncPrimaryDriver) {
+      const foundBooking = state.jobs.find((b) => b.id === bookingId);
+      const foundTrip = foundBooking?.containers.find((c) => c.id === tripId);
+      if (foundTrip) {
+        const { id: _id, expenses: _exp, cost: _cost, ...rest } = foundTrip;
+        void _id;
+        void _exp;
+        void _cost;
+        saveTrip(
+          bookingId,
+          {
+            ...rest,
+            driverRef: leg.driverRef,
+            driver: leg.driver,
+            driverPhone: leg.driverPhone || rest.driverPhone || "",
+            tractor: leg.tractor || rest.tractor || "",
+            isSubcontract: leg.isSubcontract,
+            subcontractName: leg.subcontractName,
+            stage: foundTrip.stage === "รอบรรจุ" ? "กำลังวิ่ง" : foundTrip.stage,
+          },
+          tripId
+        );
+      }
+    }
+  };
+
+  const handleSaveTimestamps = (
+    bookingId: string,
+    trip: ContainerTrip,
+    patch: Partial<ContainerTrip>
+  ) => {
+    const { id: _id, expenses: _exp, cost: _cost, ...rest } = trip;
+    void _id;
+    void _exp;
+    void _cost;
+    saveTrip(bookingId, { ...rest, ...patch }, trip.id);
+    showToast("บันทึกเวลาจริง 7 จุด & ข้อมูลตู้เรียบร้อย ✓");
+  };
 
   const candidates = useMemo<DriverMatchRecommendation[]>(() => {
     if (!selectedRow) return [];
@@ -455,44 +566,105 @@ export default function DispatchSchedulePage() {
         </div>
       )}
 
-      {/* Search & Clean 4-Tab Filter */}
-      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ค้นหาเลขบุ๊กกิ้ง, ลูกค้า, เบอร์ตู้, คนขับ หรือทะเบียนรถ..."
-            className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-          />
+      {/* Search, Quick Date Filter, 4-Tab Status Filter & View Switcher */}
+      <div className="space-y-2.5">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+          <div className="relative flex-1">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหาเลขบุ๊กกิ้ง, ลูกค้า, เบอร์ตู้, ซีล, คนขับ หรือทะเบียนรถ..."
+              className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(
+              [
+                ["ALL", `ทั้งหมด (${allRows.length})`],
+                ["UNASSIGNED", `รอจ่ายรถ (${stats.unassigned})`],
+                ["IN_TRANSIT", `กำลังวิ่ง (${stats.inTransit})`],
+                ["คืนตู้", `คืนตู้แล้ว (${stats.returned})`],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setFilter(val)}
+                className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                  filter === val
+                    ? "bg-[#195c72] text-white border-[#195c72]"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {(
-            [
-              ["ALL", `ทั้งหมด (${allRows.length})`],
-              ["UNASSIGNED", `รอจ่ายรถ (${stats.unassigned})`],
-              ["IN_TRANSIT", `กำลังวิ่ง (${stats.inTransit})`],
-              ["คืนตู้", `คืนตู้แล้ว (${stats.returned})`],
-            ] as const
-          ).map(([val, label]) => (
+
+        {/* Sub-bar: Quick Date Pills + Table/Card View Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1">
+              <CalendarDays className="h-3.5 w-3.5" />
+              วันวิ่งงาน:
+            </span>
+            {(
+              [
+                ["ALL", "ทุกวัน"],
+                ["YESTERDAY", "เมื่อวาน"],
+                ["TODAY", "วันนี้"],
+                ["TOMORROW", "พรุ่งนี้"],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setDateFilter(val)}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  dateFilter === val
+                    ? "bg-slate-800 text-white border-slate-800"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
             <button
-              key={val}
               type="button"
-              onClick={() => setFilter(val)}
-              className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                filter === val
-                  ? "bg-[#195c72] text-white border-[#195c72]"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              onClick={() => changeViewMode("table")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                viewMode === "table"
+                  ? "bg-[#195c72] text-white"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {label}
+              <Table2 className="h-3.5 w-3.5" />
+              แบบตาราง
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => changeViewMode("card")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                viewMode === "card"
+                  ? "bg-[#195c72] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              แบบการ์ด (5 ขา)
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Main Job Schedule Table */}
+      {/* Main Job Schedule: Table View OR 5-Leg Card View */}
+      {viewMode === "table" ? (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className={`w-full text-left ${compactMode ? "text-xs [&_td]:!py-2 [&_th]:!py-2" : "text-sm"}`}>
@@ -501,8 +673,8 @@ export default function DispatchSchedulePage() {
                 <th className="px-4 py-3">บุ๊กกิ้ง / กำหนดเวลา</th>
                 <th className="px-4 py-3">ลูกค้า & เส้นทาง</th>
                 <th className="px-4 py-3">ตู้คอนเทนเนอร์</th>
-                <th className="px-4 py-3">สถานะ</th>
-                <th className="px-4 py-3">คนขับ / หัวลาก / หาง</th>
+                <th className="px-4 py-3">สถานะ / เวลาจริง</th>
+                <th className="px-4 py-3">คนขับ & แยกจ่าย 5 ขา</th>
                 <th className="px-4 py-3 text-right">จัดคิว / ส่งงาน</th>
               </tr>
             </thead>
@@ -524,6 +696,11 @@ export default function DispatchSchedulePage() {
                       : null;
                   const deadlineLabel =
                     booking.jobType === "Import" ? "Free Time" : "Cut-off";
+                  const tsCount = countRecordedTimestamps(trip.actualTimestamps);
+                  const factoryWaitMins = diffMinutes(
+                    trip.actualTimestamps?.factoryIn,
+                    trip.actualTimestamps?.factoryOut
+                  );
 
                   return (
                     <tr
@@ -570,6 +747,11 @@ export default function DispatchSchedulePage() {
                         <div className="text-xs text-slate-500 mt-0.5">
                           {formatRoute(booking) || "—"}
                         </div>
+                        {trip.dispatchNote && (
+                          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 w-fit">
+                            📝 {trip.dispatchNote}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3 align-top">
@@ -578,6 +760,11 @@ export default function DispatchSchedulePage() {
                         </div>
                         <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap mt-0.5">
                           <span>{booking.containerSize || trip.size}</span>
+                          {trip.isoCode && (
+                            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {trip.isoCode}
+                            </span>
+                          )}
                           {booking.temperature && (
                             <span className="inline-flex items-center gap-0.5 text-sky-700 font-semibold">
                               <Snowflake className="h-3 w-3" />
@@ -593,6 +780,15 @@ export default function DispatchSchedulePage() {
                             </span>
                           )}
                         </div>
+                        {(trip.seal || trip.fullWeightKg) && (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {trip.seal ? `ซีล ${trip.seal}` : ""}
+                            {trip.seal && trip.fullWeightKg ? " · " : ""}
+                            {trip.fullWeightKg
+                              ? `${(trip.fullWeightKg / 1000).toFixed(1)} ตัน`
+                              : ""}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3 align-top">
@@ -652,23 +848,30 @@ export default function DispatchSchedulePage() {
                               </div>
                             );
                           })()}
-                          {trip.statusHistory && trip.statusHistory.length > 0 && (
-                            <div className="text-[10px] text-slate-400">
-                              อัปเดตล่าสุด:{" "}
-                              {new Intl.DateTimeFormat("th-TH", {
-                                timeZone: "Asia/Bangkok",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              }).format(
-                                new Date(
-                                  trip.statusHistory[
-                                    trip.statusHistory.length - 1
-                                  ].timestamp
-                                )
-                              )}{" "}
-                              น.
-                            </div>
-                          )}
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTimeModal({
+                                  bookingId: booking.id,
+                                  tripId: trip.id,
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border transition-colors ${
+                                factoryWaitMins !== null && factoryWaitMins > 180
+                                  ? "bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100"
+                                  : tsCount > 0
+                                  ? "bg-cyan-50 text-cyan-900 border-cyan-200 hover:bg-cyan-100"
+                                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                              }`}
+                            >
+                              <Clock className="h-3 w-3" />
+                              เวลาจริง {tsCount}/7
+                              {factoryWaitMins !== null && factoryWaitMins > 180
+                                ? ` · รอ ${formatDurationThai(factoryWaitMins)}`
+                                : ""}
+                            </button>
+                          </div>
                         </div>
                       </td>
 
@@ -706,6 +909,43 @@ export default function DispatchSchedulePage() {
                             })()}
                           </div>
                         )}
+
+                        {/* 5-Leg Split Dispatch Mini Pills */}
+                        <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                          {DISPATCH_FIVE_LEGS.map((legMeta) => {
+                            const assigned = getLegByKey(trip, legMeta.key);
+                            return (
+                              <button
+                                key={legMeta.key}
+                                type="button"
+                                onClick={() =>
+                                  setLegModal({
+                                    bookingId: booking.id,
+                                    tripId: trip.id,
+                                    legKey: legMeta.key,
+                                  })
+                                }
+                                title={
+                                  assigned
+                                    ? `${legMeta.fullLabel}: ${assigned.driver}${
+                                        assigned.isSubcontract ? " (รถร่วม)" : ""
+                                      }`
+                                    : `คลิกจ่ายคนขับ ${legMeta.fullLabel}`
+                                }
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                                  assigned
+                                    ? assigned.isSubcontract
+                                      ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                                      : "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
+                                    : "bg-white text-slate-500 border-dashed border-slate-300 hover:border-[#195c72] hover:text-[#195c72]"
+                                }`}
+                              >
+                                {legMeta.label}
+                                {assigned ? " ✓" : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3 align-top text-right">
@@ -769,6 +1009,275 @@ export default function DispatchSchedulePage() {
           </table>
         </div>
       </div>
+      ) : (
+        /* 5-Leg Split Dispatch Card View */
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+          {filteredRows.length === 0 ? (
+            <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              ไม่พบรายการจ๊อบงานตามเงื่อนไขที่เลือก
+            </div>
+          ) : (
+            filteredRows.map(({ booking, trip }) => {
+              const cutoff =
+                trip.stage !== "คืนตู้"
+                  ? getCutoffUrgency(booking.cutoffDate, now)
+                  : null;
+              const deadlineLabel =
+                booking.jobType === "Import" ? "Free Time" : "Cut-off";
+              const tsCount = countRecordedTimestamps(trip.actualTimestamps);
+              const factoryWaitMins = diffMinutes(
+                trip.actualTimestamps?.factoryIn,
+                trip.actualTimestamps?.factoryOut
+              );
+
+              return (
+                <div
+                  key={trip.id}
+                  className={`rounded-2xl border shadow-sm p-4 space-y-3 transition-all ${
+                    !trip.driver
+                      ? "bg-rose-50/30 border-rose-200"
+                      : trip.stage === "คืนตู้"
+                      ? "bg-emerald-50/20 border-emerald-200"
+                      : "bg-white border-slate-200"
+                  }`}
+                >
+                  {/* Card Top Row */}
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link
+                          href={`/bookings/${encodeURIComponent(booking.id)}`}
+                          className="font-mono text-sm font-extrabold text-[#195c72] hover:underline"
+                        >
+                          {booking.id}
+                        </Link>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          {booking.jobType || "Export"}
+                        </span>
+                        {booking.cutoffDate && (
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                              cutoff?.level === "overdue"
+                                ? "bg-rose-100 text-rose-700"
+                                : cutoff?.level === "soon"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {deadlineLabel}: {formatThaiDate(booking.cutoffDate)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-sm font-bold text-slate-900">
+                        {booking.customer}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {formatRoute(booking) || "—"}
+                      </div>
+                    </div>
+
+                    <select
+                      aria-label="เปลี่ยนสถานะตู้"
+                      value={trip.stage}
+                      onChange={(e) =>
+                        updateTripStage(
+                          booking.id,
+                          trip.id,
+                          e.target.value as TripStage,
+                          "ฝ่ายจัดรถ"
+                        )
+                      }
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-bold border focus:outline-none cursor-pointer ${
+                        trip.stage === "คืนตู้"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : trip.stage === "กำลังวิ่ง"
+                          ? "bg-sky-50 text-sky-700 border-sky-200"
+                          : trip.stage === "ถึงหน้างาน"
+                          ? "bg-purple-50 text-purple-700 border-purple-200"
+                          : trip.stage === "รับตู้แล้ว"
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : "bg-rose-50 text-rose-700 border-rose-200"
+                      }`}
+                    >
+                      {TRIP_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Container & Spec Strip */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-slate-900">
+                        {trip.number || "(ยังไม่ระบุเบอร์ตู้)"}
+                      </span>
+                      <span className="text-slate-600 font-semibold">
+                        {booking.containerSize || trip.size}
+                      </span>
+                      {trip.isoCode && (
+                        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                          {trip.isoCode}
+                        </span>
+                      )}
+                      {trip.seal && (
+                        <span className="text-[11px] text-slate-500">
+                          ซีล: <strong className="text-slate-700">{trip.seal}</strong>
+                        </span>
+                      )}
+                      {booking.temperature && (
+                        <span className="inline-flex items-center gap-0.5 text-sky-700 font-bold">
+                          <Snowflake className="h-3.5 w-3.5" />
+                          {booking.temperature}°C
+                          {booking.ventilationValue
+                            ? ` · Vent ${booking.ventilationValue}${booking.ventilationUnit || "%"}`
+                            : ""}
+                        </span>
+                      )}
+                      {booking.needGenset && (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">
+                          Genset
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      พขร.หลัก:{" "}
+                      <strong className={trip.driver ? "text-slate-900" : "text-rose-600"}>
+                        {trip.driver || "รอจัดคนขับ"}
+                      </strong>
+                      {trip.tractor ? ` (${trip.tractor})` : ""}
+                    </div>
+                  </div>
+
+                  {trip.dispatchNote && (
+                    <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      📝 {trip.dispatchNote}
+                    </div>
+                  )}
+
+                  {/* Interactive 5-Leg Split Dispatch Bar */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span>จ่ายงานแยก 5 ขา (คลิกเพื่อผูก พขร./รถร่วมรายขา)</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTimeModal({
+                            bookingId: booking.id,
+                            tripId: trip.id,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border ${
+                          factoryWaitMins !== null && factoryWaitMins > 180
+                            ? "bg-rose-50 text-rose-700 border-rose-300"
+                            : tsCount > 0
+                            ? "bg-cyan-50 text-cyan-900 border-cyan-200"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Clock className="h-3 w-3" />
+                        เวลาจริง {tsCount}/7
+                        {factoryWaitMins !== null
+                          ? ` · รอโรงงาน ${formatDurationThai(factoryWaitMins)}`
+                          : ""}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {DISPATCH_FIVE_LEGS.map((legMeta) => {
+                        const assigned = getLegByKey(trip, legMeta.key);
+                        return (
+                          <button
+                            key={legMeta.key}
+                            type="button"
+                            onClick={() =>
+                              setLegModal({
+                                bookingId: booking.id,
+                                tripId: trip.id,
+                                legKey: legMeta.key,
+                              })
+                            }
+                            className={`rounded-xl px-2 py-2 text-center border transition-all ${
+                              assigned
+                                ? assigned.isSubcontract
+                                  ? "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                                  : "bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100"
+                                : "bg-white text-slate-600 border-dashed border-slate-300 hover:border-[#195c72] hover:bg-cyan-50/40"
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold">
+                              {legMeta.label}
+                            </div>
+                            <div
+                              className={`text-[10px] truncate mt-0.5 ${
+                                assigned
+                                  ? "font-semibold"
+                                  : "text-slate-400"
+                              }`}
+                            >
+                              {assigned ? assigned.driver : "+ จ่ายขา"}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Card Footer Actions */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {trip.stage !== "คืนตู้" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRow({ booking, trip });
+                            setChosenTrailer(trip.trailer || "");
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-semibold"
+                        >
+                          {smartMatchEnabled && (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          {trip.driver ? "เปลี่ยน พขร." : "จ่ายงานหลัก"}
+                        </button>
+                      )}
+                      {trip.driver && (
+                        <button
+                          type="button"
+                          onClick={() => copyLine(booking, trip)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b04b] text-white text-xs font-semibold"
+                        >
+                          {copiedId === trip.id ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          LINE
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/print?booking=${encodeURIComponent(booking.id)}&trip=${encodeURIComponent(trip.id)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        ใบงาน
+                      </Link>
+                      <Link
+                        href={`/bookings/${encodeURIComponent(booking.id)}/trips/${encodeURIComponent(trip.id)}`}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        รายละเอียด
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {/* Emergency Tractor Swap Modal */}
       {swapTarget && (
@@ -1121,6 +1630,40 @@ export default function DispatchSchedulePage() {
           </div>
         </div>
       )}
+
+      {/* 5-Leg Split Dispatch Modal */}
+      {legModal && (() => {
+        const b = state.jobs.find((x) => x.id === legModal.bookingId);
+        const t = b?.containers.find((x) => x.id === legModal.tripId);
+        if (!b || !t) return null;
+        return (
+          <FiveLegAssignModal
+            booking={b}
+            trip={t}
+            initialLegKey={legModal.legKey}
+            drivers={state.masters.drivers}
+            tractors={tractors}
+            onClose={() => setLegModal(null)}
+            onSaveLeg={handleSaveFiveLeg}
+            onDeleteLeg={deleteTripLeg}
+          />
+        );
+      })()}
+
+      {/* 7-Point Actual Timestamps & Container Weight Modal */}
+      {timeModal && (() => {
+        const b = state.jobs.find((x) => x.id === timeModal.bookingId);
+        const t = b?.containers.find((x) => x.id === timeModal.tripId);
+        if (!b || !t) return null;
+        return (
+          <ActualTimestampsModal
+            booking={b}
+            trip={t}
+            onClose={() => setTimeModal(null)}
+            onSave={handleSaveTimestamps}
+          />
+        );
+      })()}
     </div>
   );
 }

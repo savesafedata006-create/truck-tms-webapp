@@ -174,6 +174,61 @@ export interface TripIncident {
   resolved?: boolean;
 }
 
+export type DispatchLegKey =
+  | "pickup"
+  | "parkPickup"
+  | "deliver"
+  | "parkReturn"
+  | "return";
+
+export const DISPATCH_FIVE_LEGS: {
+  key: DispatchLegKey;
+  label: string;
+  fullLabel: string;
+  defaultRole: TripLegRole;
+}[] = [
+  {
+    key: "pickup",
+    label: "รับ",
+    fullLabel: "ขา 1: รับตู้เปล่า/ตู้หนัก",
+    defaultRole: "ทอยตู้เปล่า (ลาน→โรงงาน)",
+  },
+  {
+    key: "parkPickup",
+    label: "พักรับ",
+    fullLabel: "ขา 2: ลากพักลานก่อนส่ง",
+    defaultRole: "ทอยตู้เปล่า (ลาน→โรงงาน)",
+  },
+  {
+    key: "deliver",
+    label: "ส่ง",
+    fullLabel: "ขา 3: วิ่งเข้าส่ง/บรรจุโรงงาน",
+    defaultRole: "วิ่งเต็มเที่ยว (มือ 1)",
+  },
+  {
+    key: "parkReturn",
+    label: "พักคืน",
+    fullLabel: "ขา 4: ลากพักลานรอคืนท่า",
+    defaultRole: "ลากตู้เปล่าคืนลาน",
+  },
+  {
+    key: "return",
+    label: "คืน",
+    fullLabel: "ขา 5: ลากคืนตู้ท่าเรือ/ลาน",
+    defaultRole: "ลากตู้เปล่าคืนลาน",
+  },
+];
+
+export interface TripActualTimestamps {
+  pickupIn?: string; // 1. เวลาเข้ารับตู้
+  pickupOut?: string; // 2. เวลาออกรับตู้
+  factoryIn?: string; // 3. เวลาถึงโรงงาน
+  factoryOut?: string; // 4. เวลาออกโรงงาน
+  returnIn?: string; // 5. เวลาเข้าคืนตู้
+  returnOut?: string; // 6. เวลาออกคืนตู้
+  completedAt?: string; // 7. เวลาลงข้อมูลจบงาน
+}
+
 export type TripLegRole =
   | "วิ่งเต็มเที่ยว (มือ 1)"
   | "คนขับรอง (มือ 2 / คู่กะ)"
@@ -184,11 +239,14 @@ export type TripLegRole =
 
 export interface TripLeg {
   id: string;
+  legKey?: DispatchLegKey; // ผูกกับปุ่มจ่ายงานแยก 5 ขา (รับ/พักรับ/ส่ง/พักคืน/คืน)
   role: TripLegRole;
   driverRef?: string;
   driver: string;
   driverPhone?: string;
   tractor?: string;
+  isSubcontract?: boolean; // จ่ายให้รถร่วมเฉพาะขานี้
+  subcontractName?: string;
   routeSegment?: string;
   startAt?: string;
   endAt?: string;
@@ -301,6 +359,11 @@ export interface ContainerTrip {
   photos?: TripPhotos; // รูปหลักฐาน 4 ช่องแยก (สภาพตู้ / ซีล / EIR / POD)
   preTripCheck?: TripPreCheck; // เช็กลิสต์ก่อนออกรถ 5 จุด + ไมล์เริ่มต้น
   waitingLogs?: TripWaitingLog[]; // บันทึกเวลารอคิวหน้าท่าเรือ/โรงงาน
+  actualTimestamps?: TripActualTimestamps; // บันทึกเวลาเข้า-ออกจริง 7 จุด (KPI & Detention)
+  isoCode?: string; // รหัส ISO ตู้ เช่น 22G1, 42G1, 45G1, 45R1
+  fullWeightKg?: number; // น้ำหนักรวมตู้+สินค้า (กก.)
+  tareWeightKg?: number; // น้ำหนักตู้เปล่า Tare Weight (กก.)
+  dispatchNote?: string; // หมายเหตุด่วนสำหรับฝ่ายจัดรถ
 }
 
 export type JobType =
