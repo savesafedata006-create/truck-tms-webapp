@@ -17,7 +17,10 @@ import {
   Clock,
   Share2,
   Check,
+  MessageSquareText,
 } from "lucide-react";
+import { useTMS } from "./TMSProvider";
+import { StatusReportCardModal } from "./StatusReportCardModal";
 import type { Booking } from "@/types/tms";
 import {
   formatMoney,
@@ -45,7 +48,9 @@ export function BookingQuickViewModal({
   activeRole,
   onClose,
 }: BookingQuickViewModalProps) {
+  const { state } = useTMS();
   const [copiedTrack, setCopiedTrack] = React.useState(false);
+  const [showReportCard, setShowReportCard] = React.useState(false);
 
   const handleCopyTrackLink = () => {
     if (!booking) return;
@@ -382,6 +387,15 @@ export function BookingQuickViewModal({
             </Link>
             <button
               type="button"
+              onClick={() => setShowReportCard(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2b7ab8] hover:bg-[#226498] text-white text-xs font-bold shadow-sm"
+              title="เปิดการ์ดส่ง CS / ลูกค้า (ไทย–จีน) และข้อความส่ง พขร. ลง LINE / WeChat"
+            >
+              <MessageSquareText className="h-3.5 w-3.5" />
+              การ์ดส่ง LINE / WeChat
+            </button>
+            <button
+              type="button"
               onClick={handleCopyTrackLink}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800"
               title="คัดลอกลิงก์ติดตามสถานะส่งให้ลูกค้า (ไม่เห็นต้นทุนภายใน)"
@@ -422,6 +436,15 @@ export function BookingQuickViewModal({
           </button>
         </div>
       </div>
+
+      {showReportCard && (
+        <StatusReportCardModal
+          booking={booking}
+          drivers={state.masters.drivers}
+          loadingPlaces={state.masters.loading}
+          onClose={() => setShowReportCard(false)}
+        />
+      )}
     </div>
   );
 }
