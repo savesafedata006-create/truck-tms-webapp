@@ -43,6 +43,8 @@ import {
   ChevronDown,
   ChevronRight,
   Share2,
+  PanelLeftClose,
+  PanelLeftOpen,
   Clock,
   MessageSquarePlus,
   Copy,
@@ -85,6 +87,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     moduleVisibility,
   } = useTMS();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("truck-tms-sidebar-open");
+      if (saved === "0") setDesktopSidebarOpen(false);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleDesktopSidebar = () => {
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("truck-tms-sidebar-open", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [bellOpen, setBellOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -566,9 +590,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed md:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-[#102336] text-slate-200 flex flex-col transition-transform duration-200 ${
+        className={`no-print fixed md:sticky top-0 left-0 z-40 h-screen w-60 lg:w-56 xl:w-60 shrink-0 bg-[#102336] text-slate-200 flex flex-col transition-transform duration-200 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-        }`}
+        } ${!desktopSidebarOpen ? "md:hidden" : ""}`}
       >
         <div className="flex items-center justify-between px-5 py-5 border-b border-slate-800/80">
           <Link
@@ -788,7 +812,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
         )}
-        <header className="no-print sticky top-0 z-20 min-h-[56px] py-2 bg-white border-b border-slate-200 px-3 sm:px-5 md:px-8 flex items-center justify-between gap-2 sm:gap-3">
+        <header className="no-print sticky top-0 z-20 min-h-[56px] py-2 bg-white border-b border-slate-200 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
             <button
               type="button"
@@ -798,6 +822,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-4 w-4" />
               <span className="hidden sm:inline">เมนู</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              aria-label={desktopSidebarOpen ? "ย่อเมนูซ้ายเพื่อขยายเต็มจอ" : "แสดงเมนูซ้าย"}
+              title={desktopSidebarOpen ? "ซ่อนเมนูซ้าย (ดูเต็มจอ)" : "แสดงเมนูซ้าย"}
+              className="hidden md:inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className="h-4 w-4 text-slate-500" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4 text-[#195c72]" />
+              )}
+              <span className="hidden 2xl:inline">
+                {desktopSidebarOpen ? "เต็มจอ" : "แสดงเมนู"}
+              </span>
             </button>
             <span className="hidden sm:inline md:hidden font-bold text-slate-800 text-sm truncate">
               Truck TMS
@@ -1003,7 +1043,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 md:px-8 pt-4 sm:pt-6 pb-20 sm:pb-8 safe-bottom">
+        <main className="flex-1 w-full max-w-[1920px] mx-auto px-3 sm:px-4 lg:px-6 pt-4 sm:pt-5 pb-20 sm:pb-8 safe-bottom">
           {hasRouteAccess ? (
             children
           ) : (
