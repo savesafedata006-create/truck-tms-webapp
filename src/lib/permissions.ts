@@ -12,6 +12,9 @@ export function canAccessPath(
   role: DepartmentRole,
   pathname: string
 ): boolean {
+  if (pathname.startsWith("/track/")) {
+    return true; // Public-style Customer Live Tracking link (read-only, zero internal cost)
+  }
   if (role === "admin") return true;
 
   if (role === "driver") {
@@ -30,7 +33,7 @@ export function canAccessPath(
   if (pathname.startsWith("/bookings")) {
     return role === "dispatch" || role === "accounting" || role === "sales";
   }
-  if (pathname.startsWith("/dispatch")) {
+  if (pathname.startsWith("/dispatch") || pathname.startsWith("/fleet")) {
     return role === "dispatch" || role === "fleet_fuel" || role === "accounting";
   }
   if (pathname.startsWith("/print")) {

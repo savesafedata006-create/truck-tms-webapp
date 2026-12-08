@@ -373,6 +373,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           roles: ["admin", "dispatch"],
         },
         {
+          href: "/fleet",
+          label: "③.5 ปฏิทินรถ & ซ่อมบำรุง",
+          icon: <Truck className="h-4 w-4 shrink-0" />,
+          active: pathname === "/fleet",
+          roles: ["admin", "dispatch", "fleet_fuel", "accounting"],
+        },
+        {
           href: "/print",
           label: "④ ใบแจ้งขอรถ / Jobwork (A4)",
           icon: <Printer className="h-4 w-4 shrink-0" />,
@@ -528,6 +535,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const masterKinds = Object.keys(MASTER_CATALOG) as MasterKind[];
   const isDriverApp = pathname.startsWith("/driver");
+  const isPublicTrack = pathname.startsWith("/track/");
 
   // Expiring Temporary Share Link Lock Screen
   if (linkExpired) {
@@ -554,6 +562,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
         </div>
+      </div>
+    );
+  }
+
+  // Standalone Customer Live Tracking Portal (zero office sidebar or internal financials)
+  if (isPublicTrack) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900">
+        <main className="w-full max-w-4xl mx-auto px-4 py-6 pb-14">
+          {children}
+        </main>
       </div>
     );
   }

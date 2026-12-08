@@ -15,6 +15,8 @@ import {
   ExternalLink,
   AlertTriangle,
   Clock,
+  Share2,
+  Check,
 } from "lucide-react";
 import type { Booking } from "@/types/tms";
 import {
@@ -43,6 +45,17 @@ export function BookingQuickViewModal({
   activeRole,
   onClose,
 }: BookingQuickViewModalProps) {
+  const [copiedTrack, setCopiedTrack] = React.useState(false);
+
+  const handleCopyTrackLink = () => {
+    if (!booking) return;
+    const url = `${window.location.origin}/track/${encodeURIComponent(
+      booking.id
+    )}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedTrack(true);
+    setTimeout(() => setCopiedTrack(false), 2000);
+  };
   useEffect(() => {
     if (!booking) return;
     const onKey = (e: KeyboardEvent) => {
@@ -367,6 +380,24 @@ export function BookingQuickViewModal({
               <Printer className="h-3.5 w-3.5" />
               พิมพ์ใบสั่งงาน
             </Link>
+            <button
+              type="button"
+              onClick={handleCopyTrackLink}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800"
+              title="คัดลอกลิงก์ติดตามสถานะส่งให้ลูกค้า (ไม่เห็นต้นทุนภายใน)"
+            >
+              {copiedTrack ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  คัดลอกลิงก์ลูกค้าแล้ว!
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" />
+                  ลิงก์ติดตามให้ลูกค้า
+                </>
+              )}
+            </button>
             <Link
               href={`/bookings/${encodeURIComponent(booking.id)}/edit`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"

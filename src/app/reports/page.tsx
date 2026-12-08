@@ -141,8 +141,22 @@ export default function ReportsPage() {
     };
   }, [state.jobs]);
 
-  // Per-Truck P&L (กำไรขาดทุนรายคัน)
+  // Per-Truck P&L (กำไรขาดทุนรายคัน — รวมค่าซ่อมบำรุง PM/CM จากทะเบียนรถ)
   const truckPnl = useMemo(() => {
+    const maintByKey = new Map<string, number>();
+    for (const v of state.masters.vehicles) {
+      const mSum = (v.maintenanceLogs || []).reduce(
+        (s, l) => s + Number(l.cost || 0),
+        0
+      );
+      if (mSum <= 0) continue;
+      for (const key of [v.name, v.plateNo, v.fleetCode]) {
+        if (key?.trim()) {
+          maintByKey.set(key.trim().toLowerCase(), mSum);
+        }
+      }
+    }
+
     const map = new Map<
       string,
       {
@@ -150,6 +164,7 @@ export default function ReportsPage() {
         trips: number;
         revenue: number;
         fuelCost: number;
+        maintenanceCost: number;
         cost: number;
         profit: number;
       }
@@ -160,6 +175,7 @@ export default function ReportsPage() {
         trips: 0,
         revenue: 0,
         fuelCost: 0,
+        maintenanceCost: maintByKey.get(r.tractor.trim().toLowerCase()) || 0,
         cost: 0,
         profit: 0,
       };
@@ -167,11 +183,15 @@ export default function ReportsPage() {
       cur.revenue += r.calc.revenue;
       cur.fuelCost += r.calc.fuelCost;
       cur.cost += r.calc.totalCost;
-      cur.profit += r.calc.netProfit;
       map.set(r.tractor, cur);
     }
-    return Array.from(map.values()).sort((a, b) => b.profit - a.profit);
-  }, [rows]);
+    return Array.from(map.values())
+      .map((item) => ({
+        ...item,
+        profit: item.revenue - item.cost - item.maintenanceCost,
+      }))
+      .sort((a, b) => b.profit - a.profit);
+  }, [rows, state.masters.vehicles]);
 
   const totals = useMemo(() => {
     const src = filteredRows;
@@ -810,7 +830,8 @@ export default function ReportsPage() {
                   <th className="px-4 py-3 text-center whitespace-nowrap">จำนวนเที่ยว</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">รายได้รวม</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">ค่าน้ำมัน</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">ต้นทุนรวม</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ค่าซ่อม PM/CM</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ต้นทุนวิ่ง</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">กำไรสุทธิ</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">อัตรากำไร</th>
                 </tr>
@@ -819,7 +840,7 @@ export default function ReportsPage() {
                 {truckPnl.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="px-4 py-8 text-center text-slate-400 text-sm"
                     >
                       ยังไม่มีข้อมูลการวิ่งรถ
@@ -843,6 +864,11 @@ export default function ReportsPage() {
                         </td>
                         <td className="px-4 py-3 text-right text-slate-600 whitespace-nowrap tabular-nums">
                           ฿{formatMoney(t.fuelCost)}
+                        </td>
+                        <td className="px-4 py-3 text-right text-rose-600 whitespace-nowrap tabular-nums">
+                          {t.maintenanceCost > 0
+                            ? `฿${formatMoney(t.maintenanceCost)}`
+                            : "—"}
                         </td>
                         <td className="px-4 py-3 text-right text-slate-600 whitespace-nowrap tabular-nums">
                           ฿{formatMoney(t.cost)}
