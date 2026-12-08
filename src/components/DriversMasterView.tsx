@@ -55,6 +55,8 @@ function expiryStatus(
 
 const EMPTY_FORM = {
   employeeCode: "",
+  driverAffiliation: "พขร. ประจำบริษัท" as "พขร. ประจำบริษัท" | "พขร. รถร่วม",
+  subcontractCompany: "",
   name: "",
   nickname: "",
   idCardNo: "",
@@ -92,6 +94,9 @@ export function DriversMasterView() {
     activeRole === "admin" || activeRole === "hr" || activeRole === "accounting";
   const [now, setNow] = useState("");
   const [query, setQuery] = useState("");
+  const [affiliationFilter, setAffiliationFilter] = useState<
+    "ทั้งหมด" | "พขร. ประจำบริษัท" | "พขร. รถร่วม"
+  >("ทั้งหมด");
   const [statusFilter, setStatusFilter] = useState<string>("ทั้งหมด");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [showHrExtra, setShowHrExtra] = useState(false);
@@ -155,12 +160,15 @@ export function DriversMasterView() {
     const q = query.trim().toLowerCase();
     return drivers.filter((d) => {
       const st = d.driverStatus || "พร้อมวิ่งงาน";
+      const aff = d.driverAffiliation || "พขร. ประจำบริษัท";
+      if (affiliationFilter !== "ทั้งหมด" && aff !== affiliationFilter) return false;
       if (statusFilter !== "ทั้งหมด" && st !== statusFilter) return false;
       if (!q) return true;
       const hay = [
         d.employeeCode,
         d.name,
         d.nickname,
+        d.subcontractCompany,
         d.phone,
         d.licenseNo,
         d.portPassNo,
@@ -171,7 +179,7 @@ export function DriversMasterView() {
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [drivers, query, statusFilter]);
+  }, [drivers, query, statusFilter, affiliationFilter]);
 
   const kpis = useMemo(() => {
     let activeCount = 0;
@@ -204,6 +212,8 @@ export function DriversMasterView() {
     setEditing(d);
     setForm({
       employeeCode: d.employeeCode || "",
+      driverAffiliation: d.driverAffiliation || "พขร. ประจำบริษัท",
+      subcontractCompany: d.subcontractCompany || "",
       name: d.name || "",
       nickname: d.nickname || "",
       idCardNo: d.idCardNo || "",
@@ -483,6 +493,41 @@ export function DriversMasterView() {
               1. ข้อมูลทั่วไปและการจ้างงาน
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className={labelCls}>สังกัด พขร. *</label>
+                <select
+                  className={inputCls}
+                  value={form.driverAffiliation}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      driverAffiliation: e.target.value as
+                        | "พขร. ประจำบริษัท"
+                        | "พขร. รถร่วม",
+                    }))
+                  }
+                >
+                  <option value="พขร. ประจำบริษัท">พขร. ประจำบริษัท</option>
+                  <option value="พขร. รถร่วม">พขร. รถร่วม (Subcontract)</option>
+                </select>
+              </div>
+              {form.driverAffiliation === "พขร. รถร่วม" && (
+                <div>
+                  <label className={labelCls}>ชื่อบริษัทรถร่วม *</label>
+                  <input
+                    required
+                    className={inputCls}
+                    value={form.subcontractCompany}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        subcontractCompany: e.target.value,
+                      }))
+                    }
+                    placeholder="เช่น บจก. พีเอสพี ทรานสปอร์ต / หจก. ..."
+                  />
+                </div>
+              )}
               <div>
                 <label className={labelCls}>รหัสพนักงาน</label>
                 <input
@@ -820,6 +865,32 @@ export function DriversMasterView() {
         </form>
       )}
 
+      {/* Affiliation Filter Tabs (Company vs Subcontract) */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {(["ทั้งหมด", "พขร. ประจำบริษัท", "พขร. รถร่วม"] as const).map((aff) => {
+          const cnt =
+            aff === "ทั้งหมด"
+              ? drivers.length
+              : drivers.filter(
+                  (d) => (d.driverAffiliation || "พขร. ประจำบริษัท") === aff
+                ).length;
+          return (
+            <button
+              key={aff}
+              type="button"
+              onClick={() => setAffiliationFilter(aff)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                affiliationFilter === aff
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {aff} ({cnt})
+            </button>
+          );
+        })}
+      </div>
+
       {/* Search & Status Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -908,7 +979,7 @@ export function DriversMasterView() {
                     return (
                       <tr key={d.id} className="hover:bg-slate-50/70">
                         <td className="px-3.5 py-2.5">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {d.employeeCode && (
                               <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                                 {d.employeeCode}
@@ -918,6 +989,15 @@ export function DriversMasterView() {
                               {d.name}
                               {d.nickname ? ` (${d.nickname})` : ""}
                             </span>
+                            {d.driverAffiliation === "พขร. รถร่วม" ? (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap">
+                                รถร่วม{d.subcontractCompany ? ` • ${d.subcontractCompany}` : ""}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-50 text-[#195c72] whitespace-nowrap">
+                                ประจำบริษัท
+                              </span>
+                            )}
                           </div>
                           {maskedId && (
                             <div className="text-[10px] text-slate-400 mt-0.5">

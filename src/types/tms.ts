@@ -86,6 +86,8 @@ export interface MasterEntry {
   idCardNo?: string;
   lineId?: string;
   driverStatus?: DriverStatus;
+  driverAffiliation?: "พขร. ประจำบริษัท" | "พขร. รถร่วม"; // แยก พขร. ประจำบริษัท vs พขร. รถร่วม
+  subcontractCompany?: string; // ชื่อบริษัทรถร่วม (กรณี พขร. รถร่วม เช่น บจก. พีเอสพี ทรานสปอร์ต)
   hireDate?: string;
   assignedTractor?: string;
   licenseType?: DriverLicenseType;
@@ -790,17 +792,35 @@ export const MASTER_CATALOG: Record<
   },
   pickup: {
     title: "ลานรับตู้",
-    subtitle: "จุดรับตู้เปล่า/ตู้หนัก",
+    subtitle: "จุดรับตู้เปล่า/ตู้หนัก พร้อมผู้ติดต่อ เบอร์โทร และพิกัด Google Maps",
     fields: [
       { key: "name", label: "ชื่อลานรับตู้", required: true },
+      {
+        key: "zone",
+        label: "โซนภูมิภาค",
+        type: "select",
+        options: ["ภาคกลาง", "ภาคตะวันออก", "ภาคใต้", "ภาคเหนือ", "ภาคตะวันออกเฉียงเหนือ", "ชายแดน / ข้ามประเทศ"],
+      },
+      { key: "contactPerson", label: "ผู้ติดต่อหน้าลาน" },
+      { key: "phone", label: "เบอร์โทรลานรับตู้", type: "tel" },
+      { key: "googleMapsUrl", label: "ลิงก์พิกัด Google Maps (https://maps.app.goo.gl/...)" },
       { key: "address", label: "ที่อยู่", type: "textarea" },
     ],
   },
   returns: {
-    title: "ลานคืนตู้",
-    subtitle: "ท่าเรือและลานคืนตู้คอนเทนเนอร์",
+    title: "ลานคืนตู้ / ท่าเรือ",
+    subtitle: "ท่าเรือ ด่านชายแดน และลานคืนตู้ พร้อมผู้ติดต่อ เบอร์โทร และพิกัด Google Maps",
     fields: [
-      { key: "name", label: "ชื่อลานคืนตู้", required: true },
+      { key: "name", label: "ชื่อลานคืนตู้ / ท่าเรือ", required: true },
+      {
+        key: "zone",
+        label: "โซนภูมิภาค",
+        type: "select",
+        options: ["ภาคกลาง", "ภาคตะวันออก", "ภาคใต้", "ภาคเหนือ", "ภาคตะวันออกเฉียงเหนือ", "ชายแดน / ข้ามประเทศ"],
+      },
+      { key: "contactPerson", label: "ผู้ติดต่อหน้าท่า/ลาน" },
+      { key: "phone", label: "เบอร์โทร", type: "tel" },
+      { key: "googleMapsUrl", label: "ลิงก์พิกัด Google Maps (https://maps.app.goo.gl/...)" },
       { key: "address", label: "ที่อยู่", type: "textarea" },
     ],
   },
