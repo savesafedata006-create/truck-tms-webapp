@@ -46,6 +46,7 @@ interface DispatchSheetViewProps {
     legKey: DispatchLegKey
   ) => void;
   onOpenTimeModal: (bookingId: string, tripId: string) => void;
+  onOpenBookingModal?: (bookingId: string) => void;
   onCopyLine: (booking: Booking, trip: ContainerTrip) => void;
   copiedId: string | null;
   onExportToast: (msg: string) => void;
@@ -75,6 +76,7 @@ export function DispatchSheetView({
   onPatchTrip,
   onOpenLegModal,
   onOpenTimeModal,
+  onOpenBookingModal,
   onCopyLine,
   copiedId,
   onExportToast,
@@ -400,12 +402,22 @@ export function DispatchSheetView({
                     <td
                       className={`sticky left-[36px] z-20 ${stickyBg} group-hover:bg-[#ecfeff] border-r border-slate-300 px-2.5 py-1.5 w-[96px] min-w-[96px] max-w-[96px] font-mono font-bold`}
                     >
-                      <Link
-                        href={`/bookings/${encodeURIComponent(booking.id)}`}
-                        className="text-[#195c72] hover:underline"
-                      >
-                        {booking.id}
-                      </Link>
+                      {onOpenBookingModal ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenBookingModal(booking.id)}
+                          className="text-[#195c72] hover:underline text-left"
+                        >
+                          {booking.id}
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/bookings/${encodeURIComponent(booking.id)}`}
+                          className="text-[#195c72] hover:underline"
+                        >
+                          {booking.id}
+                        </Link>
+                      )}
                     </td>
 
                     {/* Sticky Customer */}

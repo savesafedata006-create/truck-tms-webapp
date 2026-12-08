@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { DispatchSheetView } from "@/components/DispatchSheetView";
+import { BookingQuickViewModal } from "@/components/BookingQuickViewModal";
 import {
   ActualTimestampsModal,
   FiveLegAssignModal,
@@ -61,6 +62,7 @@ interface JobRow {
 export default function DispatchSchedulePage() {
   const {
     state,
+    activeRole,
     ready,
     saveTrip,
     saveTripLeg,
@@ -84,6 +86,7 @@ export default function DispatchSchedulePage() {
     bookingId: string;
     tripId: string;
   } | null>(null);
+  const [quickBookingId, setQuickBookingId] = useState<string | null>(null);
   const [selectedRow, setSelectedRow] = useState<JobRow | null>(null);
   const [chosenTrailer, setChosenTrailer] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -703,6 +706,7 @@ export default function DispatchSchedulePage() {
           onOpenTimeModal={(bookingId, tripId) =>
             setTimeModal({ bookingId, tripId })
           }
+          onOpenBookingModal={(bookingId) => setQuickBookingId(bookingId)}
           onCopyLine={copyLine}
           copiedId={copiedId}
           onExportToast={showToast}
@@ -758,12 +762,13 @@ export default function DispatchSchedulePage() {
                     >
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <Link
-                            href={`/bookings/${encodeURIComponent(booking.id)}`}
+                          <button
+                            type="button"
+                            onClick={() => setQuickBookingId(booking.id)}
                             className="font-mono text-xs font-bold text-[#195c72] hover:underline"
                           >
                             {booking.id}
-                          </Link>
+                          </button>
                           <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                             {booking.jobType || "Export"}
                           </span>
@@ -1088,12 +1093,13 @@ export default function DispatchSchedulePage() {
                   <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link
-                          href={`/bookings/${encodeURIComponent(booking.id)}`}
+                        <button
+                          type="button"
+                          onClick={() => setQuickBookingId(booking.id)}
                           className="font-mono text-sm font-extrabold text-[#195c72] hover:underline"
                         >
                           {booking.id}
-                        </Link>
+                        </button>
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                           {booking.jobType || "Export"}
                         </span>
@@ -1707,6 +1713,17 @@ export default function DispatchSchedulePage() {
           />
         );
       })()}
+
+      {/* Booking Quick-View Popup Modal (stays on /dispatch!) */}
+      <BookingQuickViewModal
+        booking={
+          quickBookingId
+            ? state.jobs.find((x) => x.id === quickBookingId) || null
+            : null
+        }
+        activeRole={activeRole}
+        onClose={() => setQuickBookingId(null)}
+      />
     </div>
   );
 }
