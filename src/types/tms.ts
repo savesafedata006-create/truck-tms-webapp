@@ -26,12 +26,34 @@ export interface TireRecord {
   condition?: "ดี" | "พอใช้" | "ใกล้หมด/ควรเปลี่ยน";
 }
 
+export type MaintenanceCategory =
+  | "เช็กระยะ PM"
+  | "ซ่อมด่วน CM"
+  | "ยาง & ช่วงล่าง"
+  | "เบรก & ลม"
+  | "ไฟฟ้า & แอร์"
+  | "เครื่องเย็น / Genset"
+  | "ต่อภาษี/ตรอ./ประกัน";
+
+export type MaintenanceStatus =
+  | "รับแจ้งซ่อม"
+  | "กำลังซ่อม"
+  | "รออะไหล่"
+  | "ซ่อมเสร็จพร้อมวิ่ง";
+
 export interface MaintenanceLog {
   id: string;
+  workOrderNo?: string; // เลขใบแจ้งซ่อม เช่น WO-2612-01
   date: string;
-  garage: string; // อู่ / ศูนย์บริการ
+  completedDate?: string; // วันที่ซ่อมเสร็จ
+  category?: MaintenanceCategory;
+  status?: MaintenanceStatus;
+  garage: string; // อู่ / ศูนย์บริการ / ห้องซ่อมบริษัท
+  mechanic?: string; // ช่างผู้รับผิดชอบ
   description: string; // รายการซ่อม / เปลี่ยนอะไหล่
-  cost: number; // ค่าใช้จ่าย (บาท)
+  partsCost?: number; // ค่าอะไหล่ (บาท)
+  laborCost?: number; // ค่าแรง (บาท)
+  cost: number; // ค่าใช้จ่ายรวม (บาท)
   odometerKm?: number;
 }
 

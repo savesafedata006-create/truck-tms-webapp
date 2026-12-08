@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Truck,
   Wrench,
@@ -22,10 +23,39 @@ import {
   offsetDay,
   todayISO,
 } from "@/lib/calculations";
-import type { Booking, ContainerTrip } from "@/types/tms";
+import type {
+  Booking,
+  ContainerTrip,
+  MaintenanceCategory,
+  MaintenanceStatus,
+} from "@/types/tms";
 
 type FleetTab = "TIMELINE" | "MAINTENANCE";
 type VehicleTypeFilter = "ALL" | "หัวลาก" | "หางพ่วง";
+
+const MAINT_CATEGORIES: MaintenanceCategory[] = [
+  "เช็กระยะ PM",
+  "ซ่อมด่วน CM",
+  "ยาง & ช่วงล่าง",
+  "เบรก & ลม",
+  "ไฟฟ้า & แอร์",
+  "เครื่องเย็น / Genset",
+  "ต่อภาษี/ตรอ./ประกัน",
+];
+
+const MAINT_STATUSES: MaintenanceStatus[] = [
+  "รับแจ้งซ่อม",
+  "กำลังซ่อม",
+  "รออะไหล่",
+  "ซ่อมเสร็จพร้อมวิ่ง",
+];
+
+const STATUS_BADGE: Record<MaintenanceStatus, string> = {
+  รับแจ้งซ่อม: "bg-slate-100 text-slate-700 border-slate-300",
+  กำลังซ่อม: "bg-rose-50 text-rose-700 border-rose-300",
+  รออะไหล่: "bg-amber-50 text-amber-800 border-amber-300",
+  ซ่อมเสร็จพร้อมวิ่ง: "bg-emerald-50 text-emerald-700 border-emerald-300",
+};
 
 function daysUntil(dateStr?: string): number | null {
   if (!dateStr) return null;
@@ -36,27 +66,44 @@ function daysUntil(dateStr?: string): number | null {
   return Math.round((target - now) / (1000 * 60 * 60 * 24));
 }
 
-export default function FleetPage() {
+function FleetContent() {
+  const searchParams = useSearchParams();
   const {
     state,
     ready,
     activeRole,
     addVehicleMaintenance,
+    updateVehicleMaintenance,
     deleteVehicleMaintenance,
     showToast,
   } = useTMS();
 
-  const [activeTab, setActiveTab] = useState<FleetTab>("TIMELINE");
+  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<FleetTab>(
+    tabParam === "MAINTENANCE" ? "MAINTENANCE" : "TIMELINE"
+  );
   const [typeFilter, setTypeFilter] = useState<VehicleTypeFilter>("ALL");
+  const [woStatusFilter, setWoStatusFilter] = useState<
+    "ALL" | MaintenanceStatus
+  >("ALL");
   const [quickBookingId, setQuickBookingId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    if (tabParam === "MAINTENANCE") setActiveTab("MAINTENANCE");
+    else if (tabParam === "TIMELINE") setActiveTab("TIMELINE");
+  }, [tabParam]);
 
   const [maintForm, setMaintForm] = useState({
     vehicleId: "",
     date: todayISO(),
-    garage: "",
+    category: "เช็กระยะ PM" as MaintenanceCategory,
+    status: "กำลังซ่อม" as MaintenanceStatus,
+    garage: "ห้องซ่อมบริษัท",
+    mechanic: "",
     description: "",
-    cost: 0,
+    partsCost: 0,
+    laborCost: 0,
     odometerKm: "",
   });
 
@@ -80,7 +127,7 @@ export default function FleetPage() {
     });
   }, [state.masters.vehicles, typeFilter]);
 
-  // Map trips onto vehicles (by tractor or trailer plate/name match)
+  // Map trips onto vehicles
   const vehicleAssignments = useMemo(() => {
     const map = new Map<
       string,
@@ -101,8 +148,10 @@ export default function FleetPage() {
           const tTractor = (trip.tractor || "").trim().toLowerCase();
           const tTrailer = (trip.trailer || "").trim().toLowerCase();
           if (
-            (tTractor && vKeys.some((k) => tTractor.includes(k) || k.includes(tTractor))) ||
-            (tTrailer && vKeys.some((k) => tTrailer.includes(k) || k.includes(tTrailer)))
+            (tTractor &&
+              vKeys.some((k) => tTractor.includes(k) || k.includes(tTractor))) ||
+            (tTrailer &&
+              vKeys.some((k) => tTrailer.includes(k) || k.includes(tTrailer)))
           ) {
             map.get(v.id)?.push({ booking: job, trip, date: tripDate });
           }
@@ -112,7 +161,7 @@ export default function FleetPage() {
     return map;
   }, [state.masters.vehicles, state.jobs]);
 
-  // Fleet KPIs & Maintenance / Expiry Alerts
+  // Fleet KPIs, Alerts & Workshop Work Orders
   const fleetStats = useMemo(() => {
     const all = state.masters.vehicles;
     let readyCount = 0;
@@ -130,9 +179,16 @@ export default function FleetPage() {
       vehicleName: string;
       vehicleType: string;
       id: string;
+      workOrderNo?: string;
       date: string;
+      completedDate?: string;
+      category?: MaintenanceCategory;
+      status: MaintenanceStatus;
       garage: string;
+      mechanic?: string;
       description: string;
+      partsCost?: number;
+      laborCost?: number;
       cost: number;
       odometerKm?: number;
     }> = [];
@@ -141,7 +197,6 @@ export default function FleetPage() {
       if (v.vehicleStatus === "ซ่อมบำรุง") repairCount++;
       else readyCount++;
 
-      // Check Tax / 6m Inspection / Insurance expiry within 30 days
       const checks: Array<{ label: string; date?: string }> = [
         { label: "ภาษี/พ.ร.บ.", date: v.taxExpiry },
         { label: "ตรวจสภาพ 6 เดือน (ตรอ.)", date: v.inspection6mExpiry },
@@ -163,7 +218,6 @@ export default function FleetPage() {
         }
       }
 
-      // Check Odometer vs Next Service KM
       if (
         v.odometerKm &&
         v.nextServiceKm &&
@@ -189,6 +243,7 @@ export default function FleetPage() {
           vehicleName: v.plateNo || v.name,
           vehicleType: v.vehicleType || "หัวลาก",
           ...log,
+          status: log.status || "ซ่อมเสร็จพร้อมวิ่ง",
         });
       }
     }
@@ -206,26 +261,48 @@ export default function FleetPage() {
     };
   }, [state.masters.vehicles]);
 
+  const filteredLogs = useMemo(() => {
+    if (woStatusFilter === "ALL") return fleetStats.allLogs;
+    return fleetStats.allLogs.filter((l) => l.status === woStatusFilter);
+  }, [fleetStats.allLogs, woStatusFilter]);
+
   const handleAddMaintenance = (e: React.FormEvent) => {
     e.preventDefault();
     if (!maintForm.vehicleId || !maintForm.description.trim()) return;
+    const totalCost =
+      (Number(maintForm.partsCost) || 0) + (Number(maintForm.laborCost) || 0);
+    const woNo = `WO-${todayISO().replace(/-/g, "").slice(2, 6)}-${String(
+      fleetStats.allLogs.length + 1
+    ).padStart(2, "0")}`;
     addVehicleMaintenance(maintForm.vehicleId, {
+      workOrderNo: woNo,
       date: maintForm.date || todayISO(),
-      garage: maintForm.garage.trim() || "อู่ภายใน / ศูนย์บริการ",
+      category: maintForm.category,
+      status: maintForm.status,
+      garage: maintForm.garage.trim() || "ห้องซ่อมบริษัท",
+      mechanic: maintForm.mechanic.trim() || undefined,
       description: maintForm.description.trim(),
-      cost: Number(maintForm.cost) || 0,
-      odometerKm: maintForm.odometerKm ? Number(maintForm.odometerKm) : undefined,
+      partsCost: Number(maintForm.partsCost) || 0,
+      laborCost: Number(maintForm.laborCost) || 0,
+      cost: totalCost,
+      odometerKm: maintForm.odometerKm
+        ? Number(maintForm.odometerKm)
+        : undefined,
     });
-    showToast("บันทึกประวัติซ่อมบำรุง / PM เรียบร้อยแล้ว ✓");
     setMaintForm({
       vehicleId: "",
       date: todayISO(),
-      garage: "",
+      category: "เช็กระยะ PM",
+      status: "กำลังซ่อม",
+      garage: "ห้องซ่อมบริษัท",
+      mechanic: "",
       description: "",
-      cost: 0,
+      partsCost: 0,
+      laborCost: 0,
       odometerKm: "",
     });
     setShowAddModal(false);
+    setActiveTab("MAINTENANCE");
   };
 
   if (!ready) {
@@ -242,10 +319,14 @@ export default function FleetPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            ปฏิทินคิวรถ &amp; ซ่อมบำรุง PM/CM (Fleet Center)
+            {activeTab === "MAINTENANCE"
+              ? "🔧 ห้องซ่อมบำรุง & ใบแจ้งซ่อมรถ (Workshop PM/CM)"
+              : "ปฏิทินคิวรถ 7 วัน & ห้องซ่อมบำรุง (Fleet Center)"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            เช็กคิววิ่งหัวลาก–หางพ่วงแบบปฏิทิน 7 วัน พร้อมแจ้งเตือนเช็กระยะ PM / ภาษี และประวัติค่าซ่อมรายคัน
+            {activeTab === "MAINTENANCE"
+              ? "เปิดใบแจ้งซ่อม แยกค่าอะไหล่/ค่าแรง อัปเดตสถานะซ่อมเสร็จพร้อมวิ่ง (ซิงก์สถานะรถไปหน้าจัดรถ & หักต้นทุนในกำไรรายคันอัตโนมัติ)"
+              : "เช็กคิววิ่งหัวลาก–หางพ่วงแบบปฏิทิน 7 วัน พร้อมแจ้งเตือนเช็กระยะ PM / ภาษี และห้องซ่อมบำรุง"}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -253,7 +334,7 @@ export default function FleetPage() {
             href="/masters/vehicles"
             className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700"
           >
-            จัดการทะเบียนรถ
+            ฐานข้อมูลรถบริษัท
           </Link>
           <button
             type="button"
@@ -267,7 +348,7 @@ export default function FleetPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-xs sm:text-sm font-bold shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            บันทึกซ่อมบำรุง / PM
+            เปิดใบแจ้งซ่อม / บันทึก PM
           </button>
         </div>
       </div>
@@ -289,7 +370,7 @@ export default function FleetPage() {
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs text-slate-500 font-semibold">
-            <span>กำลังซ่อมบำรุง</span>
+            <span>อยู่ในห้องซ่อม (ซ่อมบำรุง)</span>
             <Wrench className="h-4 w-4 text-rose-500" />
           </div>
           <div className="text-2xl font-bold text-rose-600 mt-1.5 tabular-nums">
@@ -345,7 +426,7 @@ export default function FleetPage() {
             }`}
           >
             <Wrench className="h-4 w-4" />
-            ซ่อมบำรุง PM/CM &amp; เตือนเอกสาร ({fleetStats.allLogs.length})
+            ห้องซ่อม &amp; ใบแจ้งซ่อม ({fleetStats.allLogs.length})
           </button>
         </div>
 
@@ -511,7 +592,7 @@ export default function FleetPage() {
         </div>
       )}
 
-      {/* TAB 2: MAINTENANCE PM/CM & EXPIRY ALERTS */}
+      {/* TAB 2: WORKSHOP / REPAIR ROOM */}
       {activeTab === "MAINTENANCE" && (
         <div className="space-y-5">
           {/* Expiry & PM Alerts */}
@@ -550,41 +631,65 @@ export default function FleetPage() {
             </div>
           )}
 
-          {/* Maintenance Log Table */}
+          {/* Workshop Work Order Table */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
               <h2 className="text-sm font-bold text-slate-900">
-                ประวัติซ่อมบำรุงรถทั้งหมด (PM / CM) — เชื่อมหักต้นทุนในรายงานกำไรรายคันอัตโนมัติ
+                รายการใบแจ้งซ่อม &amp; ประวัติห้องซ่อม (ปรับสถานะรถให้ฝ่ายจัดรถอัตโนมัติ)
               </h2>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(["ALL", ...MAINT_STATUSES] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setWoStatusFilter(st)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border ${
+                      woStatusFilter === st
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    {st === "ALL" ? "ทุกสถานะ" : st}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[740px] text-sm text-left">
+              <table className="w-full min-w-[920px] text-sm text-left">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th className="px-4 py-3 whitespace-nowrap">วันที่</th>
+                    <th className="px-4 py-3 whitespace-nowrap">เลขใบซ่อม / วันที่</th>
                     <th className="px-4 py-3 whitespace-nowrap">ทะเบียนรถ</th>
-                    <th className="px-4 py-3 whitespace-nowrap">อู่ / ศูนย์บริการ</th>
-                    <th className="px-4 py-3">รายการซ่อม / เปลี่ยนอะไหล่</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">เลขไมล์ (กม.)</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">ค่าใช้จ่าย</th>
+                    <th className="px-4 py-3 whitespace-nowrap">หมวดงาน</th>
+                    <th className="px-4 py-3">รายการซ่อม &amp; อู่/ช่าง</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">อะไหล่ / ค่าแรง</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">รวมค่าซ่อม</th>
+                    <th className="px-4 py-3 whitespace-nowrap">สถานะห้องซ่อม</th>
                     <th className="px-3 py-3 text-right whitespace-nowrap">ลบ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {fleetStats.allLogs.length === 0 ? (
+                  {filteredLogs.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={8}
                         className="px-4 py-10 text-center text-slate-400 text-sm"
                       >
-                        ยังไม่มีประวัติซ่อมบำรุง — กดปุ่ม &ldquo;บันทึกซ่อมบำรุง / PM&rdquo; ด้านบนเพื่อเพิ่มรายการแรก
+                        ยังไม่มีใบแจ้งซ่อมในสถานะนี้ — กดปุ่ม &ldquo;เปิดใบแจ้งซ่อม / บันทึก PM&rdquo; ด้านบนได้เลย
                       </td>
                     </tr>
                   ) : (
-                    fleetStats.allLogs.map((log) => (
+                    filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                          {formatThaiDate(log.date)}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {log.workOrderNo && (
+                            <div className="font-mono text-xs font-bold text-[#195c72]">
+                              {log.workOrderNo}
+                            </div>
+                          )}
+                          <div className="text-xs text-slate-500">
+                            {formatThaiDate(log.date)}
+                          </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-bold text-slate-900">
@@ -593,27 +698,65 @@ export default function FleetPage() {
                           <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
                             {log.vehicleType}
                           </span>
+                          {log.odometerKm && (
+                            <div className="text-[11px] text-slate-400 tabular-nums">
+                              {log.odometerKm.toLocaleString()} กม.
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">
-                          {log.garage}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                            {log.category || "เช็กระยะ PM"}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-slate-800">
-                          {log.description}
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-slate-900">
+                            {log.description}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            {log.garage}
+                            {log.mechanic ? ` • ช่าง: ${log.mechanic}` : ""}
+                          </div>
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-slate-600">
-                          {log.odometerKm
-                            ? log.odometerKm.toLocaleString()
-                            : "—"}
+                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-xs text-slate-500">
+                          {log.partsCost || log.laborCost ? (
+                            <>
+                              <div>อะไหล่ ฿{formatMoney(log.partsCost)}</div>
+                              <div>ค่าแรง ฿{formatMoney(log.laborCost)}</div>
+                            </>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right font-bold text-rose-700 whitespace-nowrap tabular-nums">
                           ฿{formatMoney(log.cost)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <select
+                            aria-label="สถานะใบแจ้งซ่อม"
+                            value={log.status}
+                            onChange={(e) =>
+                              updateVehicleMaintenance(log.vehicleId, log.id, {
+                                status: e.target.value as MaintenanceStatus,
+                              })
+                            }
+                            className={`rounded-lg border px-2 py-1 text-xs font-bold cursor-pointer ${
+                              STATUS_BADGE[log.status]
+                            }`}
+                          >
+                            {MAINT_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="px-3 py-3 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => {
                               deleteVehicleMaintenance(log.vehicleId, log.id);
-                              showToast("ลบรายการซ่อมบำรุงแล้ว");
+                              showToast("ลบใบแจ้งซ่อมแล้ว");
                             }}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                             title="ลบรายการ"
@@ -631,7 +774,7 @@ export default function FleetPage() {
         </div>
       )}
 
-      {/* Add Maintenance Modal */}
+      {/* Add Workshop Work Order Modal */}
       {showAddModal && (
         <div
           className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -640,12 +783,12 @@ export default function FleetPage() {
           <form
             onSubmit={handleAddMaintenance}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+            className="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div className="font-bold text-slate-900 flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-[#195c72]" />
-                บันทึกซ่อมบำรุง / เช็กระยะ PM
+                เปิดใบแจ้งซ่อม / บันทึกเช็กระยะ PM
               </div>
               <button
                 type="button"
@@ -655,31 +798,55 @@ export default function FleetPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="p-5 space-y-3.5 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  เลือกรถหัวลาก / หางพ่วง *
-                </label>
-                <select
-                  required
-                  value={maintForm.vehicleId}
-                  onChange={(e) =>
-                    setMaintForm((p) => ({ ...p, vehicleId: e.target.value }))
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">— เลือกรถ —</option>
-                  {state.masters.vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.plateNo || v.name} ({v.vehicleType || "หัวลาก"})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+            <div className="p-5 space-y-3.5 text-sm max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    วันที่ซ่อม / เช็กระยะ
+                    เลือกรถหัวลาก / หางพ่วง *
+                  </label>
+                  <select
+                    required
+                    value={maintForm.vehicleId}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({ ...p, vehicleId: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">— เลือกรถ —</option>
+                    {state.masters.vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.plateNo || v.name} ({v.vehicleType || "หัวลาก"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    หมวดงานซ่อม *
+                  </label>
+                  <select
+                    value={maintForm.category}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({
+                        ...p,
+                        category: e.target.value as MaintenanceCategory,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {MAINT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    วันที่รับแจ้ง / ซ่อม
                   </label>
                   <input
                     type="date"
@@ -692,36 +859,77 @@ export default function FleetPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    เลขไมล์ ณ วันซ่อม (กม.)
+                    สถานะห้องซ่อม
+                  </label>
+                  <select
+                    value={maintForm.status}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({
+                        ...p,
+                        status: e.target.value as MaintenanceStatus,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold"
+                  >
+                    {MAINT_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    เลขไมล์ (กม.)
                   </label>
                   <input
                     type="number"
                     min={0}
                     value={maintForm.odometerKm}
                     onChange={(e) =>
-                      setMaintForm((p) => ({ ...p, odometerKm: e.target.value }))
+                      setMaintForm((p) => ({
+                        ...p,
+                        odometerKm: e.target.value,
+                      }))
                     }
                     placeholder="เช่น 185000"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  อู่ / ศูนย์บริการ
-                </label>
-                <input
-                  value={maintForm.garage}
-                  onChange={(e) =>
-                    setMaintForm((p) => ({ ...p, garage: e.target.value }))
-                  }
-                  placeholder="เช่น ศูนย์ฮีโน่ แหลมฉบัง / อู่ช่างสมศักดิ์"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    สถานที่ซ่อม / อู่ / ศูนย์บริการ
+                  </label>
+                  <input
+                    value={maintForm.garage}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({ ...p, garage: e.target.value }))
+                    }
+                    placeholder="เช่น ห้องซ่อมบริษัท / ศูนย์ฮีโน่ แหลมฉบัง"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    ช่างผู้รับผิดชอบ
+                  </label>
+                  <input
+                    value={maintForm.mechanic}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({ ...p, mechanic: e.target.value }))
+                    }
+                    placeholder="เช่น ช่างเอก / ทีมช่างใน"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  รายการซ่อม / เปลี่ยนอะไหล่ *
+                  อาการเสีย / รายการซ่อม / อะไหล่ที่เปลี่ยน *
                 </label>
                 <input
                   required
@@ -729,26 +937,62 @@ export default function FleetPage() {
                   onChange={(e) =>
                     setMaintForm((p) => ({ ...p, description: e.target.value }))
                   }
-                  placeholder="เช่น ถ่ายน้ำมันเครื่อง+กรอง, เปลี่ยนยาง 2 เส้น, ซ่อมลมเบรก"
+                  placeholder="เช่น ถ่ายน้ำมันเครื่อง+กรอง, เปลี่ยนผ้าเบรกหลัง, เปลี่ยนยาง 2 เส้น"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ค่าใช้จ่ายรวม (บาท) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  step="0.01"
-                  value={maintForm.cost || ""}
-                  onChange={(e) =>
-                    setMaintForm((p) => ({ ...p, cost: Number(e.target.value) }))
-                  }
-                  placeholder="0.00"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    ค่าอะไหล่ (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={maintForm.partsCost || ""}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({
+                        ...p,
+                        partsCost: Number(e.target.value),
+                      }))
+                    }
+                    placeholder="0.00"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    ค่าแรงช่าง (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={maintForm.laborCost || ""}
+                    onChange={(e) =>
+                      setMaintForm((p) => ({
+                        ...p,
+                        laborCost: Number(e.target.value),
+                      }))
+                    }
+                    placeholder="0.00"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div className="flex flex-col justify-center">
+                  <div className="text-[11px] font-semibold text-slate-500">
+                    รวมค่าซ่อมทั้งหมด
+                  </div>
+                  <div className="text-lg font-extrabold text-rose-700 tabular-nums">
+                    ฿
+                    {formatMoney(
+                      (Number(maintForm.partsCost) || 0) +
+                        (Number(maintForm.laborCost) || 0)
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
             <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
@@ -763,7 +1007,7 @@ export default function FleetPage() {
                 type="submit"
                 className="px-4 py-2 rounded-lg bg-[#195c72] hover:bg-[#134758] text-white text-xs font-bold"
               >
-                บันทึกรายการ
+                บันทึกใบแจ้งซ่อม
               </button>
             </div>
           </form>
@@ -781,5 +1025,19 @@ export default function FleetPage() {
         onClose={() => setQuickBookingId(null)}
       />
     </div>
+  );
+}
+
+export default function FleetPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-16 text-center text-slate-500 text-sm">
+          กำลังโหลด...
+        </div>
+      }
+    >
+      <FleetContent />
+    </Suspense>
   );
 }

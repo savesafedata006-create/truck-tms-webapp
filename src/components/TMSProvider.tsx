@@ -262,6 +262,11 @@ interface TMSContextValue {
     vehicleId: string,
     log: Omit<MaintenanceLog, "id">
   ) => void;
+  updateVehicleMaintenance: (
+    vehicleId: string,
+    logId: string,
+    patch: Partial<MaintenanceLog>
+  ) => void;
   deleteVehicleMaintenance: (vehicleId: string, logId: string) => void;
   importFullState: (incoming: TMSState) => void;
   resetDemoData: () => void;
@@ -1422,6 +1427,8 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
   const addVehicleMaintenance = useCallback(
     (vehicleId: string, log: Omit<MaintenanceLog, "id">) => {
       const created: MaintenanceLog = { ...log, id: generateId() };
+      const inShop =
+        log.status === "กำลังซ่อม" || log.status === "รออะไหล่";
       commit((prev) => ({
         ...prev,
         masters: {
@@ -1432,12 +1439,66 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
                   ...v,
                   maintenanceLogs: [created, ...(v.maintenanceLogs || [])],
                   odometerKm: log.odometerKm || v.odometerKm,
+                  vehicleStatus: inShop
+                    ? "ซ่อมบำรุง"
+                    : log.status === "ซ่อมเสร็จพร้อมวิ่ง"
+                    ? "พร้อมใช้งาน"
+                    : v.vehicleStatus,
                 }
               : v
           ),
         },
       }));
-      showToast("บันทึกประวัติซ่อมบำรุงแล้ว");
+      showToast(
+        inShop
+          ? "เปิดใบแจ้งซ่อม + ปรับสถานะรถเป็น 'ซ่อมบำรุง' อัตโนมัติแล้ว"
+          : "บันทึกประวัติซ่อมบำรุงแล้ว"
+      );
+    },
+    [commit, showToast]
+  );
+
+  const updateVehicleMaintenance = useCallback(
+    (vehicleId: string, logId: string, patch: Partial<MaintenanceLog>) => {
+      const inShop =
+        patch.status === "กำลังซ่อม" || patch.status === "รออะไหล่";
+      const isDone = patch.status === "ซ่อมเสร็จพร้อมวิ่ง";
+      commit((prev) => ({
+        ...prev,
+        masters: {
+          ...prev.masters,
+          vehicles: prev.masters.vehicles.map((v) =>
+            v.id === vehicleId
+              ? {
+                  ...v,
+                  maintenanceLogs: (v.maintenanceLogs || []).map((l) =>
+                    l.id === logId
+                      ? {
+                          ...l,
+                          ...patch,
+                          completedDate: isDone
+                            ? patch.completedDate || todayISO()
+                            : l.completedDate,
+                        }
+                      : l
+                  ),
+                  vehicleStatus: inShop
+                    ? "ซ่อมบำรุง"
+                    : isDone
+                    ? "พร้อมใช้งาน"
+                    : v.vehicleStatus,
+                }
+              : v
+          ),
+        },
+      }));
+      showToast(
+        isDone
+          ? "ปิดใบซ่อมเรียบร้อย — ปรับสถานะรถกลับมา 'พร้อมใช้งาน' แล้ว ✓"
+          : inShop
+          ? "อัปเดตสถานะห้องซ่อม — ล็อกสถานะรถเป็น 'ซ่อมบำรุง' แล้ว"
+          : "อัปเดตใบแจ้งซ่อมแล้ว"
+      );
     },
     [commit, showToast]
   );
@@ -1898,6 +1959,7 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         deleteSystemUser,
         updateCompanyProfile,
         addVehicleMaintenance,
+        updateVehicleMaintenance,
         deleteVehicleMaintenance,
         importFullState,
         resetDemoData,

@@ -49,6 +49,7 @@ import {
   MessageSquarePlus,
   Copy,
   Box,
+  Wrench,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -376,10 +377,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         },
         {
           href: "/fleet",
-          label: "③.5 ปฏิทินรถ & ซ่อมบำรุง",
+          label: "③.5 ปฏิทินคิวรถ 7 วัน",
           icon: <Truck className="h-4 w-4 shrink-0" />,
           active: pathname === "/fleet",
           roles: ["admin", "dispatch", "fleet_fuel", "accounting"],
+        },
+        {
+          href: "/fleet?tab=MAINTENANCE",
+          label: "🔧 ห้องซ่อม & แจ้งซ่อมรถ",
+          icon: <Wrench className="h-4 w-4 shrink-0" />,
+          active: false,
+          roles: ["admin", "fleet_fuel", "dispatch", "accounting"],
         },
         {
           href: "/print",
