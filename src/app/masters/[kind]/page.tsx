@@ -7,6 +7,7 @@ import { useTMS } from "@/components/TMSProvider";
 import { DriversMasterView } from "@/components/DriversMasterView";
 import { CustomersMasterView } from "@/components/CustomersMasterView";
 import { VehiclesMasterView } from "@/components/VehiclesMasterView";
+import { MasterCsvImportButton } from "@/components/MasterCsvImportButton";
 import {
   MASTER_CATALOG,
   type MasterEntry,
@@ -91,14 +92,17 @@ export default function MasterDataPage() {
           <h1 className="text-2xl font-bold text-slate-900">{catalog.title}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{catalog.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          เพิ่ม{catalog.title}
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <MasterCsvImportButton kind={kind} />
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            เพิ่ม{catalog.title}
+          </button>
+        </div>
       </div>
 
       {showForm && (

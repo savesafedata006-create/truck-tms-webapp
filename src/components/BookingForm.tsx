@@ -529,24 +529,53 @@ export function BookingForm({ existing }: BookingFormProps) {
           )}
 
           {/* Freight Rate (Visible ONLY to Sales+CS, Accounting, Admin — hidden from Dispatch!) */}
-          {canSeePrice && (
-            <div className="md:col-span-2">
-              <label className={labelCls}>
-                ค่าขนส่งมาตรฐานต่อตู้ (บาท — เห็นเฉพาะ ฝ่ายขาย+CS / บัญชี / ผู้บริหาร)
-              </label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                className={inputCls}
-                value={form.freightRate}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, freightRate: Number(e.target.value) }))
-                }
-                placeholder="0.00"
-              />
-            </div>
-          )}
+          {canSeePrice && (() => {
+            const matchedRate = (state.routeRates || []).find((r) => {
+              const p = (form.pickupYard || "").toLowerCase();
+              const ret = (form.returnYard || "").toLowerCase();
+              const orig = r.origin.toLowerCase();
+              const dest = r.destination.toLowerCase();
+              return (
+                (p && (p.includes(orig) || orig.includes(p)) && ret && (ret.includes(dest) || dest.includes(ret))) ||
+                (p && (p.includes(dest) || dest.includes(p)) && ret && (ret.includes(orig) || orig.includes(ret)))
+              );
+            });
+            return (
+              <div className="md:col-span-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                  <label className="text-xs font-semibold text-slate-700">
+                    ค่าขนส่งมาตรฐานต่อตู้ (บาท — เห็นเฉพาะ ฝ่ายขาย+CS / บัญชี / ผู้บริหาร)
+                  </label>
+                  {matchedRate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((p) => ({
+                          ...p,
+                          freightRate: matchedRate.sellingRate,
+                        }))
+                      }
+                      className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold hover:bg-emerald-100"
+                    >
+                      ✨ ใช้เรทมาตรฐาน ({matchedRate.origin} → {matchedRate.destination}): ฿
+                      {matchedRate.sellingRate.toLocaleString()}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className={inputCls}
+                  value={form.freightRate}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, freightRate: Number(e.target.value) }))
+                  }
+                  placeholder="0.00"
+                />
+              </div>
+            );
+          })()}
         </div>
 
         {/* SMART CONDITIONAL: Reefer Specs (ONLY shown when Reefer is selected!) */}

@@ -21,6 +21,7 @@ import {
   Check,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import { RouteRateCardPanel } from "@/components/RouteRateCardPanel";
 import { formatMoney } from "@/lib/calculations";
 import { THAI_PROVINCES_FUEL } from "@/lib/thaiProvincesFuel";
 import { JOB_TYPES, type JobType } from "@/types/tms";
@@ -1470,6 +1471,9 @@ export default function FuelAndPricingPage() {
           )}
         </div>
       </div>
+
+      {/* Standard Route Rate Card & Costing Matrix (FreightRule + StandardCost) */}
+      <RouteRateCardPanel />
     </div>
   );
 }

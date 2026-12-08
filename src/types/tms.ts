@@ -798,6 +798,19 @@ export interface DailyExpenseEntry {
   note?: string;
 }
 
+export interface RouteRateRule {
+  id: string;
+  origin: string; // ต้นทาง เช่น แหลมฉบัง, ลานลาดกระบัง (ICD)
+  destination: string; // ปลายทาง เช่น อมตะซิตี้ ชลบุรี, จันทบุรี, สมุทรปราการ
+  containerSize: string; // เช่น 40'HC, 40'RH, 20'GP
+  sellingRate: number; // ราคาขายมาตรฐาน (บาท/ตู้)
+  ownTruckCost: number; // ต้นทุนมาตรฐานรถบริษัท (บาท)
+  subcontractCost: number; // เรทจ้างรถร่วมมาตรฐาน (บาท)
+  driverFee: number; // ค่าเที่ยว พขร. มาตรฐาน (บาท)
+  distanceKm?: number;
+  note?: string;
+}
+
 export interface TMSState {
   companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;
@@ -815,6 +828,7 @@ export interface TMSState {
   dailyExpenses?: DailyExpenseEntry[]; // สมุดค่าใช้จ่ายประจำวัน & เงินสดย่อย
   pettyCashOpening?: number; // เงินสดย่อยยกมาตั้งต้น (บาท)
   driverLeaveDates?: Record<string, string[]>; // map driverName -> ["YYYY-MM-DD", ...] วันลา "ล"
+  routeRates?: RouteRateRule[]; // ตารางเรทราคา & ต้นทุนมาตรฐานต่อเส้นทาง (FreightRule + StandardCost)
 }
 
 export interface CatalogField {

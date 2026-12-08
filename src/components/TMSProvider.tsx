@@ -25,6 +25,7 @@ import type {
   MasterKind,
   ModuleVisibility,
   RealtimeAlert,
+  RouteRateRule,
   SalesActivityLog,
   SalesExpense,
   SalesLead,
@@ -285,6 +286,8 @@ interface TMSContextValue {
   deleteDailyExpense: (id: string) => void;
   setPettyCashOpening: (amount: number) => void;
   toggleDriverLeaveDate: (driverName: string, isoDate: string) => void;
+  saveRouteRate: (rule: Omit<RouteRateRule, "id">, id?: string) => void;
+  deleteRouteRate: (id: string) => void;
   importFullState: (incoming: TMSState) => void;
   resetDemoData: () => void;
   moduleVisibility: ModuleVisibility;
@@ -2092,6 +2095,33 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit]
   );
 
+  const saveRouteRate = useCallback(
+    (rule: Omit<RouteRateRule, "id">, id?: string) => {
+      const targetId = id || generateId();
+      commit((prev) => {
+        const list = prev.routeRates || [];
+        const exists = list.some((r) => r.id === targetId);
+        const next = exists
+          ? list.map((r) => (r.id === targetId ? { ...rule, id: targetId } : r))
+          : [{ ...rule, id: targetId }, ...list];
+        return { ...prev, routeRates: next };
+      });
+      showToast(id ? "อัปเดตเรทราคาเส้นทางแล้ว ✓" : "เพิ่มเรทราคาเส้นทางมาตรฐานแล้ว ✓");
+    },
+    [commit, showToast]
+  );
+
+  const deleteRouteRate = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        routeRates: (prev.routeRates || []).filter((r) => r.id !== id),
+      }));
+      showToast("ลบเรทราคาเส้นทางแล้ว");
+    },
+    [commit, showToast]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -2176,6 +2206,8 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         deleteDailyExpense,
         setPettyCashOpening,
         toggleDriverLeaveDate,
+        saveRouteRate,
+        deleteRouteRate,
         importFullState,
         resetDemoData,
         moduleVisibility,
