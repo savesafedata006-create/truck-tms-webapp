@@ -715,6 +715,89 @@ export const DEFAULT_MODULE_VISIBILITY: ModuleVisibility = {
   periodLock: true,
 };
 
+export interface ShorePayment {
+  id: string;
+  bookingId: string;
+  tripId: string;
+  containerNo: string;
+  containerSize?: string;
+  customer: string;
+  shoreDate: string; // YYYY-MM-DD
+  receiptNo: string;
+  vessel: string;
+  voyage: string;
+  returnYard: string;
+  amount: number;
+  vatPct: number;
+  whtPct: number;
+  billingMode: "รายได้(วางบิลได้)" | "ต้นทุนบริษัท";
+  receiptOwner: "ใบเสร็จลูกค้า" | "ใบเสร็จบริษัท";
+  bankAccount: string;
+  note?: string;
+  confirmed: boolean;
+  confirmedAt?: string;
+}
+
+export type SparePartCategory =
+  | "ยางรถ (Tires)"
+  | "น้ำมันเครื่อง & กรอง"
+  | "เบรก ช่วงล่าง & สายลม"
+  | "ไฟฟ้า แบต & แอร์"
+  | "เครื่องเย็น / Genset"
+  | "อะไหล่อื่นๆ";
+
+export interface SparePartItem {
+  id: string;
+  sku: string;
+  name: string;
+  category: SparePartCategory;
+  unit: string; // เส้น, ลิตร, ลูก, ชิ้น, ชุด
+  quantity: number;
+  minStock: number; // จุดสั่งซื้อขั้นต่ำ (Reorder Point)
+  unitPrice: number; // ราคาเฉลี่ยต่อหน่วย (บาท)
+  location?: string; // ตำแหน่งชั้นวางในคลัง
+  note?: string;
+}
+
+export interface StockMovement {
+  id: string;
+  date: string; // YYYY-MM-DD
+  partId: string;
+  partName: string;
+  type: "IN" | "OUT" | "ADJUST";
+  qty: number;
+  unitPrice: number;
+  totalAmount: number;
+  vehicleId?: string;
+  vehiclePlate?: string;
+  byPerson?: string; // ช่างผู้เบิก / ผู้รับเข้า
+  vendorOrRef?: string; // ร้านค้า / เลขบิล
+  note?: string;
+}
+
+export interface DailyExpenseEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: "FUEL" | "DRIVER_CASH" | "CHECKPOINT" | "PETTY_IN" | "PETTY_OUT";
+  tractor?: string;
+  driver?: string;
+  liters?: number;
+  // Driver cash 6 categories (from ต้นแบบค่าใช้จ่าย.xlsx)
+  thaiTrip?: number;
+  laosTrip?: number;
+  detention?: number;
+  toll?: number;
+  returnGenset?: number;
+  other?: number;
+  // Checkpoint / Petty cash
+  checkpointZone?: string; // เช่น แหลมฉบัง / นครพนม / มุกดาหาร / ออฟฟิศ
+  label?: string;
+  unitPrice?: number;
+  qty?: number;
+  amount: number;
+  note?: string;
+}
+
 export interface TMSState {
   companyProfile?: CompanyProfile;
   masters: Record<MasterKind, MasterEntry[]>;
@@ -726,6 +809,12 @@ export interface TMSState {
   deptRequests?: DeptRequest[];
   lockedPeriods?: string[]; // งวดบัญชีที่ล็อกปิดงบแล้ว เช่น ["2026-11"]
   salesExpenses?: SalesExpense[]; // บิลเบิกค่าใช้จ่ายงานขาย (น้ำมัน/ทางด่วน/รับรอง)
+  shorePayments?: ShorePayment[]; // รายการค่าชอ (Shore / Port Lift-Off)
+  spareParts?: SparePartItem[]; // คลังยาง & อะไหล่รถ
+  stockMovements?: StockMovement[]; // ประวัติรับเข้า-เบิกออกคลังยาง/อะไหล่
+  dailyExpenses?: DailyExpenseEntry[]; // สมุดค่าใช้จ่ายประจำวัน & เงินสดย่อย
+  pettyCashOpening?: number; // เงินสดย่อยยกมาตั้งต้น (บาท)
+  driverLeaveDates?: Record<string, string[]>; // map driverName -> ["YYYY-MM-DD", ...] วันลา "ล"
 }
 
 export interface CatalogField {

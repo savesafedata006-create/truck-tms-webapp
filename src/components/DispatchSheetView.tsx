@@ -20,7 +20,11 @@ import {
   type MasterEntry,
   type TripStage,
 } from "@/types/tms";
-import { formatThaiDate, getCutoffUrgency } from "@/lib/calculations";
+import {
+  formatThaiDate,
+  getCutoffUrgency,
+  validateIso6346Container,
+} from "@/lib/calculations";
 import {
   countRecordedTimestamps,
   diffMinutes,
@@ -472,24 +476,41 @@ export function DispatchSheetView({
                       </>
                     )}
 
-                    {/* Inline Editable Container No */}
+                    {/* Inline Editable Container No + Live ISO 6346 Check */}
                     <td className="border-r border-slate-200 p-0">
-                      <input
-                        type="text"
-                        defaultValue={trip.number || ""}
-                        key={`num-${trip.id}-${trip.number || ""}`}
-                        placeholder="ใส่เบอร์ตู้..."
-                        onBlur={(e) => {
-                          const v = e.target.value.trim().toUpperCase();
-                          if (v !== (trip.number || "")) {
-                            onPatchTrip(booking.id, trip, { number: v });
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") e.currentTarget.blur();
-                        }}
-                        className="w-full h-full px-2.5 py-1.5 bg-transparent font-mono font-bold text-slate-900 uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#195c72]"
-                      />
+                      {(() => {
+                        const iso = validateIso6346Container(trip.number);
+                        return (
+                          <div className="relative">
+                            <input
+                              type="text"
+                              defaultValue={trip.number || ""}
+                              key={`num-${trip.id}-${trip.number || ""}`}
+                              placeholder="ใส่เบอร์ตู้..."
+                              title={iso.message || "กรอกเบอร์ตู้ 11 หลัก (ตรวจ ISO 6346 อัตโนมัติ)"}
+                              onBlur={(e) => {
+                                const v = e.target.value.trim().toUpperCase();
+                                if (v !== (trip.number || "")) {
+                                  onPatchTrip(booking.id, trip, { number: v });
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") e.currentTarget.blur();
+                              }}
+                              className={`w-full h-full px-2.5 py-1.5 bg-transparent font-mono font-bold uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#195c72] ${
+                                iso.status === "invalid"
+                                  ? "text-rose-600 bg-rose-50/70"
+                                  : "text-slate-900"
+                              }`}
+                            />
+                            {iso.status === "invalid" && (
+                              <div className="px-2 pb-1 text-[9px] font-bold text-rose-600 leading-tight">
+                                ⚠️ {iso.expectedDigit !== undefined ? `หลักท้ายควรเป็น ${iso.expectedDigit}` : "รูปแบบผิด"}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Size / Temp & Seal */}

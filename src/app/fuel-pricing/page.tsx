@@ -59,7 +59,7 @@ export default function FuelAndPricingPage() {
   const [dieselPrice, setDieselPrice] = useState(33.5); // THB/L
   const [useReefer, setUseReefer] = useState(false);
   const [reeferHours, setReeferHours] = useState(6);
-  const [reeferLitersPerHr, setReeferLitersPerHr] = useState(2.5);
+  const [reeferLitersPerHr, setReeferLitersPerHr] = useState(4.7);
 
   // Cost & Driver Fee inputs
   const [depreciationPerKm, setDepreciationPerKm] = useState(5); // THB/km

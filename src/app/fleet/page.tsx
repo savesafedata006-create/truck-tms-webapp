@@ -14,9 +14,11 @@ import {
   CheckCircle2,
   ShieldAlert,
   Gauge,
+  Box,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { BookingQuickViewModal } from "@/components/BookingQuickViewModal";
+import { SparePartsInventoryPanel } from "@/components/SparePartsInventoryPanel";
 import {
   formatMoney,
   formatThaiDate,
@@ -30,7 +32,7 @@ import type {
   MaintenanceStatus,
 } from "@/types/tms";
 
-type FleetTab = "TIMELINE" | "MAINTENANCE";
+type FleetTab = "TIMELINE" | "MAINTENANCE" | "INVENTORY";
 type VehicleTypeFilter = "ALL" | "หัวลาก" | "หางพ่วง";
 
 const MAINT_CATEGORIES: MaintenanceCategory[] = [
@@ -80,7 +82,11 @@ function FleetContent() {
 
   const tabParam = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<FleetTab>(
-    tabParam === "MAINTENANCE" ? "MAINTENANCE" : "TIMELINE"
+    tabParam === "MAINTENANCE"
+      ? "MAINTENANCE"
+      : tabParam === "INVENTORY"
+      ? "INVENTORY"
+      : "TIMELINE"
   );
   const [typeFilter, setTypeFilter] = useState<VehicleTypeFilter>("ALL");
   const [woStatusFilter, setWoStatusFilter] = useState<
@@ -91,6 +97,7 @@ function FleetContent() {
 
   useEffect(() => {
     if (tabParam === "MAINTENANCE") setActiveTab("MAINTENANCE");
+    else if (tabParam === "INVENTORY") setActiveTab("INVENTORY");
     else if (tabParam === "TIMELINE") setActiveTab("TIMELINE");
   }, [tabParam]);
 
@@ -427,6 +434,18 @@ function FleetContent() {
           >
             <Wrench className="h-4 w-4" />
             ห้องซ่อม &amp; ใบแจ้งซ่อม ({fleetStats.allLogs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("INVENTORY")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
+              activeTab === "INVENTORY"
+                ? "bg-[#195c72] text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <Box className="h-4 w-4" />
+            คลังยาง &amp; อะไหล่รถ ({(state.spareParts || []).length})
           </button>
         </div>
 
@@ -773,6 +792,9 @@ function FleetContent() {
           </div>
         </div>
       )}
+
+      {/* TAB 3: TIRE & SPARE PARTS INVENTORY */}
+      {activeTab === "INVENTORY" && <SparePartsInventoryPanel />}
 
       {/* Add Workshop Work Order Modal */}
       {showAddModal && (

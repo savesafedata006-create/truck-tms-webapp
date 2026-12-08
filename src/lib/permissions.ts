@@ -33,8 +33,12 @@ export function canAccessPath(
   if (pathname.startsWith("/bookings")) {
     return role === "dispatch" || role === "accounting" || role === "sales";
   }
-  if (pathname.startsWith("/dispatch") || pathname.startsWith("/fleet")) {
-    return role === "dispatch" || role === "fleet_fuel" || role === "accounting";
+  if (
+    pathname.startsWith("/dispatch") ||
+    pathname.startsWith("/fleet") ||
+    pathname.startsWith("/shore")
+  ) {
+    return role === "dispatch" || role === "fleet_fuel" || role === "accounting" || role === "sales";
   }
   if (pathname.startsWith("/print")) {
     return role === "dispatch" || role === "accounting" || role === "sales";
@@ -45,7 +49,11 @@ export function canAccessPath(
   if (pathname.startsWith("/history")) {
     return role === "dispatch" || role === "fleet_fuel" || role === "accounting" || role === "hr";
   }
-  if (pathname.startsWith("/accounting") || pathname.startsWith("/reports")) {
+  if (
+    pathname.startsWith("/accounting") ||
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/daily-expenses")
+  ) {
     return role === "accounting";
   }
   if (pathname.startsWith("/payroll")) {

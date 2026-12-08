@@ -376,6 +376,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           roles: ["admin", "dispatch"],
         },
         {
+          href: "/shore",
+          label: "⚓ จัดการค่าชอ (Shore)",
+          icon: <Anchor className="h-4 w-4 shrink-0" />,
+          active: pathname === "/shore",
+          roles: ["admin", "dispatch", "accounting", "sales"],
+        },
+        {
           href: "/fleet",
           label: "③.5 ปฏิทินคิวรถ 7 วัน",
           icon: <Truck className="h-4 w-4 shrink-0" />,
@@ -388,6 +395,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: <Wrench className="h-4 w-4 shrink-0" />,
           active: false,
           roles: ["admin", "fleet_fuel", "dispatch", "accounting"],
+        },
+        {
+          href: "/fleet?tab=INVENTORY",
+          label: "📦 คลังยาง & อะไหล่รถ",
+          icon: <Box className="h-4 w-4 shrink-0" />,
+          active: false,
+          roles: ["admin", "fleet_fuel", "accounting"],
+        },
+        {
+          href: "/daily-expenses",
+          label: "💵 ค่าใช้จ่ายรายวัน & เงินสดย่อย",
+          icon: <FileText className="h-4 w-4 shrink-0" />,
+          active: pathname === "/daily-expenses",
+          roles: ["admin", "accounting"],
         },
         {
           href: "/print",

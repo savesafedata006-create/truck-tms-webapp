@@ -13,6 +13,7 @@ import type {
   Booking,
   CompanyProfile,
   ContainerTrip,
+  DailyExpenseEntry,
   DepartmentRole,
   DeptRequest,
   DriverBlacklistEntry,
@@ -27,6 +28,9 @@ import type {
   SalesActivityLog,
   SalesExpense,
   SalesLead,
+  ShorePayment,
+  SparePartItem,
+  StockMovement,
   SystemUser,
   TMSState,
   TripCost,
@@ -268,6 +272,19 @@ interface TMSContextValue {
     patch: Partial<MaintenanceLog>
   ) => void;
   deleteVehicleMaintenance: (vehicleId: string, logId: string) => void;
+  saveShorePayment: (entry: Omit<ShorePayment, "id">, id?: string) => void;
+  confirmShorePayments: (ids: string[]) => void;
+  deleteShorePayment: (id: string) => void;
+  saveSparePart: (item: Omit<SparePartItem, "id">, id?: string) => void;
+  deleteSparePart: (id: string) => void;
+  recordStockMovement: (
+    mv: Omit<StockMovement, "id" | "totalAmount">,
+    alsoLogMaintenance?: boolean
+  ) => void;
+  addDailyExpense: (entry: Omit<DailyExpenseEntry, "id">) => void;
+  deleteDailyExpense: (id: string) => void;
+  setPettyCashOpening: (amount: number) => void;
+  toggleDriverLeaveDate: (driverName: string, isoDate: string) => void;
   importFullState: (incoming: TMSState) => void;
   resetDemoData: () => void;
   moduleVisibility: ModuleVisibility;
@@ -1887,6 +1904,194 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
     [commit, showToast, pushAlert]
   );
 
+  const saveShorePayment = useCallback(
+    (entry: Omit<ShorePayment, "id">, id?: string) => {
+      const targetId = id || generateId();
+      commit((prev) => {
+        const list = prev.shorePayments || [];
+        const exists = list.some((s) => s.id === targetId);
+        const nextList = exists
+          ? list.map((s) => (s.id === targetId ? { ...entry, id: targetId } : s))
+          : [{ ...entry, id: targetId }, ...list];
+        return { ...prev, shorePayments: nextList };
+      });
+      showToast(id ? "อัปเดตข้อมูลค่าชอแล้ว ✓" : "บันทึกค่าชอเรียบร้อยแล้ว ✓");
+    },
+    [commit, showToast]
+  );
+
+  const confirmShorePayments = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const nowStr = new Date().toISOString();
+      const set = new Set(ids);
+      commit((prev) => ({
+        ...prev,
+        shorePayments: (prev.shorePayments || []).map((s) =>
+          set.has(s.id) ? { ...s, confirmed: true, confirmedAt: nowStr } : s
+        ),
+      }));
+      showToast(`ยืนยันยอดค่าชอแล้ว ${ids.length} รายการ ✓`);
+    },
+    [commit, showToast]
+  );
+
+  const deleteShorePayment = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        shorePayments: (prev.shorePayments || []).filter((s) => s.id !== id),
+      }));
+      showToast("ลบรายการค่าชอแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const saveSparePart = useCallback(
+    (item: Omit<SparePartItem, "id">, id?: string) => {
+      const targetId = id || generateId();
+      commit((prev) => {
+        const list = prev.spareParts || [];
+        const exists = list.some((p) => p.id === targetId);
+        const next = exists
+          ? list.map((p) => (p.id === targetId ? { ...item, id: targetId } : p))
+          : [{ ...item, id: targetId }, ...list];
+        return { ...prev, spareParts: next };
+      });
+      showToast(id ? "อัปเดตรายการคลังอะไหล่แล้ว ✓" : "เพิ่มรายการเข้าคลังยาง/อะไหล่แล้ว ✓");
+    },
+    [commit, showToast]
+  );
+
+  const deleteSparePart = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        spareParts: (prev.spareParts || []).filter((p) => p.id !== id),
+      }));
+      showToast("ลบรายการออกจากคลังแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const recordStockMovement = useCallback(
+    (
+      mv: Omit<StockMovement, "id" | "totalAmount">,
+      alsoLogMaintenance = false
+    ) => {
+      const totalAmount = (Number(mv.qty) || 0) * (Number(mv.unitPrice) || 0);
+      const created: StockMovement = {
+        ...mv,
+        id: generateId(),
+        totalAmount,
+      };
+      commit((prev) => {
+        const nextParts = (prev.spareParts || []).map((p) => {
+          if (p.id !== mv.partId) return p;
+          const delta =
+            mv.type === "IN"
+              ? Math.abs(mv.qty)
+              : mv.type === "OUT"
+              ? -Math.abs(mv.qty)
+              : mv.qty;
+          return {
+            ...p,
+            quantity: Math.max(0, Number(p.quantity || 0) + delta),
+            unitPrice: mv.type === "IN" && mv.unitPrice > 0 ? mv.unitPrice : p.unitPrice,
+          };
+        });
+
+        let nextVehicles = prev.masters.vehicles;
+        if (alsoLogMaintenance && mv.type === "OUT" && mv.vehicleId) {
+          const maintLog: MaintenanceLog = {
+            id: generateId(),
+            workOrderNo: `STK-${todayISO().replace(/-/g, "").slice(2, 8)}`,
+            date: mv.date || todayISO(),
+            category: "ยาง & ช่วงล่าง",
+            status: "ซ่อมเสร็จพร้อมวิ่ง",
+            garage: "คลังยาง & อะไหล่บริษัท",
+            mechanic: mv.byPerson,
+            description: `เบิกคลัง: ${mv.partName} × ${mv.qty}`,
+            partsCost: totalAmount,
+            laborCost: 0,
+            cost: totalAmount,
+          };
+          nextVehicles = prev.masters.vehicles.map((v) =>
+            v.id === mv.vehicleId
+              ? {
+                  ...v,
+                  maintenanceLogs: [maintLog, ...(v.maintenanceLogs || [])],
+                }
+              : v
+          );
+        }
+
+        return {
+          ...prev,
+          masters: { ...prev.masters, vehicles: nextVehicles },
+          spareParts: nextParts,
+          stockMovements: [created, ...(prev.stockMovements || [])],
+        };
+      });
+      showToast(
+        mv.type === "IN"
+          ? `รับเข้าคลัง: ${mv.partName} +${mv.qty} ✓`
+          : `เบิกออกคลัง: ${mv.partName} -${mv.qty}${
+              mv.vehiclePlate ? ` (${mv.vehiclePlate})` : ""
+            } ✓`
+      );
+    },
+    [commit, showToast]
+  );
+
+  const addDailyExpense = useCallback(
+    (entry: Omit<DailyExpenseEntry, "id">) => {
+      const created: DailyExpenseEntry = { ...entry, id: generateId() };
+      commit((prev) => ({
+        ...prev,
+        dailyExpenses: [created, ...(prev.dailyExpenses || [])],
+      }));
+      showToast("บันทึกรายการค่าใช้จ่ายประจำวันแล้ว ✓");
+    },
+    [commit, showToast]
+  );
+
+  const deleteDailyExpense = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        dailyExpenses: (prev.dailyExpenses || []).filter((e) => e.id !== id),
+      }));
+      showToast("ลบรายการแล้ว");
+    },
+    [commit, showToast]
+  );
+
+  const setPettyCashOpening = useCallback(
+    (amount: number) => {
+      commit((prev) => ({
+        ...prev,
+        pettyCashOpening: Number(amount) || 0,
+      }));
+      showToast("อัปเดตยอดเงินสดย่อยยกมาตั้งต้นแล้ว ✓");
+    },
+    [commit, showToast]
+  );
+
+  const toggleDriverLeaveDate = useCallback(
+    (driverName: string, isoDate: string) => {
+      commit((prev) => {
+        const map = { ...(prev.driverLeaveDates || {}) };
+        const cur = new Set(map[driverName] || []);
+        if (cur.has(isoDate)) cur.delete(isoDate);
+        else cur.add(isoDate);
+        map[driverName] = Array.from(cur).sort();
+        return { ...prev, driverLeaveDates: map };
+      });
+    },
+    [commit]
+  );
+
   const importFullState = useCallback(
     (incoming: TMSState) => {
       setState(incoming);
@@ -1961,6 +2166,16 @@ export function TMSProvider({ children }: { children: React.ReactNode }) {
         addVehicleMaintenance,
         updateVehicleMaintenance,
         deleteVehicleMaintenance,
+        saveShorePayment,
+        confirmShorePayments,
+        deleteShorePayment,
+        saveSparePart,
+        deleteSparePart,
+        recordStockMovement,
+        addDailyExpense,
+        deleteDailyExpense,
+        setPettyCashOpening,
+        toggleDriverLeaveDate,
         importFullState,
         resetDemoData,
         moduleVisibility,

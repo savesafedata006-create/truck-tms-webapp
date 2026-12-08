@@ -10,6 +10,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import { MonthlyTripMatrixPanel } from "@/components/MonthlyTripMatrixPanel";
 import { DEPARTMENT_ROLES } from "@/types/tms";
 import { formatMoney, formatThaiDate, todayISO } from "@/lib/calculations";
 
@@ -307,6 +308,9 @@ export default function DriverPayrollPage() {
             </div>
           </div>
         </div>
+
+        {/* Monthly 1-31 Driver Trip Matrix (with Leave "ล" & Avg Daily Pay) */}
+        <MonthlyTripMatrixPanel />
 
         {/* Payroll Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

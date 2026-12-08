@@ -154,6 +154,68 @@ export function calcPendingReimbursable(items: TripExpense[]): number {
 export const FUEL_RATE_HEAVY = 2.6; // km/L
 export const FUEL_RATE_LIGHT = 3.4; // km/L
 export const DEPRECIATION_PER_KM = 5; // THB/km
+export const GENSET_LITERS_PER_HOUR = 4.7; // L/hr (มาตรฐานปั่นไฟตู้เย็น)
+
+/**
+ * ISO 6346 Container Check-Digit Validator (11 chars: 4 letters + 7 digits)
+ * Prevents typos before truck reaches Laem Chabang / ICD gate!
+ */
+const ISO_LETTER_VALUES: Record<string, number> = {
+  A: 10, B: 12, C: 13, D: 14, E: 15, F: 16, G: 17, H: 18, I: 19, J: 20,
+  K: 21, L: 23, M: 24, N: 25, O: 26, P: 27, Q: 28, R: 29, S: 30, T: 31,
+  U: 32, V: 34, W: 35, X: 36, Y: 37, Z: 38,
+};
+
+export function validateIso6346Container(raw?: string): {
+  status: "empty" | "valid" | "invalid";
+  normalized: string;
+  expectedDigit?: number;
+  message: string;
+} {
+  const normalized = (raw || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (!normalized) {
+    return { status: "empty", normalized: "", message: "" };
+  }
+  if (!/^[A-Z]{4}\d{7}$/.test(normalized)) {
+    return {
+      status: "invalid",
+      normalized,
+      message: "ต้องเป็นตัวอักษร 4 ตัว + ตัวเลข 7 หลัก (เช่น EGHU9123456)",
+    };
+  }
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    const ch = normalized[i];
+    const val = i < 4 ? ISO_LETTER_VALUES[ch] : Number(ch);
+    sum += val * Math.pow(2, i);
+  }
+  const expected = (sum % 11) % 10;
+  const actual = Number(normalized[10]);
+  if (expected === actual) {
+    return {
+      status: "valid",
+      normalized,
+      expectedDigit: expected,
+      message: "เบอร์ตู้ถูกต้องตามมาตรฐาน ISO 6346 ✓",
+    };
+  }
+  return {
+    status: "invalid",
+    normalized,
+    expectedDigit: expected,
+    message: `เบอร์ตู้ผิด! หลักตรวจสอบท้ายควรเป็น ${expected} (ไม่ใช่ ${actual})`,
+  };
+}
+
+export function calcGensetFuelCost(hours: number, dieselPrice: number) {
+  const hrs = Math.max(0, Number(hours) || 0);
+  const liters = hrs * GENSET_LITERS_PER_HOUR;
+  return {
+    hours: hrs,
+    liters,
+    cost: liters * (Number(dieselPrice) || 0),
+  };
+}
 
 export function calculateTripCost(
   cost?: Partial<TripCost>,
