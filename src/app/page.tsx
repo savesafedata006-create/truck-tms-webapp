@@ -4,337 +4,461 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Search,
-  AlertTriangle,
-  CheckCircle2,
-  Container,
-  Wallet,
-  TrendingUp,
   Plus,
+  Download,
+  RotateCcw,
+  Minus,
+  ChevronDown,
+  ChevronRight,
   Snowflake,
-  ArrowRight,
+  AlertTriangle,
+  BarChart3,
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import { ExecutiveDashboardPanel } from "@/components/ExecutiveDashboardPanel";
+import { BookingQuickViewModal } from "@/components/BookingQuickViewModal";
 import { canViewExecutiveMetrics } from "@/lib/permissions";
 import {
-  calcPendingReimbursable,
-  calculateTripCost,
+  buildBookingsCSV,
   compareActiveBookings,
-  formatMoney,
-  formatRoute,
-  formatThaiDate,
   getBookingProgress,
   getCutoffUrgency,
   todayISO,
 } from "@/lib/calculations";
 import type { Booking } from "@/types/tms";
 
+type BookingStatusFilter = "ALL" | "ACTIVE" | "DONE" | "CANCELLED";
+
+function shiftIsoDate(iso: string, deltaDays: number): string {
+  const base = iso || todayISO();
+  const d = new Date(base.slice(0, 10) + "T12:00:00Z");
+  if (Number.isNaN(d.getTime())) return todayISO();
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatGridDate(iso?: string, showYear = false): string {
+  if (!iso) return "—";
+  const clean = iso.slice(0, 10);
+  const parts = clean.split("-");
+  if (parts.length !== 3) return iso;
+  const [y, m, d] = parts;
+  if (!showYear) return `${d}/${m}`;
+  const beYear = Number(y) + 543;
+  return `${d}/${m}/${beYear}`;
+}
+
 export default function HomePage() {
   const { state, ready, activeRole } = useTMS();
-  const [query, setQuery] = useState("");
   const [now, setNow] = useState("");
+  const [statusFilter, setStatusFilter] = useState<BookingStatusFilter>("ACTIVE");
+  const [dateFilter, setDateFilter] = useState("");
+  const [bookingNoQuery, setBookingNoQuery] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [showYear, setShowYear] = useState(false);
+  const [showExecutivePanel, setShowExecutivePanel] = useState(false);
+  const [quickBookingId, setQuickBookingId] = useState<string | null>(null);
 
   useEffect(() => {
     setNow(todayISO());
   }, []);
 
-  const filteredJobs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return state.jobs;
-    return state.jobs.filter((b) => {
-      const hay = [
-        b.id,
-        b.customer,
-        b.pickupYard,
-        b.returnYard,
-        b.cargo,
-        b.ship,
-        ...b.containers.flatMap((c) => [c.number, c.driver, c.tractor, c.trailer]),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [state.jobs, query]);
+  const resetFilters = () => {
+    setStatusFilter("ALL");
+    setDateFilter("");
+    setBookingNoQuery("");
+    setCustomerQuery("");
+  };
 
-  const activeJobs = useMemo(
-    () =>
-      filteredJobs
-        .filter((b) => !getBookingProgress(b).done)
-        .sort((a, b) => compareActiveBookings(a, b, now)),
-    [filteredJobs, now]
-  );
+  const rows = useMemo(() => {
+    const bq = bookingNoQuery.trim().toLowerCase();
+    const cq = customerQuery.trim().toLowerCase();
 
-  const doneJobs = useMemo(
-    () =>
-      filteredJobs
-        .filter((b) => getBookingProgress(b).done)
-        .sort(
-          (a, b) =>
-            getBookingProgress(b).closedDate.localeCompare(
-              getBookingProgress(a).closedDate
-            ) || b.id.localeCompare(a.id)
-        ),
-    [filteredJobs]
-  );
-
-  const stats = useMemo(() => {
-    let activeBookings = 0;
-    let totalContainers = 0;
-    let returnedContainers = 0;
-    let pendingReimburse = 0;
-    let estimatedProfit = 0;
-
-    for (const job of state.jobs) {
-      const p = getBookingProgress(job);
-      if (!p.done) activeBookings += 1;
-      totalContainers += Number(job.quantity || 0);
-      returnedContainers += p.returned;
-      for (const c of job.containers) {
-        pendingReimburse += calcPendingReimbursable(c.expenses || []);
-        if (c.cost) {
-          estimatedProfit += calculateTripCost(c.cost, job.freightRate, {
-            isSubcontract: c.isSubcontract,
-            subcontractCost: c.subcontractCost,
-          }).netProfit;
+    return state.jobs
+      .filter((b) => {
+        const progress = getBookingProgress(b);
+        if (statusFilter === "ACTIVE" && (progress.done || b.cancelled)) {
+          return false;
         }
-      }
+        if (statusFilter === "DONE" && (!progress.done || b.cancelled)) {
+          return false;
+        }
+        if (statusFilter === "CANCELLED" && !b.cancelled) {
+          return false;
+        }
+        if (dateFilter && (b.plannedPickup || "").slice(0, 10) !== dateFilter) {
+          return false;
+        }
+        if (bq) {
+          const hay = `${b.id} ${b.refDocNo || ""}`.toLowerCase();
+          if (!hay.includes(bq)) return false;
+        }
+        if (cq) {
+          const hay = [
+            b.customer,
+            b.pickupYard,
+            b.returnYard,
+            b.cargo,
+            b.shipper,
+            ...b.containers.map((c) => `${c.number || ""} ${c.driver || ""}`),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(cq)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => compareActiveBookings(a, b, now));
+  }, [state.jobs, statusFilter, dateFilter, bookingNoQuery, customerQuery, now]);
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let done = 0;
+    let cancelled = 0;
+    for (const j of state.jobs) {
+      if (j.cancelled) cancelled++;
+      else if (getBookingProgress(j).done) done++;
+      else active++;
     }
-    return {
-      activeBookings,
-      totalContainers,
-      returnedContainers,
-      pendingReimburse,
-      estimatedProfit,
-    };
+    return { all: state.jobs.length, active, done, cancelled };
   }, [state.jobs]);
 
-  const renderCard = (b: Booking, isActive: boolean) => {
-    const progress = getBookingProgress(b);
-    const pending = calcPendingReimbursable(
-      b.containers.flatMap((c) => c.expenses || [])
-    );
-    const isOverdue =
-      !progress.done &&
-      Boolean(b.plannedPickup) &&
-      Boolean(now) &&
-      (b.plannedPickup || "") < now &&
-      progress.received < Number(b.quantity);
-    const cutoff = !progress.done ? getCutoffUrgency(b.cutoffDate, now) : null;
-    const deadlineLabel = b.jobType === "Import" ? "Free Time" : "Cut-off";
+  const handleExport = () => {
+    const csv = buildBookingsCSV(rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bookings-${todayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
+  const renderStatusPill = (b: Booking) => {
+    if (b.cancelled) {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600 whitespace-nowrap">
+          ยกเลิก
+        </span>
+      );
+    }
+    const p = getBookingProgress(b);
+    if (p.done) {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">
+          คืนครบ ({p.returned}/{b.quantity})
+        </span>
+      );
+    }
+    if (p.received === 0) {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap">
+          รอจัดรถ (0/{b.quantity})
+        </span>
+      );
+    }
     return (
-      <Link
-        key={b.id}
-        href={`/bookings/${encodeURIComponent(b.id)}`}
-        className={`block bg-white rounded-xl border p-4 hover:shadow-md transition-all ${
-          isActive
-            ? "border-slate-200 border-l-4 border-l-rose-500 hover:border-slate-300"
-            : "border-slate-200 hover:border-slate-300"
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-              {b.id}
-            </span>
-            <span
-              className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
-                b.jobType === "Import"
-                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                  : b.jobType === "ย้ายตู้เปล่า"
-                  ? "bg-slate-100 text-slate-600 border-slate-200"
-                  : "bg-teal-50 text-teal-700 border-teal-200"
-              }`}
-            >
-              {b.jobType || "Export"}
-            </span>
-            <span className="text-sm font-semibold text-slate-700">
-              {b.customer}
-            </span>
-            {b.temperature && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                <Snowflake className="h-3 w-3" />
-                {b.temperature}°C
-              </span>
-            )}
-            {cutoff && (cutoff.level === "overdue" || cutoff.level === "soon") && (
-              <span
-                className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border ${
-                  cutoff.level === "overdue"
-                    ? "bg-rose-100 text-rose-800 border-rose-300"
-                    : "bg-amber-100 text-amber-800 border-amber-300"
-                }`}
-              >
-                <AlertTriangle className="h-3 w-3" />
-                {cutoff.level === "overdue"
-                  ? `เลย ${deadlineLabel} (${formatThaiDate(b.cutoffDate)})`
-                  : cutoff.daysLeft === 0
-                  ? `${deadlineLabel} วันนี้!`
-                  : `${deadlineLabel} อีก ${cutoff.daysLeft} วัน`}
-              </span>
-            )}
-          </div>
-          <span
-            className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-              progress.done
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-rose-50 text-rose-700 border border-rose-200"
-            }`}
-          >
-            {progress.done ? "คืนตู้ครบแล้ว" : "กำลังดำเนินการ"}
-          </span>
-        </div>
-
-        <h3 className="text-base font-bold text-slate-900 mt-2 flex items-center gap-1.5">
-          {formatRoute(b) || b.customer}
-        </h3>
-
-        <div className="mt-2 flex items-center justify-between gap-2 flex-wrap text-xs text-slate-600">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span>
-              {progress.done
-                ? `สิ้นสุด ${formatThaiDate(progress.closedDate)} · คืนครบ ${progress.returned} ตู้`
-                : `รับแล้ว ${progress.received} · คืนแล้ว ${progress.returned} / ${b.quantity} ตู้`}
-            </span>
-            {b.plannedPickup && !progress.done && (
-              <span
-                className={`inline-flex items-center gap-1 font-semibold ${
-                  isOverdue ? "text-rose-600" : "text-amber-700"
-                }`}
-              >
-                {isOverdue && <AlertTriangle className="h-3.5 w-3.5" />}
-                {isOverdue ? "เลยวันนัดรับตู้" : "นัดรับตู้"}{" "}
-                {formatThaiDate(b.plannedPickup)}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {pending > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
-                รอเบิกคืน {formatMoney(pending)} บ.
-              </span>
-            )}
-            <span className="inline-flex items-center gap-0.5 text-[#195c72] font-semibold">
-              ดูรายละเอียด <ArrowRight className="h-3.5 w-3.5" />
-            </span>
-          </div>
-        </div>
-      </Link>
+      <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 whitespace-nowrap">
+        กำลังวิ่ง ({p.returned}/{b.quantity})
+      </span>
     );
   };
 
   if (!ready) {
     return (
-      <div className="py-20 text-center text-slate-500 text-sm">
-        กำลังโหลดข้อมูลงานขนส่ง...
+      <div className="py-16 text-center text-slate-500 text-sm">
+        กำลังโหลดข้อมูลการจองรถ...
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="max-w-[1800px] mx-auto space-y-4">
+      {/* Page Title Bar */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
-            ติดตามงานขนส่ง
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+            1.0 การจองรถ &amp; รายการบุ๊กกิ้ง (Booking Data Grid)
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            ภาพรวมคิวบุ๊กกิ้ง การปล่อยตู้คอนเทนเนอร์ ต้นทุนเที่ยวรถ และยอดเบิกคืนลูกค้า
+          <p className="text-xs text-slate-500 mt-0.5">
+            คลิกที่แถวงานเพื่อเปิด Popup ดูรายละเอียด, การ์ดส่ง LINE/WeChat, หรือส่งลิงก์ติดตามให้ลูกค้าได้ทันที
           </p>
         </div>
-        <Link
-          href="/bookings/new"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#195c72] hover:bg-[#134758] text-white text-sm font-semibold shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          ลงบุ๊กกิ้งใหม่
-        </Link>
+
+        {canViewExecutiveMetrics(activeRole) && (
+          <button
+            type="button"
+            onClick={() => setShowExecutivePanel((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[#195c72]" />
+            ภาพรวมผู้บริหาร
+            {showExecutivePanel ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
       </div>
 
-      {/* Executive 5-Pillar Dashboard (Admin & Accounting only — hidden from Dispatch) */}
-      {canViewExecutiveMetrics(activeRole) ? (
+      {/* Collapsible Executive KPI Panel (Hidden by default to keep Data Grid super clean!) */}
+      {canViewExecutiveMetrics(activeRole) && showExecutivePanel && (
         <ExecutiveDashboardPanel now={now} />
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>บุ๊กกิ้งกำลังวิ่ง</span>
-              <Container className="h-4 w-4 text-rose-500" />
-            </div>
-            <div className="text-2xl font-bold text-slate-900 mt-1.5">
-              {stats.activeBookings}{" "}
-              <span className="text-xs font-normal text-slate-500">บุ๊กกิ้ง</span>
-            </div>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>ตู้คืนแล้ว / ทั้งหมด</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-bold text-slate-900 mt-1.5">
-              {stats.returnedContainers}
-              <span className="text-sm font-normal text-slate-400">
-                {" "}
-                / {stats.totalContainers} ตู้
-              </span>
-            </div>
-          </div>
-        </div>
       )}
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Single-Row Enterprise Action & Filter Toolbar (Emily TMS style) */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center gap-2">
+        <Link
+          href="/bookings/new"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1976d2] hover:bg-[#1565c0] text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap transition-colors"
+        >
+          <Plus className="h-4 w-4" />
+          เพิ่มการจอง
+        </Link>
+
+        {/* Status Dropdown */}
+        <select
+          aria-label="สถานะการจอง"
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as BookingStatusFilter)
+          }
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-[#1976d2] focus:outline-none"
+        >
+          <option value="ACTIVE">กำลังวิ่ง / รอจัดรถ ({counts.active})</option>
+          <option value="ALL">สถานะทั้งหมด ({counts.all})</option>
+          <option value="DONE">คืนตู้ครบแล้ว ({counts.done})</option>
+          <option value="CANCELLED">ยกเลิก ({counts.cancelled})</option>
+        </select>
+
+        {/* Date Picker with - / + Day Stepper */}
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setDateFilter((d) => shiftIsoDate(d, -1))}
+            className="h-8 w-8 rounded-full bg-[#1976d2] hover:bg-[#1565c0] text-white inline-flex items-center justify-center shrink-0"
+            title="ย้อนหลัง 1 วัน"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <input
+            type="date"
+            aria-label="วันที่วิ่งงาน"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:border-[#1976d2] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setDateFilter((d) => shiftIsoDate(d, 1))}
+            className="h-8 w-8 rounded-full bg-[#1976d2] hover:bg-[#1565c0] text-white inline-flex items-center justify-center shrink-0"
+            title="ถัดไป 1 วัน"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Booking No Input */}
+        <div className="relative">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={bookingNoQuery}
+            onChange={(e) => setBookingNoQuery(e.target.value)}
+            placeholder="เลขที่จองงาน / Ref"
+            className="w-36 sm:w-44 rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-[#1976d2] focus:outline-none"
+          />
+        </div>
+
+        {/* Customer / Route Input */}
         <input
           type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="ค้นหาเลขบุ๊กกิ้ง (BK-...), ชื่อลูกค้า, เบอร์ตู้, คนขับ หรือทะเบียนรถ..."
-          className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-[#195c72] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+          value={customerQuery}
+          onChange={(e) => setCustomerQuery(e.target.value)}
+          placeholder="ชื่อลูกค้า / เบอร์ตู้ / สถานที่..."
+          className="flex-1 min-w-[160px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-[#1976d2] focus:outline-none"
         />
+
+        {/* Reset Button */}
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-bold whitespace-nowrap transition-colors"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          ล้างค่า
+        </button>
       </div>
 
-      {/* Active Queue */}
-      <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 md:p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-rose-800">กำลังดำเนินการ</h2>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-            {activeJobs.length} บุ๊กกิ้ง
-          </span>
-        </div>
-        {activeJobs.length > 0 ? (
-          <div className="space-y-2.5">
-            {activeJobs.map((b) => renderCard(b, true))}
-          </div>
-        ) : (
-          <p className="text-sm text-slate-500 py-4 text-center">
-            ไม่มีบุ๊กกิ้งที่กำลังดำเนินการ
-          </p>
-        )}
-      </section>
+      {/* Data Grid Card */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        {/* Table Utility Bar */}
+        <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap bg-white">
+          <div className="flex items-center gap-4 flex-wrap">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1976d2] hover:underline uppercase tracking-wide"
+            >
+              <Download className="h-4 w-4" />
+              EXPORT (.CSV)
+            </button>
 
-      {/* Completed Queue */}
-      <section className="rounded-2xl border border-slate-200 bg-slate-200/50 p-4 md:p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-800">สิ้นสุดแล้ว</h2>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
-            {doneJobs.length} บุ๊กกิ้ง
-          </span>
-        </div>
-        {doneJobs.length > 0 ? (
-          <div className="space-y-2.5">
-            {doneJobs.map((b) => renderCard(b, false))}
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1976d2] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showYear}
+                onChange={(e) => setShowYear(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-[#1976d2]"
+              />
+              แสดงปี
+            </label>
           </div>
-        ) : (
-          <p className="text-sm text-slate-500 py-4 text-center">
-            ยังไม่มีบุ๊กกิ้งที่สิ้นสุด
-          </p>
-        )}
-      </section>
+
+          <div className="text-xs text-slate-500 font-medium">
+            แสดง <strong className="text-slate-900">{rows.length}</strong> จาก{" "}
+            {state.jobs.length} รายการ
+          </div>
+        </div>
+
+        {/* Crisp Single-Line Data Grid */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1060px] text-xs sm:text-[13px] text-left border-collapse">
+            <thead className="bg-[#bfe3fb] text-slate-900 font-bold border-b border-sky-300">
+              <tr className="divide-x divide-sky-200">
+                <th className="px-3 py-2.5 text-center w-12 whitespace-nowrap">
+                  ลำดับ
+                </th>
+                <th className="px-3 py-2.5 whitespace-nowrap">สถานะการจอง</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">เลขที่จองงาน</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">วันที่วิ่งงาน</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">
+                  Cut-off / Free Time
+                </th>
+                <th className="px-3 py-2.5 whitespace-nowrap">ประเภทงาน</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">ลูกค้า</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">สถานที่รับ</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">
+                  สถานที่คืน / ท่าเรือ
+                </th>
+                <th className="px-3 py-2.5 whitespace-nowrap">ขนาดตู้ / สเปก</th>
+                <th className="px-3 py-2.5 text-center whitespace-nowrap">
+                  จำนวน
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 bg-white">
+              {rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={11}
+                    className="px-4 py-12 text-center text-slate-400 text-sm"
+                  >
+                    ไม่พบรายการจองรถตามเงื่อนไขที่เลือก
+                  </td>
+                </tr>
+              ) : (
+                rows.map((b, idx) => {
+                  const cutoff = !getBookingProgress(b).done
+                    ? getCutoffUrgency(b.cutoffDate, now)
+                    : null;
+                  return (
+                    <tr
+                      key={b.id}
+                      onClick={() => setQuickBookingId(b.id)}
+                      className="cursor-pointer hover:bg-sky-50/70 transition-colors divide-x divide-slate-100"
+                    >
+                      <td className="px-3 py-2.5 text-center text-slate-500 tabular-nums whitespace-nowrap">
+                        {idx + 1}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {renderStatusPill(b)}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono font-bold text-[#195c72] whitespace-nowrap">
+                        {b.id}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-700 tabular-nums whitespace-nowrap">
+                        {formatGridDate(b.plannedPickup, showYear)}
+                      </td>
+                      <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">
+                        {b.cutoffDate ? (
+                          <span
+                            className={`inline-flex items-center gap-1 font-semibold ${
+                              cutoff?.level === "overdue"
+                                ? "text-rose-600"
+                                : cutoff?.level === "soon"
+                                ? "text-amber-700"
+                                : "text-slate-600"
+                            }`}
+                          >
+                            {(cutoff?.level === "overdue" ||
+                              cutoff?.level === "soon") && (
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            {formatGridDate(b.cutoffDate, showYear)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-800 font-medium">
+                        {b.jobType || "Export"}
+                      </td>
+                      <td
+                        className="px-3 py-2.5 font-semibold text-slate-900 max-w-[210px] truncate"
+                        title={b.customer}
+                      >
+                        {b.customer}
+                      </td>
+                      <td
+                        className="px-3 py-2.5 text-slate-700 max-w-[180px] truncate"
+                        title={b.pickupYard || ""}
+                      >
+                        {b.pickupYard || "—"}
+                      </td>
+                      <td
+                        className="px-3 py-2.5 text-slate-700 max-w-[180px] truncate"
+                        title={b.returnYard || ""}
+                      >
+                        {b.returnYard || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="font-mono font-semibold text-slate-700">
+                            {b.containerSize || "40'HC"}
+                          </span>
+                          {b.temperature && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">
+                              <Snowflake className="h-3 w-3" />
+                              {b.temperature}°C
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                        {b.quantity}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Booking Quick-View Popup Modal (Stay on the Data Grid!) */}
+      <BookingQuickViewModal
+        booking={
+          quickBookingId
+            ? state.jobs.find((x) => x.id === quickBookingId) || null
+            : null
+        }
+        activeRole={activeRole}
+        onClose={() => setQuickBookingId(null)}
+      />
     </div>
   );
 }
