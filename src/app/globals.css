@@ -812,16 +812,19 @@ body {
   }
 
   html,
-  body,
-  .bg-white,
-  .bg-slate-50,
-  .bg-slate-100,
-  .tms-card {
+  body {
     background: #ffffff !important;
-    color: #000000 !important;
-    box-shadow: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .tms-card {
+    box-shadow: none !important;
   }
 
   table {

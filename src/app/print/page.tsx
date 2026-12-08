@@ -4,6 +4,10 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Printer, FileText, Truck, Copy, Check, ShieldCheck } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
+import {
+  CorporateDocHeader,
+  CorporateSignatureBlock,
+} from "@/components/CorporateA4Document";
 import { formatThaiDate } from "@/lib/calculations";
 
 function PrintContent() {
@@ -300,277 +304,345 @@ function PrintContent() {
         </div>
       </div>
 
-      {/* Printable A4 Sheet */}
-      <div className="bg-white rounded-2xl border border-slate-300 p-6 md:p-8 shadow-sm text-slate-900 print:border-0 print:shadow-none print:p-0 print:rounded-none">
-        {/* Document Header */}
-        <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-start justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold text-slate-600">
-              {companyName}
+      {/* Printable A4 Sheet (Executive Corporate A4) */}
+      <div className="bg-slate-200/60 p-3 sm:p-6 rounded-2xl print:bg-white print:p-0">
+        <div className="bg-white max-w-[210mm] mx-auto border border-slate-300 shadow-lg px-7 py-6 sm:px-9 sm:py-8 text-slate-900 space-y-4 print:border-0 print:shadow-none print:px-0 print:py-0 print:max-w-none">
+          {/* Executive Header */}
+          <CorporateDocHeader
+            companyProfile={{
+              ...(state.companyProfile || {
+                name: companyName,
+                address: "",
+                taxId: "",
+                phone: "",
+                bankAccount: "",
+              }),
+              name: companyName,
+            }}
+            docTitleEn={
+              docFormType === "truck_request"
+                ? "TRUCK REQUEST"
+                : "DRIVER JOB ORDER"
+            }
+            docTitleTh={
+              docFormType === "truck_request"
+                ? "ใบแจ้งลากตู้คอนเทนเนอร์ / คำสั่งจองรถ"
+                : "ใบสั่งงานพนักงานขับรถขนส่งตู้คอนเทนเนอร์"
+            }
+            badgeText={isBlank ? "BLANK FORM" : jobType}
+            metaRows={[
+              {
+                label: "เลขที่งาน / Job No.",
+                value: isBlank ? "BK-____________" : booking.id,
+                mono: true,
+                highlight: true,
+              },
+              {
+                label: "Booking / D/O No.",
+                value: isBlank ? "________________" : booking.refDocNo || "—",
+                mono: true,
+              },
+              {
+                label: "นัดรับตู้ / Pickup",
+                value: isBlank
+                  ? "____/____/________"
+                  : formatThaiDate(booking.plannedPickup),
+              },
+              {
+                label: jobType === "Import" ? "Free Time คืนตู้" : "Cut-off ท่าเรือ",
+                value: isBlank
+                  ? "____/____/________"
+                  : formatThaiDate(booking.cutoffDate),
+                highlight: !isBlank && Boolean(booking.cutoffDate),
+              },
+            ]}
+          />
+
+          {/* Job Type Checkbox Strip */}
+          <div className="flex items-center justify-between flex-wrap gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2 text-[11px]">
+            <div className="flex items-center gap-3 text-slate-700 font-medium">
+              <span className="font-bold text-slate-900">ประเภทงาน:</span>
+              {isBlank ? (
+                <span>☐ Export &nbsp;&nbsp; ☐ Import &nbsp;&nbsp; ☐ ย้ายตู้เปล่า &nbsp;&nbsp; ☐ ในประเทศ</span>
+              ) : (
+                <span>
+                  {box(jobType === "Export")} Export &nbsp;&nbsp;
+                  {box(jobType === "Import")} Import &nbsp;&nbsp;
+                  {box(jobType === "ย้ายตู้เปล่า")} ย้ายตู้เปล่า &nbsp;&nbsp;
+                  {box(jobType === "งานในประเทศ")} ในประเทศ
+                </span>
+              )}
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
-              ใบสั่งงานพนักงานขับรถ (DRIVER JOB ORDER)
-            </h2>
-            <div className="text-xs text-slate-700 mt-1 flex items-center gap-3">
-              <span>
-                ประเภทงาน:{" "}
-                {isBlank ? (
-                  "☐ Export   ☐ Import   ☐ ย้ายตู้เปล่า"
-                ) : (
-                  <>
-                    {box(jobType === "Export")} Export &nbsp;
-                    {box(jobType === "Import")} Import &nbsp;
-                    {box(jobType === "ย้ายตู้เปล่า")} ย้ายตู้เปล่า
-                  </>
-                )}
+            {!isBlank && booking.temperature && (
+              <span className="font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
+                ❄ Set Temp: {booking.temperature}°C
+                {booking.ventilationValue
+                  ? ` · Vent ${booking.ventilationValue}${booking.ventilationUnit || "%"}`
+                  : ""}
+                {booking.needGenset ? " · Genset" : ""}
               </span>
-            </div>
+            )}
           </div>
 
-          <div className="text-right text-xs border border-slate-800 rounded-lg px-3 py-2 shrink-0 min-w-[170px]">
-            <div className="font-bold text-sm">
-              เลขที่: {isBlank ? "BK-................" : booking.id}
-            </div>
-            <div>
-              Ref/D/O: {isBlank ? "........................" : booking.refDocNo || "—"}
-            </div>
-            <div>
-              นัดรับตู้:{" "}
-              {isBlank
-                ? "....../....../........"
-                : formatThaiDate(booking.plannedPickup)}
-            </div>
-          </div>
-        </div>
-
-        {/* Box 1: Driver & Vehicle */}
-        <div className="border border-slate-800 rounded-lg p-3 mb-3 text-xs">
-          <div className="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-2">
-            1. ข้อมูลพนักงานขับรถ & รถขนส่ง
-          </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-            <div>
-              <span className="font-semibold">ชื่อพนักงานขับรถ:</span>{" "}
-              {isBlank ? "................................................" : trip.driver || "................................................"}
-            </div>
-            <div>
-              <span className="font-semibold">เบอร์โทรศัพท์:</span>{" "}
-              {isBlank ? "........................................" : trip.driverPhone || "........................................"}
-            </div>
-            <div>
-              <span className="font-semibold">ทะเบียนหัวลาก:</span>{" "}
-              {isBlank ? "........................................" : trip.tractor || "........................................"}
-            </div>
-            <div>
-              <span className="font-semibold">ทะเบียนหางพ่วง:</span>{" "}
-              {isBlank ? "........................................" : trip.trailer || "........................................"}
-            </div>
-            <div>
-              <span className="font-semibold">เลขไมล์ตอนออกลาน:</span>{" "}
-              .............................. กม.
-            </div>
-            <div>
-              <span className="font-semibold">เลขไมล์ตอนกลับเข้าลาน:</span>{" "}
-              .............................. กม.
-            </div>
-          </div>
-        </div>
-
-        {/* Box 2: Container & Cargo */}
-        <div className="border border-slate-800 rounded-lg p-3 mb-3 text-xs">
-          <div className="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-2">
-            2. ข้อมูลตู้คอนเทนเนอร์ สินค้า & กำหนดเวลาสำคัญ
-          </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-            <div>
-              <span className="font-semibold">เบอร์ตู้ (Container No.):</span>{" "}
-              <strong className="text-sm">
-                {isBlank ? "...................................." : trip.number || "...................................."}
-              </strong>
-            </div>
-            <div>
-              <span className="font-semibold">ขนาดตู้ / เลขซีล:</span>{" "}
-              {isBlank
-                ? ".................. / ซีล ......................"
-                : `${trip.size || "—"} / ซีล ${trip.seal || "...................."}`}
-            </div>
-            <div>
-              <span className="font-semibold">ลูกค้าผู้ว่าจ้าง:</span>{" "}
-              {isBlank ? "................................................" : trip.dispatchCustomer || booking.customer}
-            </div>
-            <div>
-              <span className="font-semibold">ชนิดสินค้า / อุณหภูมิตู้:</span>{" "}
-              {isBlank
-                ? ".......................... / .......... °C"
-                : `${booking.cargo || "—"}${booking.temperature ? ` (${booking.temperature} °C)` : ""}`}
-            </div>
-            <div>
-              <span className="font-semibold">ชื่อเรือ / วอยเรือ:</span>{" "}
-              {isBlank
-                ? "................................................"
-                : [booking.ship, booking.voyage].filter(Boolean).join(" / ") || "—"}
-            </div>
-            <div>
-              <span className="font-semibold">Time Slot เข้าท่า / น้ำหนัก VGM:</span>{" "}
-              {isBlank
-                ? "....................... / ................ กก."
-                : `${trip.portTimeSlot || "—"} / ${trip.vgmKg ? `${trip.vgmKg.toLocaleString()} กก.` : "—"}`}
-            </div>
-            <div>
-              <span className="font-semibold">เงินทดรองจ่ายก่อนออกรถ:</span>{" "}
-              {isBlank
-                ? ".................................... บาท"
-                : trip.driverAdvance
-                ? `${trip.driverAdvance.toLocaleString()} บาท (เก็บใบเสร็จเคลียร์บัญชี)`
-                : "ไม่มี"}
-            </div>
-            <div>
-              <span className="font-semibold">
-                {jobType === "Import" ? "กำหนด Free Time คืนตู้:" : "กำหนด Cut-off ท่าเรือ:"}
-              </span>{" "}
-              <strong>
-                {isBlank
-                  ? "....../....../........ เวลา ............"
-                  : formatThaiDate(booking.cutoffDate)}
-              </strong>
-            </div>
-          </div>
-        </div>
-
-        {/* Box 3: 3-Point Route & Timestamps Table */}
-        <div className="border border-slate-800 rounded-lg overflow-hidden mb-3 text-xs">
-          <div className="bg-slate-100 font-bold text-slate-900 px-3 py-1.5 border-b border-slate-800">
-            3. เส้นทางวิ่งงาน & บันทึกเวลาเข้า–ออกจริง (ให้คนขับลงเวลาทุกจุด)
-          </div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-slate-400 bg-slate-50 text-[11px]">
-                <th className="p-2 text-left border-r border-slate-300 w-32">จุดปฏิบัติงาน</th>
-                <th className="p-2 text-left border-r border-slate-300">สถานที่ / ที่อยู่</th>
-                <th className="p-2 text-center border-r border-slate-300 w-24">เวลาเข้า</th>
-                <th className="p-2 text-center border-r border-slate-300 w-24">เวลาออก</th>
-                <th className="p-2 text-center w-24">ผู้ตรวจ/เซ็น</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-300">
-              <tr>
-                <td className="p-2 font-semibold border-r border-slate-300">
-                  1. ลานรับตู้
-                </td>
-                <td className="p-2 border-r border-slate-300">
-                  {isBlank ? "........................................................" : booking.pickupYard || "—"}
-                  {!isBlank && trip.pickup && (
-                    <div className="text-[10px] text-slate-500">
-                      นัดรับ: {trip.pickup.replace("T", " ")}
-                    </div>
-                  )}
-                </td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 text-center">................</td>
-              </tr>
-              <tr>
-                <td className="p-2 font-semibold border-r border-slate-300">
-                  2. โรงงาน / บรรจุ
-                </td>
-                <td className="p-2 border-r border-slate-300">
-                  {isBlank
-                    ? "........................................................"
-                    : [trip.loading, trip.district, trip.province]
-                        .filter(Boolean)
-                        .join(" ") || "—"}
-                  {!isBlank && trip.delivery && (
-                    <div className="text-[10px] text-slate-500">
-                      นัดส่ง: {trip.delivery.replace("T", " ")}
-                    </div>
-                  )}
-                </td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 text-center">................</td>
-              </tr>
-              <tr>
-                <td className="p-2 font-semibold border-r border-slate-300">
-                  3. ท่าเรือ / คืนตู้
-                </td>
-                <td className="p-2 border-r border-slate-300">
-                  {isBlank ? "........................................................" : booking.returnYard || "—"}
-                  <div className="text-[10px] text-slate-500">
-                    เลขที่ใบ EIR: ........................................
+          {/* Section 1 & 2 Side-by-Side Clean Hairline Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[11.5px]">
+            {/* 1. Driver & Vehicle */}
+            <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <div className="bg-slate-100/90 px-3.5 py-1.5 border-b border-slate-200 text-[11px] font-bold text-[#0f3d4c]">
+                1. ข้อมูลพนักงานขับรถ & รถขนส่ง
+              </div>
+              <div className="p-3 space-y-1.5">
+                {[
+                  ["พนักงานขับรถ", isBlank ? "" : trip.driver || ""],
+                  ["เบอร์โทรศัพท์", isBlank ? "" : trip.driverPhone || ""],
+                  ["ทะเบียนหัวลาก", isBlank ? "" : trip.tractor || ""],
+                  ["ทะเบียนหางพ่วง", isBlank ? "" : trip.trailer || ""],
+                  ["ไมล์ออก / ไมล์เข้า", ""],
+                ].map(([label, val]) => (
+                  <div key={label} className="flex items-baseline gap-2">
+                    <span className="text-slate-500 w-28 shrink-0">{label}:</span>
+                    {val ? (
+                      <span className="font-semibold text-slate-900">{val}</span>
+                    ) : (
+                      <span className="flex-1 border-b border-dotted border-slate-400 h-3.5" />
+                    )}
                   </div>
-                </td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 border-r border-slate-300 text-center">.....:.....</td>
-                <td className="p-2 text-center">................</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </div>
+            </div>
 
-        {/* Box 4: Field Expenses & Receipts */}
-        <div className="border border-slate-800 rounded-lg overflow-hidden mb-3 text-xs">
-          <div className="bg-slate-100 font-bold text-slate-900 px-3 py-1.5 border-b border-slate-800">
-            4. บันทึกค่าใช้จ่ายหน้างาน & เงินสำรองจ่าย (แนบใบเสร็จส่งคืนออฟฟิศทุกใบ)
+            {/* 2. Container & Cargo */}
+            <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <div className="bg-slate-100/90 px-3.5 py-1.5 border-b border-slate-200 text-[11px] font-bold text-[#0f3d4c]">
+                2. ข้อมูลตู้คอนเทนเนอร์ & สินค้า
+              </div>
+              <div className="p-3 space-y-1.5">
+                {[
+                  [
+                    "เบอร์ตู้ / ขนาด",
+                    isBlank
+                      ? ""
+                      : `${trip.number || "—"} (${booking.containerSize || trip.size || "—"})`,
+                  ],
+                  [
+                    "เลขซีล / ISO",
+                    isBlank
+                      ? ""
+                      : [trip.seal, trip.isoCode].filter(Boolean).join(" · "),
+                  ],
+                  [
+                    "ลูกค้าผู้ว่าจ้าง",
+                    isBlank ? "" : trip.dispatchCustomer || booking.customer,
+                  ],
+                  [
+                    "สายเรือ / เรือ",
+                    isBlank
+                      ? ""
+                      : [booking.shippingLine, booking.ship, booking.voyage]
+                          .filter(Boolean)
+                          .join(" / "),
+                  ],
+                  [
+                    "Time Slot / VGM",
+                    isBlank
+                      ? ""
+                      : [
+                          trip.portTimeSlot,
+                          trip.vgmKg ? `${trip.vgmKg.toLocaleString()} กก.` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                  ],
+                  [
+                    "เงินทดรองจ่าย",
+                    isBlank
+                      ? ""
+                      : trip.driverAdvance
+                      ? `฿${trip.driverAdvance.toLocaleString()} (เก็บใบเสร็จ)`
+                      : "ไม่มี",
+                  ],
+                ].map(([label, val]) => (
+                  <div key={label} className="flex items-baseline gap-2">
+                    <span className="text-slate-500 w-28 shrink-0">{label}:</span>
+                    {val ? (
+                      <span className="font-semibold text-slate-900">{val}</span>
+                    ) : (
+                      <span className="flex-1 border-b border-dotted border-slate-400 h-3.5" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-slate-400 bg-slate-50 text-[11px]">
-                <th className="p-1.5 text-left border-r border-slate-300">รายการค่าใช้จ่าย</th>
-                <th className="p-1.5 text-right border-r border-slate-300 w-32">จำนวนเงิน (บาท)</th>
-                <th className="p-1.5 text-center border-r border-slate-300 w-28">ใบเสร็จแนบ</th>
-                <th className="p-1.5 text-left w-44">หมายเหตุ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-300">
-              {[
-                "ค่ารับตู้ / ค่ายกตู้",
-                "ค่าผ่านท่า / ค่าบัตรเข้าท่า",
-                "ค่าคืนตู้ / ค่าล้างตู้",
-                "ค่าน้ำมัน / ทางด่วน / อื่น ๆ",
-              ].map((item) => (
-                <tr key={item}>
-                  <td className="p-1.5 border-r border-slate-300">{item}</td>
-                  <td className="p-1.5 border-r border-slate-300 text-right">
-                    .........................
-                  </td>
-                  <td className="p-1.5 border-r border-slate-300 text-center">
-                    ☐ มี &nbsp; ☐ ไม่มี
-                  </td>
-                  <td className="p-1.5" />
+
+          {/* Section 3: 3-Point Route & Actual Timestamps */}
+          <div className="space-y-1">
+            <div className="text-[11px] font-bold text-[#0f3d4c] flex items-center gap-2">
+              <span className="w-1.5 h-3.5 rounded-sm bg-[#0f3d4c] inline-block" />
+              3. เส้นทางวิ่งงาน & บันทึกเวลาเข้า–ออกจริง (ให้คนขับลงเวลาทุกจุด)
+            </div>
+            <table className="w-full border-collapse text-[11px] border-y border-slate-300">
+              <thead>
+                <tr className="bg-[#0f3d4c] text-white text-[10.5px]">
+                  <th className="py-2 px-2.5 text-left w-32 font-semibold">จุดปฏิบัติงาน</th>
+                  <th className="py-2 px-2.5 text-left font-semibold">สถานที่ / เวลานัดหมาย</th>
+                  <th className="py-2 px-2 text-center w-24 font-semibold">เวลาเข้า</th>
+                  <th className="py-2 px-2 text-center w-24 font-semibold">เวลาออก</th>
+                  <th className="py-2 px-2 text-center w-24 font-semibold">ผู้ตรวจ/เซ็น</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                <tr>
+                  <td className="py-2.5 px-2.5 font-bold text-slate-800">1. ลานรับตู้</td>
+                  <td className="py-2.5 px-2.5">
+                    <div className="font-medium text-slate-900">
+                      {isBlank ? "" : booking.pickupYard || "—"}
+                    </div>
+                    {!isBlank && trip.pickup && (
+                      <div className="text-[10px] text-slate-500">
+                        นัดรับ: {trip.pickup.replace("T", " ")}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.pickupIn
+                      ? trip.actualTimestamps.pickupIn.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.pickupOut
+                      ? trip.actualTimestamps.pickupOut.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center text-slate-400">_________</td>
+                </tr>
+                <tr className="bg-slate-50/50">
+                  <td className="py-2.5 px-2.5 font-bold text-slate-800">2. โรงงาน / บรรจุ</td>
+                  <td className="py-2.5 px-2.5">
+                    <div className="font-medium text-slate-900">
+                      {isBlank
+                        ? ""
+                        : [trip.loading, trip.district, trip.province]
+                            .filter(Boolean)
+                            .join(" ") || "—"}
+                    </div>
+                    {!isBlank && trip.delivery && (
+                      <div className="text-[10px] text-slate-500">
+                        นัดส่ง: {trip.delivery.replace("T", " ")}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.factoryIn
+                      ? trip.actualTimestamps.factoryIn.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.factoryOut
+                      ? trip.actualTimestamps.factoryOut.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center text-slate-400">_________</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-2.5 font-bold text-slate-800">3. ท่าเรือ / คืนตู้</td>
+                  <td className="py-2.5 px-2.5">
+                    <div className="font-medium text-slate-900">
+                      {isBlank ? "" : booking.returnYard || "—"}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      เลขที่ใบ EIR: ________________________
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.returnIn
+                      ? trip.actualTimestamps.returnIn.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-mono text-slate-700">
+                    {!isBlank && trip.actualTimestamps?.returnOut
+                      ? trip.actualTimestamps.returnOut.slice(11, 16)
+                      : "____ : ____"}
+                  </td>
+                  <td className="py-2.5 px-2 text-center text-slate-400">_________</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-        {/* Box 5: Notes */}
-        <div className="border border-slate-800 rounded-lg p-2.5 mb-5 text-xs">
-          <span className="font-bold">หมายเหตุ / คำสั่งพิเศษ: </span>
-          <span>
-            {isBlank
-              ? "................................................................................................................................................"
-              : trip.extra || "................................................................................................................................................"}
-          </span>
-        </div>
+          {/* Section 4: Field Expenses & Receipts */}
+          <div className="space-y-1">
+            <div className="text-[11px] font-bold text-[#0f3d4c] flex items-center gap-2">
+              <span className="w-1.5 h-3.5 rounded-sm bg-slate-700 inline-block" />
+              4. บันทึกค่าใช้จ่ายหน้างาน & เงินสำรองจ่าย (แนบใบเสร็จส่งคืนออฟฟิศทุกใบ)
+            </div>
+            <table className="w-full border-collapse text-[11px] border-y border-slate-300">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[10.5px]">
+                  <th className="py-1.5 px-2.5 text-left font-semibold">รายการค่าใช้จ่าย</th>
+                  <th className="py-1.5 px-2.5 text-right w-32 font-semibold">จำนวนเงิน (บาท)</th>
+                  <th className="py-1.5 px-2.5 text-center w-28 font-semibold">ใบเสร็จแนบ</th>
+                  <th className="py-1.5 px-2.5 text-left w-44 font-semibold">หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {[
+                  "ค่ารับตู้ / ค่ายกตู้ (Lift on-off)",
+                  "ค่าผ่านท่า / Gate Charge / ค่าชั่งตู้หนัก",
+                  "ค่าคืนตู้ / ค่าล้างตู้",
+                  "ค่าน้ำมัน / ทางด่วน / อื่น ๆ",
+                ].map((item, idx) => (
+                  <tr key={item} className={idx % 2 === 1 ? "bg-slate-50/40" : ""}>
+                    <td className="py-2 px-2.5 text-slate-800">{item}</td>
+                    <td className="py-2 px-2.5 text-right text-slate-400">_____________</td>
+                    <td className="py-2 px-2.5 text-center text-slate-600">
+                      ☐ มี &nbsp; ☐ ไม่มี
+                    </td>
+                    <td className="py-2 px-2.5" />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-        {/* Box 6: 4-Party Signatures */}
-        <div className="grid grid-cols-4 gap-4 pt-3 text-center text-[11px] text-slate-700">
-          <div>
-            <div className="border-b border-slate-500 h-9 mb-1" />
-            ผู้สั่งงาน (ฝ่ายจัดรถ)
+          {/* Section 5: Notes */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-[11px] flex items-baseline gap-2">
+            <span className="font-bold text-slate-800 shrink-0">หมายเหตุ / คำสั่งพิเศษ:</span>
+            {!isBlank && (trip.dispatchNote || trip.extra) ? (
+              <span className="text-slate-800">
+                {[trip.dispatchNote, trip.extra].filter(Boolean).join(" · ")}
+              </span>
+            ) : (
+              <span className="flex-1 border-b border-dotted border-slate-400 h-3.5" />
+            )}
           </div>
-          <div>
-            <div className="border-b border-slate-500 h-9 mb-1" />
-            พนักงานขับรถ (พขร.)
-          </div>
-          <div>
-            <div className="border-b border-slate-500 h-9 mb-1" />
-            ผู้รับ/ส่งสินค้า (ลูกค้า)
-          </div>
-          <div>
-            <div className="border-b border-slate-500 h-9 mb-1" />
-            บัญชีรับคืนใบงาน & EIR
-          </div>
+
+          {/* Section 6: 4-Party Executive Signatures */}
+          <CorporateSignatureBlock
+            slots={[
+              {
+                titleTh: "ผู้สั่งงาน",
+                titleEn: "Dispatcher",
+                position: "ฝ่ายจัดรถ",
+              },
+              {
+                titleTh: "พนักงานขับรถ",
+                titleEn: "Driver",
+                signerName: isBlank ? undefined : trip.driver || undefined,
+                position: "พขร. ผู้รับงาน",
+              },
+              {
+                titleTh: "ผู้รับ/ส่งสินค้า",
+                titleEn: "Customer / Factory",
+                position: "ฝ่ายคลังลูกค้า",
+              },
+              {
+                titleTh: "ฝ่ายบัญชีรับคืน",
+                titleEn: "Accounting",
+                position: "ตรวจใบงาน & EIR",
+              },
+            ]}
+          />
         </div>
       </div>
     </div>

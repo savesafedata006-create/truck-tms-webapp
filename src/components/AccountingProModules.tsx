@@ -15,6 +15,10 @@ import {
   Truck,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
+import {
+  CorporateDocHeader,
+  CorporateSignatureBlock,
+} from "./CorporateA4Document";
 import type { ModuleVisibility } from "@/types/tms";
 import {
   formatMoney,
@@ -571,139 +575,249 @@ export function ConsolidatedBillingPanel() {
         </div>
       </div>
 
-      {/* A4 Consolidated Print Modal */}
+      {/* A4 Consolidated Print Modal (Executive Corporate A4) */}
       {showPrint && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 my-8 print:shadow-none print:rounded-none">
-            <div className="no-print flex justify-between items-center border-b border-slate-200 pb-3">
-              <span className="text-sm font-bold text-slate-800">
-                พรีวิวเอกสารวางบิลรวม A4 ({docNo})
-              </span>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
+          <div className="bg-slate-200/80 rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl print:bg-white print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
+            <div className="no-print flex justify-between items-center bg-white border-b border-slate-200 px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2 py-0.5 rounded bg-[#0f3d4c] text-white text-[10px] font-bold tracking-wider">
+                  A4 OFFICIAL
+                </span>
+                <span className="text-sm font-bold text-slate-900">
+                  พรีวิวเอกสารวางบิล / ใบแจ้งหนี้ A4 ({docNo})
+                </span>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#195c72] text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0f3d4c] hover:bg-[#0b2e3a] text-white text-xs font-bold shadow-sm"
                 >
+                  <Printer className="h-4 w-4" />
                   พิมพ์ / บันทึก PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowPrint(false)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold"
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
                 >
-                  ปิด
+                  <X className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-            <div className="space-y-4 text-xs text-slate-800">
-              <div className="flex justify-between border-b-2 border-slate-900 pb-3">
-                <div>
-                  <div className="text-base font-extrabold text-slate-900">
-                    {state.companyProfile?.name || "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด"}
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    {state.companyProfile?.address || "สมุทรปราการ ประเทศไทย"}
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    Tax ID: {state.companyProfile?.taxId || "0115560001234"}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-base font-extrabold text-[#195c72]">
-                    {docMode === "BL"
-                      ? "ใบวางบิลรวม / BILLING NOTE"
+            <div className="overflow-y-auto p-4 sm:p-6 print:p-0 print:overflow-visible">
+              <div className="bg-white max-w-[210mm] mx-auto border border-slate-300 shadow-lg px-8 py-7 sm:px-10 sm:py-9 text-slate-900 space-y-5 print:border-0 print:shadow-none print:px-0 print:py-0 print:max-w-none">
+                <CorporateDocHeader
+                  companyProfile={state.companyProfile}
+                  docTitleEn={
+                    docMode === "BL"
+                      ? "BILLING NOTE"
                       : docMode === "INV"
-                      ? "ใบแจ้งหนี้ / TAX INVOICE"
+                      ? "TAX INVOICE"
                       : docMode === "CN"
-                      ? "ใบลดหนี้ / CREDIT NOTE"
-                      : "ใบเพิ่มหนี้ / DEBIT NOTE"}
-                  </div>
-                  <div className="font-mono font-bold">เลขที่: {docNo}</div>
-                  <div>วันที่: {formatThaiDate(todayISO())}</div>
-                </div>
-              </div>
+                      ? "CREDIT NOTE"
+                      : "DEBIT NOTE"
+                  }
+                  docTitleTh={
+                    docMode === "BL"
+                      ? "ใบวางบิลรวมค่าขนส่งและบริการ"
+                      : docMode === "INV"
+                      ? "ใบแจ้งหนี้ / ใบกำกับภาษี"
+                      : docMode === "CN"
+                      ? "ใบลดหนี้"
+                      : "ใบเพิ่มหนี้"
+                  }
+                  badgeText="ORIGINAL"
+                  metaRows={[
+                    {
+                      label: "เลขที่เอกสาร / Doc No.",
+                      value: docNo,
+                      mono: true,
+                      highlight: true,
+                    },
+                    {
+                      label: "วันที่ออกเอกสาร / Date",
+                      value: formatThaiDate(todayISO()),
+                    },
+                    {
+                      label: "เครดิต / Credit Term",
+                      value: `${customerMaster?.creditTermDays ?? 30} วัน`,
+                    },
+                  ]}
+                />
 
-              <div className="rounded-lg border border-slate-200 p-3 bg-slate-50/50">
-                <div>
-                  <strong>ลูกค้า / Customer:</strong>{" "}
-                  {selectedCustomer || customers[0]}
-                </div>
-                {customerMaster?.taxId && (
-                  <div>
-                    <strong>เลขผู้เสียภาษี:</strong> {customerMaster.taxId} • เครดิต{" "}
-                    {customerMaster.creditTermDays ?? 30} วัน
+                {/* Customer Box */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 text-[11.5px] space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Bill To / ข้อมูลลูกค้าผู้รับวางบิล
                   </div>
-                )}
-              </div>
+                  <div className="text-[13px] font-extrabold text-slate-900">
+                    {selectedCustomer || customers[0]}
+                  </div>
+                  <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-slate-600 text-[11px]">
+                    {customerMaster?.taxId && (
+                      <span>
+                        เลขประจำตัวผู้เสียภาษี:{" "}
+                        <strong className="font-mono text-slate-800">
+                          {customerMaster.taxId}
+                        </strong>
+                      </span>
+                    )}
+                    {customerMaster?.address && (
+                      <span>ที่อยู่: {customerMaster.address}</span>
+                    )}
+                  </div>
+                </div>
 
-              <table className="w-full border-collapse border border-slate-300 text-xs">
-                <thead>
-                  <tr className="bg-slate-100">
-                    <th className="border border-slate-300 p-2 text-left">#</th>
-                    <th className="border border-slate-300 p-2 text-left">รายการ</th>
-                    <th className="border border-slate-300 p-2 text-center">ภาษี</th>
-                    <th className="border border-slate-300 p-2 text-right">จำนวนเงิน (บาท)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pickedJobs.map((j, idx) => (
-                    <tr key={j.id}>
-                      <td className="border border-slate-300 p-2">{idx + 1}</td>
-                      <td className="border border-slate-300 p-2">
-                        ค่าขนส่งตู้คอนเทนเนอร์ {j.id} ({j.pickupYard} → {j.returnYard}) ×{" "}
-                        {j.quantity} ตู้
-                      </td>
-                      <td className="border border-slate-300 p-2 text-center">
-                        VAT 0% / หัก 1%
-                      </td>
-                      <td className="border border-slate-300 p-2 text-right font-mono">
-                        {formatMoney(Number(j.freightRate || 0) * Number(j.quantity || 1))}
-                      </td>
+                {/* Line Items Table */}
+                <table className="w-full border-collapse text-[11.5px] border-y border-slate-300">
+                  <thead>
+                    <tr className="bg-[#0f3d4c] text-white text-[10.5px] uppercase tracking-wider">
+                      <th className="py-2.5 px-2.5 text-center w-10 font-semibold">#</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">
+                        Description / รายการค่าบริการ
+                      </th>
+                      <th className="py-2.5 px-2.5 text-center w-32 font-semibold">
+                        Tax / WHT
+                      </th>
+                      <th className="py-2.5 px-3 text-right w-32 font-semibold">
+                        Amount (THB)
+                      </th>
                     </tr>
-                  ))}
-                  {extraLines.map((ln, idx) => (
-                    <tr key={ln.id}>
-                      <td className="border border-slate-300 p-2">
-                        {pickedJobs.length + idx + 1}
-                      </td>
-                      <td className="border border-slate-300 p-2">{ln.description}</td>
-                      <td className="border border-slate-300 p-2 text-center">
-                        {ln.taxRule === "SERVICE_7_3"
-                          ? "VAT 7% / หัก 3%"
-                          : ln.taxRule === "REIMBURSE_0_0"
-                          ? "สำรองจ่าย 0%"
-                          : ln.taxRule === "CREDIT_NOTE"
-                          ? "ลดหนี้ (CN)"
-                          : ln.taxRule === "DEBIT_NOTE"
-                          ? "เพิ่มหนี้ (DN)"
-                          : "VAT 0% / หัก 1%"}
-                      </td>
-                      <td className="border border-slate-300 p-2 text-right font-mono">
-                        {ln.taxRule === "CREDIT_NOTE" ? "-" : ""}
-                        {formatMoney(Math.abs(ln.amount))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {pickedJobs.map((j, idx) => (
+                      <tr key={j.id} className={idx % 2 === 1 ? "bg-slate-50/50" : ""}>
+                        <td className="py-2.5 px-2.5 text-center text-slate-500 tabular-nums">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-slate-900">
+                            ค่าขนส่งตู้คอนเทนเนอร์ {j.id}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            เส้นทาง: {j.pickupYard} → {j.returnYard} · จำนวน {j.quantity} ตู้
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-center text-[11px] text-slate-600">
+                          VAT 0% / หัก 1%
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                          {formatMoney(Number(j.freightRate || 0) * Number(j.quantity || 1))}
+                        </td>
+                      </tr>
+                    ))}
+                    {extraLines.map((ln, idx) => (
+                      <tr
+                        key={ln.id}
+                        className={(pickedJobs.length + idx) % 2 === 1 ? "bg-slate-50/50" : ""}
+                      >
+                        <td className="py-2.5 px-2.5 text-center text-slate-500 tabular-nums">
+                          {pickedJobs.length + idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900">
+                          {ln.description}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-center text-[11px] text-slate-600">
+                          {ln.taxRule === "SERVICE_7_3"
+                            ? "VAT 7% / หัก 3%"
+                            : ln.taxRule === "REIMBURSE_0_0"
+                            ? "สำรองจ่าย 0%"
+                            : ln.taxRule === "CREDIT_NOTE"
+                            ? "ลดหนี้ (CN)"
+                            : ln.taxRule === "DEBIT_NOTE"
+                            ? "เพิ่มหนี้ (DN)"
+                            : "VAT 0% / หัก 1%"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                          {ln.taxRule === "CREDIT_NOTE" ? "−" : ""}
+                          {formatMoney(Math.abs(ln.amount))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
 
-              <div className="flex justify-between items-start gap-4 pt-2">
-                <div className="text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 flex-1">
-                  <strong>ตัวอักษร:</strong> (
-                  {numberToThaiBahtText(Math.max(0, totals.netPayable))})
-                </div>
-                <div className="w-64 space-y-1 text-right">
-                  <div>รวมก่อนภาษี: ฿{formatMoney(totals.transportBase + totals.serviceBase + totals.reimburseBase + totals.adjustment)}</div>
-                  <div>ภาษีมูลค่าเพิ่ม (VAT 7%): ฿{formatMoney(totals.vat7)}</div>
-                  <div className="text-rose-700">
-                    หัก ณ ที่จ่าย (1% + 3%): -฿{formatMoney(totals.wht1 + totals.wht3)}
+                {/* Summary Footer */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start pt-1">
+                  <div className="sm:col-span-7 space-y-2.5">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px]">
+                      <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
+                      <strong className="text-slate-900">
+                        ({numberToThaiBahtText(Math.max(0, totals.netPayable))})
+                      </strong>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] space-y-0.5">
+                      <div className="font-bold text-[#0f3d4c]">
+                        ช่องทางโอนเงินชำระค่าบริการ (Bank Transfer)
+                      </div>
+                      <div className="text-slate-800 font-medium">
+                        {state.companyProfile?.bankAccount ||
+                          "ธ.กสิกรไทย (ตั้งค่าเลขบัญชีได้ที่เมนู ไอที & ระบบ)"}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-sm font-extrabold text-[#195c72] border-t border-slate-300 pt-1">
-                    ยอดสุทธิต้องชำระ: ฿{formatMoney(totals.netPayable)}
+
+                  <div className="sm:col-span-5 rounded-lg border border-slate-200 overflow-hidden text-[11.5px]">
+                    <div className="px-3.5 py-2 space-y-1.5 bg-white">
+                      <div className="flex justify-between text-slate-600">
+                        <span>รวมก่อนภาษี (Subtotal)</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          ฿
+                          {formatMoney(
+                            totals.transportBase +
+                              totals.serviceBase +
+                              totals.reimburseBase +
+                              totals.adjustment
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>ภาษีมูลค่าเพิ่ม (VAT 7%)</span>
+                        <span className="tabular-nums">฿{formatMoney(totals.vat7)}</span>
+                      </div>
+                      <div className="flex justify-between text-rose-700">
+                        <span>หัก ณ ที่จ่าย (1% + 3%)</span>
+                        <span className="tabular-nums">
+                          −฿{formatMoney(totals.wht1 + totals.wht3)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="px-3.5 py-2.5 bg-[#0f3d4c] text-white flex justify-between items-center">
+                      <span className="text-xs font-bold">ยอดสุทธิต้องชำระ</span>
+                      <span className="text-sm font-black tabular-nums">
+                        ฿{formatMoney(totals.netPayable)}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* Signatures */}
+                <CorporateSignatureBlock
+                  slots={[
+                    {
+                      titleTh: "ผู้รับวางบิล",
+                      titleEn: "Received By",
+                      position: "ผู้มีอำนาจรับเอกสาร",
+                      companyStampLabel: selectedCustomer || customers[0],
+                    },
+                    {
+                      titleTh: "ผู้วางบิล / จัดทำ",
+                      titleEn: "Prepared By",
+                      position: "ฝ่ายบัญชีและการเงิน",
+                      dateText: formatThaiDate(todayISO()),
+                    },
+                    {
+                      titleTh: "ผู้อนุมัติ",
+                      titleEn: "Authorized Signature",
+                      position: "ผู้มีอำนาจลงนาม",
+                      companyStampLabel:
+                        state.companyProfile?.name || "Truck TMS Pro",
+                    },
+                  ]}
+                />
               </div>
             </div>
           </div>

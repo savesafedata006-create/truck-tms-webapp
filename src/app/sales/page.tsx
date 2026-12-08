@@ -32,6 +32,10 @@ import {
 } from "lucide-react";
 import { useTMS } from "@/components/TMSProvider";
 import {
+  CorporateDocHeader,
+  CorporateSignatureBlock,
+} from "@/components/CorporateA4Document";
+import {
   JOB_TYPES,
   SALES_STAGES,
   type JobType,
@@ -3288,285 +3292,391 @@ function SalesPipelineInner() {
         )}
       </div>
 
-      {/* A4 Quotation Preview Modal */}
+      {/* A4 Quotation / Proforma Invoice Preview Modal (Executive Corporate A4) */}
       {quotePreview && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:block">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
-            <div className="no-print px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="font-bold text-slate-900 text-sm">
-                {previewDocMode === "IV"
-                  ? `พรีวิวใบแจ้งหนี้ / Proforma Invoice — IV-${quotePreview.quoteNo.replace(/^QT-/, "")} (A4)`
-                  : `พรีวิวใบเสนอราคา ${quotePreview.quoteNo} (A4)`}
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-5 print:static print:bg-white print:p-0 print:block">
+          <div className="bg-slate-200/80 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden print:bg-white print:max-w-none print:max-h-none print:shadow-none print:rounded-none">
+            {/* Top Action Bar (Hidden on Print) */}
+            <div className="no-print px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2 py-0.5 rounded bg-[#0f3d4c] text-white text-[10px] font-bold tracking-wider">
+                  A4 OFFICIAL
+                </span>
+                <span className="font-bold text-slate-900 text-sm">
+                  {previewDocMode === "IV"
+                    ? `ใบแจ้งหนี้ / Proforma Invoice — IV-${quotePreview.quoteNo.replace(/^QT-/, "")}`
+                    : `ใบเสนอราคา / Quotation — ${quotePreview.quoteNo}`}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#195c72] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0f3d4c] hover:bg-[#0b2e3a] text-white text-xs font-bold shadow-sm"
                 >
                   <Printer className="h-4 w-4" />
-                  สั่งพิมพ์ A4 / PDF
+                  สั่งพิมพ์ A4 / บันทึก PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuotePreview(null)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200"
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-            <div className="relative p-8 overflow-y-auto text-slate-900 print:p-0 print:overflow-visible space-y-5">
-              {quotePreview.stage === "ไม่ผ่าน" && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
-                  <div className="-rotate-12 border-4 border-rose-600/70 text-rose-600/70 px-8 py-3 rounded-xl text-4xl font-black tracking-widest uppercase">
-                    CANCELLED / ยกเลิก
-                  </div>
-                </div>
-              )}
-              <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
-                <div>
-                  <div className="text-sm font-bold text-slate-800">
-                    {state.companyProfile?.name || "บริษัท ทรัค ทีเอ็มเอส ทรานสปอร์ต จำกัด"}
-                  </div>
-                  {state.companyProfile?.address && (
-                    <div className="text-[11px] text-slate-600">
-                      {state.companyProfile.address}
-                    </div>
-                  )}
-                  <div className="text-[11px] text-slate-500">
-                    {state.companyProfile?.taxId ? `ID Tax: ${state.companyProfile.taxId}` : ""}
-                    {state.companyProfile?.phone ? ` · Tel: ${state.companyProfile.phone}` : ""}
-                  </div>
-                  <h2 className="text-xl font-bold mt-1">
-                    {previewDocMode === "IV"
-                      ? "PROFORMA INVOICE / ใบแจ้งหนี้ค่าขนส่ง"
-                      : "QUOTATION / ใบเสนอราคา"}
-                  </h2>
-                </div>
-                <div className="text-right text-xs">
-                  <div className="font-bold text-sm">
-                    {previewDocMode === "IV"
-                      ? `Invoice No: IV-${quotePreview.quoteNo.replace(/^QT-/, "")}`
-                      : `Ref No: ${quotePreview.quoteNo}${
-                          quotePreview.revision ? ` Rev.${quotePreview.revision}` : ""
-                        }`}
-                  </div>
-                  <div>Date: {formatThaiDate(quotePreview.createdAt)}</div>
-                  <div>
-                    {previewDocMode === "IV"
-                      ? `Ref Quote: ${quotePreview.quoteNo}`
-                      : "Valid Period: 30 Days"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-xs border border-slate-300 rounded-lg p-3">
-                <div>
-                  <div><strong>Customer / ลูกค้า:</strong> {quotePreview.companyName}</div>
-                  <div><strong>Attention / ผู้ติดต่อ:</strong> {quotePreview.contactPerson || "—"}</div>
-                  <div><strong>Tel / โทร:</strong> {quotePreview.phone || "—"}</div>
-                </div>
-                <div>
-                  <div><strong>Job Type / ประเภทงาน:</strong> {quotePreview.jobType}</div>
-                  <div><strong>Credit Terms / เครดิต:</strong> {quotePreview.creditTermDays ? `${quotePreview.creditTermDays} Days` : "Cash"}</div>
-                  <div><strong>Issue By / ผู้เสนอราคา:</strong> {quotePreview.ownerName || "Marketing / Sales"}</div>
-                </div>
-              </div>
-
-              {/* Section 1: Ocean Freight (USD) Table — Shown if present */}
-              {quotePreview.oceanFreightItems && quotePreview.oceanFreightItems.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-bold bg-[#195c72] text-white px-3 py-1.5 rounded">
-                    1. OCEAN FREIGHT / ค่าขนส่งสินค้าทางเรือ (USD)
-                  </div>
-                  <table className="w-full border-collapse border border-slate-800 text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 border-b border-slate-800">
-                        <th className="p-2 text-center border-r border-slate-400 w-10">No.</th>
-                        <th className="p-2 text-left border-r border-slate-400">Goods / สินค้า</th>
-                        <th className="p-2 text-left border-r border-slate-400">POL → POD</th>
-                        <th className="p-2 text-center border-r border-slate-400 w-20">Size Cont.</th>
-                        <th className="p-2 text-center border-r border-slate-400 w-24">ETD</th>
-                        <th className="p-2 text-right w-28">Total USD</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-300">
-                      {quotePreview.oceanFreightItems.map((of, idx) => (
-                        <tr key={idx}>
-                          <td className="p-2 text-center border-r border-slate-400">{idx + 1}</td>
-                          <td className="p-2 font-semibold border-r border-slate-400">{of.goods || "—"}</td>
-                          <td className="p-2 border-r border-slate-400">{of.pol || "—"} → {of.pod || "—"}</td>
-                          <td className="p-2 text-center border-r border-slate-400">{of.sizeCont || "40'"}</td>
-                          <td className="p-2 text-center border-r border-slate-400">{of.etd || "TBA"}</td>
-                          <td className="p-2 text-right font-bold">USD {formatMoney(Number(of.rateUsd || 0) * Number(of.qty || 1))}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <div className="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded">
-                  {quotePreview.oceanFreightItems && quotePreview.oceanFreightItems.length > 0
-                    ? "2. THAILAND LOCAL CHARGE / ค่าบริการในประเทศไทย (THB)"
-                    : "THAILAND LOCAL CHARGE / ค่าบริการขนส่งในประเทศไทย"}
-                </div>
-                <table className="w-full border-collapse border border-slate-800 text-xs">
-                  <thead>
-                    <tr className="bg-slate-100 border-b border-slate-800">
-                      <th className="p-2 text-center border-r border-slate-400 w-16">Item</th>
-                      <th className="p-2 text-left border-r border-slate-400">Detail / รายละเอียดเส้นทาง</th>
-                      <th className="p-2 text-center border-r border-slate-400 w-24">Size Cont.</th>
-                      <th className="p-2 text-center border-r border-slate-400 w-20">Unit</th>
-                      <th className="p-2 text-right w-32">Total THB</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-300">
-                    {quotePreview.lineItems && quotePreview.lineItems.length > 0 ? (
-                      quotePreview.lineItems.map((it, idx) => (
-                        <tr key={idx}>
-                          <td className="p-2.5 text-center font-mono border-r border-slate-400">
-                            {it.code || `TLC-${idx + 1}`}
-                          </td>
-                          <td className="p-2.5 border-r border-slate-400">
-                            <div className="font-semibold">{it.description}</div>
-                          </td>
-                          <td className="p-2.5 text-center border-r border-slate-400">
-                            {quotePreview.containerSpec || "40'"}
-                          </td>
-                          <td className="p-2.5 text-center border-r border-slate-400">
-                            {it.unit || "ต่อตู้"}
-                          </td>
-                          <td className="p-2.5 text-right font-bold text-sm">
-                            ฿{formatMoney(Number(it.unitPrice || 0) * Number(it.qty || 1))}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td className="p-3 text-center font-mono border-r border-slate-400">TLC-1</td>
-                        <td className="p-3 border-r border-slate-400">
-                          <div className="font-semibold">
-                            ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
-                          </div>
-                          <div className="text-slate-600 mt-0.5">
-                            เส้นทาง:{" "}
-                            {[
-                              quotePreview.pickupYard,
-                              quotePreview.loadingPlace,
-                              quotePreview.returnYard,
-                            ]
-                              .filter(Boolean)
-                              .join(" → ") || "ตามตกลง"}
-                          </div>
-                        </td>
-                        <td className="p-3 text-center border-r border-slate-400">
-                          {quotePreview.containerSpec || "40'"}
-                        </td>
-                        <td className="p-3 text-center border-r border-slate-400">ต่อตู้</td>
-                        <td className="p-3 text-right font-bold text-sm">
-                          ฿{formatMoney(quotePreview.quotedRate)}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-                <div className="border border-slate-800 rounded px-3 py-1.5 text-center text-xs font-bold bg-slate-50">
-                  #{" "}
-                  {numberToThaiBahtText(
-                    previewDocMode === "IV"
-                      ? quotePreview.quotedRate * 0.99
-                      : quotePreview.quotedRate
-                  )}{" "}
-                  #
-                </div>
-
-                {previewDocMode === "IV" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-                    <div className="border border-slate-300 rounded-lg p-3 bg-slate-50 space-y-1">
-                      <div className="font-bold text-slate-800">
-                        ช่องทางโอนเงินชำระค่าบริการ (Bank Transfer):
-                      </div>
-                      <div className="text-slate-700">
-                        {state.companyProfile?.bankAccount ||
-                          "ธ.กสิกรไทย (ตั้งค่าเลขบัญชีได้ที่เมนู ไอที & ระบบ)"}
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        กรุณาส่งหลักฐานการโอนเงินและใบ 50 ทวิ (1%) มายังฝ่ายขาย/บัญชี
-                      </div>
-                    </div>
-                    <div className="border border-slate-800 rounded-lg p-3 space-y-1">
-                      <div className="flex justify-between">
-                        <span>ค่าขนส่ง (ยกเว้น VAT 0%)</span>
-                        <span className="font-semibold">
-                          ฿{formatMoney(quotePreview.quotedRate)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-rose-700">
-                        <span>หัก ภาษี ณ ที่จ่าย 1% (50 ทวิ)</span>
-                        <span>−฿{formatMoney(quotePreview.quotedRate * 0.01)}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-slate-800 pt-1 text-sm font-bold">
-                        <span>ยอดโอนชำระสุทธิ</span>
-                        <span>฿{formatMoney(quotePreview.quotedRate * 0.99)}</span>
-                      </div>
+            {/* True A4 Paper Canvas */}
+            <div className="overflow-y-auto p-4 sm:p-6 print:p-0 print:overflow-visible">
+              <div className="relative bg-white max-w-[210mm] mx-auto border border-slate-300 shadow-lg px-8 py-7 sm:px-10 sm:py-9 text-slate-900 space-y-5 print:border-0 print:shadow-none print:px-0 print:py-0 print:max-w-none">
+                {quotePreview.stage === "ไม่ผ่าน" && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+                    <div className="-rotate-12 border-4 border-rose-600/60 text-rose-600/60 px-8 py-3 rounded-xl text-4xl font-black tracking-widest uppercase">
+                      CANCELLED / ยกเลิก
                     </div>
                   </div>
                 )}
-              </div>
 
-              <div className="text-xs border border-slate-300 rounded-lg p-3 space-y-1">
-                <div className="font-bold">Term & Condition / เงื่อนไขการให้บริการและภาษี:</div>
-                <div>• ค่าขนส่งในประเทศได้รับยกเว้นภาษีมูลค่าเพิ่ม (VAT 0%) และหักภาษี ณ ที่จ่าย 1% (50 ทวิ)</div>
-                <div>• ราคานี้ไม่รวม Local Charge สายเรือ และค่าสำรองจ่ายหน้าท่าเรือ (Gate Charge, Lift on-off, ค่าชั่งตู้หนัก, ค่าผ่านท่า) ซึ่งเรียกเก็บตามใบเสร็จตัวจริงแยกต่างหาก</div>
-                {quotePreview.note && <div>• หมายเหตุเพิ่มเติม: {quotePreview.note}</div>}
-              </div>
+                {/* Executive Letterhead */}
+                <CorporateDocHeader
+                  companyProfile={state.companyProfile}
+                  docTitleEn={
+                    previewDocMode === "IV" ? "PROFORMA INVOICE" : "QUOTATION"
+                  }
+                  docTitleTh={
+                    previewDocMode === "IV"
+                      ? "ใบแจ้งหนี้ค่าขนส่ง / ใบแจ้งยอดชำระ"
+                      : "ใบเสนอราคาค่าบริการขนส่ง"
+                  }
+                  badgeText={previewDocMode === "IV" ? "ORIGINAL" : "OFFICIAL"}
+                  metaRows={[
+                    {
+                      label: previewDocMode === "IV" ? "เลขที่เอกสาร / No." : "เลขที่ / Quote No.",
+                      value:
+                        previewDocMode === "IV"
+                          ? `IV-${quotePreview.quoteNo.replace(/^QT-/, "")}`
+                          : `${quotePreview.quoteNo}${
+                              quotePreview.revision ? ` (Rev.${quotePreview.revision})` : ""
+                            }`,
+                      mono: true,
+                      highlight: true,
+                    },
+                    {
+                      label: "วันที่ / Date",
+                      value: formatThaiDate(quotePreview.createdAt),
+                    },
+                    {
+                      label: previewDocMode === "IV" ? "อ้างอิง / Ref." : "ยืนราคา / Validity",
+                      value:
+                        previewDocMode === "IV"
+                          ? quotePreview.quoteNo
+                          : "30 วัน (30 Days)",
+                    },
+                    {
+                      label: "เงื่อนไขชำระ / Terms",
+                      value: quotePreview.creditTermDays
+                        ? `เครดิต ${quotePreview.creditTermDays} วัน`
+                        : "เงินสด / โอนชำระ",
+                    },
+                  ]}
+                />
 
-              <div className="grid grid-cols-3 gap-5 pt-6 text-center text-[11px]">
-                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
-                  <div className="font-bold text-slate-900">
-                    {previewDocMode === "IV"
-                      ? "Received By / ผู้รับวางบิล"
-                      : "Confirmed By / ยืนยันสั่งจ้าง"}
+                {/* Customer & Job Info Grid (Hairline Corporate Style) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[11.5px] border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="p-3.5 space-y-1.5 bg-slate-50/60 sm:border-r border-slate-200">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Customer / ข้อมูลลูกค้าผู้ว่าจ้าง
+                    </div>
+                    <div className="text-[13px] font-extrabold text-slate-900">
+                      {quotePreview.companyName}
+                    </div>
+                    <div className="grid grid-cols-[88px_1fr] gap-y-0.5 text-slate-600">
+                      <span className="text-slate-400">ผู้ติดต่อ / Attn:</span>
+                      <span className="font-medium text-slate-800">
+                        {quotePreview.contactPerson || "—"}
+                      </span>
+                      <span className="text-slate-400">โทรศัพท์ / Tel:</span>
+                      <span className="font-medium text-slate-800 tabular-nums">
+                        {quotePreview.phone || "—"}
+                      </span>
+                    </div>
                   </div>
-                  <div className="border-b border-slate-400 h-10" />
-                  <div className="text-slate-600">( ............................................ )</div>
-                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: ............................</div>
-                  <div className="text-[10px] text-slate-500">วันที่ / Date: ......../......../..............</div>
-                  <div className="text-[10px] text-slate-400 pt-0.5">
-                    {quotePreview.companyName} (ประทับตราบริษัท / Company Stamp)
-                  </div>
-                </div>
-                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
-                  <div className="font-bold text-slate-900">
-                    {previewDocMode === "IV"
-                      ? "Prepared By / ผู้จัดทำ"
-                      : "Prepared By / ผู้เสนอราคา"}
-                  </div>
-                  <div className="border-b border-slate-400 h-10" />
-                  <div className="text-slate-600">
-                    ( {quotePreview.ownerName || "............................................"} )
-                  </div>
-                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: Sales / Marketing</div>
-                  <div className="text-[10px] text-slate-500">
-                    วันที่ / Date: {formatThaiDate(quotePreview.createdAt)}
-                  </div>
-                </div>
-                <div className="border border-slate-200 rounded-lg p-3 space-y-1.5">
-                  <div className="font-bold text-slate-900">
-                    Authorized Signature / ผู้อนุมัติ
-                  </div>
-                  <div className="border-b border-slate-400 h-10" />
-                  <div className="text-slate-600">( ............................................ )</div>
-                  <div className="text-[10px] text-slate-500">ตำแหน่ง / Position: ผู้มีอำนาจลงนาม</div>
-                  <div className="text-[10px] text-slate-500">วันที่ / Date: ......../......../..............</div>
-                  <div className="text-[10px] text-slate-400 pt-0.5">
-                    {state.companyProfile?.name || "Truck TMS Pro"} (Company Stamp)
+                  <div className="p-3.5 space-y-1.5 bg-white">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Shipment Overview / รายละเอียดงาน
+                    </div>
+                    <div className="grid grid-cols-[96px_1fr] gap-y-1 text-slate-600 pt-0.5">
+                      <span className="text-slate-400">ประเภทงาน:</span>
+                      <span className="font-semibold text-slate-900">
+                        {quotePreview.jobType}
+                      </span>
+                      <span className="text-slate-400">ขนาดตู้ / สเปก:</span>
+                      <span className="font-semibold text-slate-900">
+                        {quotePreview.containerSpec || "40'HC / ตามตกลง"}
+                      </span>
+                      <span className="text-slate-400">ผู้เสนอราคา:</span>
+                      <span className="font-semibold text-slate-900">
+                        {quotePreview.ownerName || "ฝ่ายขาย / Marketing"}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* Section 1: Ocean Freight (USD) — Optional */}
+                {quotePreview.oceanFreightItems &&
+                  quotePreview.oceanFreightItems.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f3d4c] flex items-center gap-2">
+                        <span className="w-1.5 h-3.5 rounded-sm bg-[#0f3d4c] inline-block" />
+                        1. Ocean Freight / ค่าขนส่งสินค้าทางเรือ (USD)
+                      </div>
+                      <table className="w-full border-collapse text-[11.5px] border-y border-slate-300">
+                        <thead>
+                          <tr className="bg-[#0f3d4c] text-white text-[10.5px] uppercase tracking-wider">
+                            <th className="py-2 px-2.5 text-center w-10 font-semibold">#</th>
+                            <th className="py-2 px-2.5 text-left font-semibold">Goods / สินค้า</th>
+                            <th className="py-2 px-2.5 text-left font-semibold">POL → POD</th>
+                            <th className="py-2 px-2.5 text-center w-20 font-semibold">Size</th>
+                            <th className="py-2 px-2.5 text-center w-24 font-semibold">ETD</th>
+                            <th className="py-2 px-2.5 text-right w-28 font-semibold">Amount (USD)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {quotePreview.oceanFreightItems.map((of, idx) => (
+                            <tr key={idx} className={idx % 2 === 1 ? "bg-slate-50/50" : ""}>
+                              <td className="py-2.5 px-2.5 text-center text-slate-500 tabular-nums">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2.5 px-2.5 font-semibold text-slate-900">
+                                {of.goods || "—"}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-slate-700">
+                                {of.pol || "—"} → {of.pod || "—"}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-center text-slate-700">
+                                {of.sizeCont || "40'"}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-center text-slate-600 tabular-nums">
+                                {of.etd || "TBA"}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-right font-bold text-slate-900 tabular-nums">
+                                USD {formatMoney(Number(of.rateUsd || 0) * Number(of.qty || 1))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                {/* Section 2: Thailand Local Charge (THB) */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                    <span className="w-1.5 h-3.5 rounded-sm bg-slate-800 inline-block" />
+                    {quotePreview.oceanFreightItems &&
+                    quotePreview.oceanFreightItems.length > 0
+                      ? "2. Thailand Local Charge / ค่าบริการขนส่งในประเทศไทย (THB)"
+                      : "Service & Rate Schedule / รายละเอียดอัตราค่าบริการขนส่ง (THB)"}
+                  </div>
+                  <table className="w-full border-collapse text-[11.5px] border-y border-slate-300">
+                    <thead>
+                      <tr className="bg-[#0f3d4c] text-white text-[10.5px] uppercase tracking-wider">
+                        <th className="py-2.5 px-2.5 text-center w-16 font-semibold">Code</th>
+                        <th className="py-2.5 px-3 text-left font-semibold">
+                          Description / รายละเอียดบริการและเส้นทาง
+                        </th>
+                        <th className="py-2.5 px-2.5 text-center w-24 font-semibold">
+                          Container
+                        </th>
+                        <th className="py-2.5 px-2.5 text-center w-20 font-semibold">
+                          Unit
+                        </th>
+                        <th className="py-2.5 px-3 text-right w-32 font-semibold">
+                          Amount (THB)
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {quotePreview.lineItems && quotePreview.lineItems.length > 0 ? (
+                        quotePreview.lineItems.map((it, idx) => (
+                          <tr key={idx} className={idx % 2 === 1 ? "bg-slate-50/50" : ""}>
+                            <td className="py-2.5 px-2.5 text-center font-mono text-[11px] text-slate-500">
+                              {it.code || `TLC-${idx + 1}`}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-semibold text-slate-900">
+                                {it.description}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2.5 text-center text-slate-700">
+                              {quotePreview.containerSpec || "40'"}
+                            </td>
+                            <td className="py-2.5 px-2.5 text-center text-slate-600">
+                              {it.unit || "ต่อตู้"}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                              {formatMoney(Number(it.unitPrice || 0) * Number(it.qty || 1))}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td className="py-3 px-2.5 text-center font-mono text-[11px] text-slate-500">
+                            TLC-1
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-semibold text-slate-900">
+                              ค่าบริการขนส่งตู้คอนเทนเนอร์ ({quotePreview.jobType})
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              เส้นทาง:{" "}
+                              {[
+                                quotePreview.pickupYard,
+                                quotePreview.loadingPlace,
+                                quotePreview.returnYard,
+                              ]
+                                .filter(Boolean)
+                                .join(" → ") || "ตามตกลง"}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2.5 text-center text-slate-700">
+                            {quotePreview.containerSpec || "40'"}
+                          </td>
+                          <td className="py-3 px-2.5 text-center text-slate-600">ต่อตู้</td>
+                          <td className="py-3 px-3 text-right font-bold text-slate-900 tabular-nums">
+                            {formatMoney(quotePreview.quotedRate)}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Balanced 2-Column Footer: Left (Baht Text + Bank Info) / Right (Financial Totals) */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start pt-1">
+                  <div className="sm:col-span-7 space-y-2.5">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px]">
+                      <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
+                      <strong className="text-slate-900">
+                        (
+                        {numberToThaiBahtText(
+                          previewDocMode === "IV"
+                            ? quotePreview.quotedRate * 0.99
+                            : quotePreview.quotedRate
+                        )}
+                        )
+                      </strong>
+                    </div>
+
+                    {previewDocMode === "IV" && (
+                      <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] space-y-0.5">
+                        <div className="font-bold text-[#0f3d4c]">
+                          ช่องทางโอนเงินชำระค่าบริการ (Bank Transfer)
+                        </div>
+                        <div className="text-slate-800 font-medium">
+                          {state.companyProfile?.bankAccount ||
+                            "ธ.กสิกรไทย (ตั้งค่าเลขบัญชีได้ที่เมนู ไอที & ระบบ)"}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          กรุณาส่งหลักฐานการโอนเงินพร้อมหนังสือรับรองหัก ณ ที่จ่าย 1% (50 ทวิ) มายังฝ่ายบัญชี
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-5 rounded-lg border border-slate-200 overflow-hidden text-[11.5px]">
+                    <div className="px-3.5 py-2 space-y-1.5 bg-white">
+                      <div className="flex justify-between text-slate-600">
+                        <span>รวมค่าบริการ (Subtotal)</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          ฿{formatMoney(quotePreview.quotedRate)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-500">
+                        <span>ภาษีมูลค่าเพิ่ม (VAT 0% ขนส่ง)</span>
+                        <span className="tabular-nums">฿0.00</span>
+                      </div>
+                      {previewDocMode === "IV" && (
+                        <div className="flex justify-between text-rose-700">
+                          <span>หัก ณ ที่จ่าย 1% (50 ทวิ)</span>
+                          <span className="tabular-nums">
+                            −฿{formatMoney(quotePreview.quotedRate * 0.01)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="px-3.5 py-2.5 bg-[#0f3d4c] text-white flex justify-between items-center">
+                      <span className="text-xs font-bold">
+                        {previewDocMode === "IV"
+                          ? "ยอดโอนชำระสุทธิ"
+                          : "ยอดรวมสุทธิ (THB)"}
+                      </span>
+                      <span className="text-sm font-black tabular-nums">
+                        ฿
+                        {formatMoney(
+                          previewDocMode === "IV"
+                            ? quotePreview.quotedRate * 0.99
+                            : quotePreview.quotedRate
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Clean Terms & Conditions */}
+                <div className="border-t border-slate-200 pt-3 text-[10.5px] text-slate-600 space-y-1 leading-relaxed">
+                  <div className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
+                    Terms & Conditions / เงื่อนไขการให้บริการและภาษี
+                  </div>
+                  <ol className="list-decimal pl-4 space-y-0.5">
+                    <li>
+                      ค่าขนส่งในประเทศได้รับยกเว้นภาษีมูลค่าเพิ่ม (VAT 0%) และหักภาษี ณ ที่จ่าย 1% (50 ทวิ)
+                    </li>
+                    <li>
+                      อัตราข้างต้นไม่รวม Local Charge สายเรือ และค่าสำรองจ่ายหน้าท่า (Gate Charge, Lift on-off, ค่าชั่งตู้หนัก, ค่าผ่านท่า) ซึ่งเรียกเก็บตามใบเสร็จตัวจริง
+                    </li>
+                    {quotePreview.note && (
+                      <li className="text-slate-800 font-medium">
+                        หมายเหตุเพิ่มเติม: {quotePreview.note}
+                      </li>
+                    )}
+                  </ol>
+                </div>
+
+                {/* Unified Executive 3-Column Signatures */}
+                <CorporateSignatureBlock
+                  slots={[
+                    {
+                      titleTh:
+                        previewDocMode === "IV"
+                          ? "ผู้รับวางบิล"
+                          : "ยืนยันสั่งจ้าง",
+                      titleEn:
+                        previewDocMode === "IV"
+                          ? "Received By"
+                          : "Confirmed By",
+                      position: "ผู้มีอำนาจลงนามฝ่ายลูกค้า",
+                      companyStampLabel: `${quotePreview.companyName} (ประทับตรา)`,
+                    },
+                    {
+                      titleTh:
+                        previewDocMode === "IV" ? "ผู้จัดทำเอกสาร" : "ผู้เสนอราคา",
+                      titleEn: "Prepared By",
+                      signerName: quotePreview.ownerName || undefined,
+                      position: "ฝ่ายขาย / Marketing",
+                      dateText: formatThaiDate(quotePreview.createdAt),
+                    },
+                    {
+                      titleTh: "ผู้อนุมัติ",
+                      titleEn: "Authorized Signature",
+                      position: "ผู้มีอำนาจลงนาม",
+                      companyStampLabel: `${
+                        state.companyProfile?.name || "Truck TMS Pro"
+                      } (Company Stamp)`,
+                    },
+                  ]}
+                />
               </div>
             </div>
           </div>
