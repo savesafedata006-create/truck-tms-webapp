@@ -779,7 +779,7 @@ export const MASTER_CATALOG: Record<
         options: ["DAIKIN", "Carrier", "Thermo King", "Star Cool", "ตู้แห้ง (ไม่มีเครื่องเย็น)"],
       },
       { key: "reeferModel", label: "รุ่นเครื่องเย็น (Model เช่น LXE10E)" },
-      { key: "ownerCompany", label: "สังกัด / เจ้าของตู้ (เช่น รถบริษัท, ICL, YNT)" },
+      { key: "ownerCompany", label: "สังกัด / เจ้าของตู้ (เช่น รถบริษัท, ตู้เช่าสายเรือ)" },
       { key: "note", label: "หมายเหตุสภาพตู้", type: "textarea" },
     ],
   },
