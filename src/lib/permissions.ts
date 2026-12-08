@@ -60,8 +60,8 @@ export function canAccessPath(
   if (pathname.startsWith("/masters/drivers")) {
     return role === "hr" || role === "dispatch" || role === "accounting";
   }
-  if (pathname.startsWith("/masters/vehicles")) {
-    return role === "fleet_fuel" || role === "dispatch";
+  if (pathname.startsWith("/masters/vehicles") || pathname.startsWith("/masters/containers")) {
+    return role === "fleet_fuel" || role === "dispatch" || role === "sales";
   }
   if (pathname.startsWith("/masters/customers")) {
     return role === "sales" || role === "accounting" || role === "dispatch";

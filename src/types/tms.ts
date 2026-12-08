@@ -1,6 +1,7 @@
 export type MasterKind =
   | "drivers"
   | "vehicles"
+  | "containers"
   | "customers"
   | "loading"
   | "pickup"
@@ -146,7 +147,13 @@ export interface MasterEntry {
   taxId?: string;
   province?: string;
   district?: string;
+  zone?: string; // โซนภูมิภาค เช่น กลาง, ตะวันออก, ใต้, เหนือ, ตะวันออกเฉียงเหนือ
   address?: string;
+  // Company / Leased Container Master (Cont List)
+  containerSizeSpec?: string; // เช่น 40'RH, 40'HC, 20'GP, 45'HC
+  reeferBrand?: string; // ยี่ห้อเครื่องเย็น เช่น DAIKIN, Carrier, Thermo King, ตู้แห้ง
+  reeferModel?: string; // รุ่นเครื่องเย็น เช่น LXE10E-A10
+  ownerCompany?: string; // เจ้าของตู้ / สังกัด เช่น รถบริษัท, เช่า, ICL, YNT
 }
 
 export type TripStage =
@@ -730,6 +737,28 @@ export const MASTER_CATALOG: Record<
       },
     ],
   },
+  containers: {
+    title: "ทะเบียนตู้คอนเทนเนอร์ (Cont List)",
+    subtitle: "ทะเบียนตู้บริษัท / ตู้เช่า พร้อมขนาดและยี่ห้อเครื่องเย็น (ใช้ดึงเบอร์ตู้อัตโนมัติ)",
+    fields: [
+      { key: "name", label: "เบอร์ตู้คอนเทนเนอร์ (Container No.)", required: true },
+      {
+        key: "containerSizeSpec",
+        label: "ขนาด / ประเภทตู้",
+        type: "select",
+        options: ["40'RH (ตู้เย็นสูง)", "40'RF (ตู้เย็น)", "40'HC (ตู้แห้งสูง)", "20'GP (ตู้แห้ง)", "45'HC", "45'RH"],
+      },
+      {
+        key: "reeferBrand",
+        label: "ยี่ห้อเครื่องทำความเย็น",
+        type: "select",
+        options: ["DAIKIN", "Carrier", "Thermo King", "Star Cool", "ตู้แห้ง (ไม่มีเครื่องเย็น)"],
+      },
+      { key: "reeferModel", label: "รุ่นเครื่องเย็น (Model เช่น LXE10E)" },
+      { key: "ownerCompany", label: "สังกัด / เจ้าของตู้ (เช่น รถบริษัท, ICL, YNT)" },
+      { key: "note", label: "หมายเหตุสภาพตู้", type: "textarea" },
+    ],
+  },
   customers: {
     title: "ลูกค้า",
     subtitle: "ผู้ว่าจ้างและข้อมูลออกใบเสร็จ/ใบกำกับภาษี",
@@ -741,12 +770,21 @@ export const MASTER_CATALOG: Record<
     ],
   },
   loading: {
-    title: "สถานที่บรรจุสินค้า",
-    subtitle: "โรงงานและคลังสินค้าปลายทาง",
+    title: "สถานที่บรรจุ / ล้ง / โรงงาน",
+    subtitle: "พิกัดล้ง–โรงงาน พร้อมผู้ติดต่อ เบอร์โทร และลิงก์ Google Maps (ดึงลงการ์ดส่ง พขร. อัตโนมัติ)",
     fields: [
-      { key: "name", label: "ชื่อสถานที่", required: true },
+      { key: "name", label: "ชื่อโรงงาน / ล้ง", required: true },
+      {
+        key: "zone",
+        label: "โซนภูมิภาค",
+        type: "select",
+        options: ["ภาคกลาง", "ภาคตะวันออก", "ภาคใต้", "ภาคเหนือ", "ภาคตะวันออกเฉียงเหนือ", "ชายแดน / ข้ามประเทศ"],
+      },
       { key: "province", label: "จังหวัด" },
       { key: "district", label: "อำเภอ / เขต" },
+      { key: "contactPerson", label: "ชื่อผู้ติดต่อหน้างาน / หน้าล้ง" },
+      { key: "phone", label: "เบอร์โทรหน้างาน", type: "tel" },
+      { key: "googleMapsUrl", label: "ลิงก์พิกัด Google Maps (https://maps.app.goo.gl/...)" },
       { key: "address", label: "ที่อยู่สถานที่", type: "textarea" },
     ],
   },

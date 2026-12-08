@@ -51,6 +51,7 @@ const EMPTY_STATE: TMSState = {
   masters: {
     drivers: [],
     vehicles: [],
+    containers: [],
     customers: [],
     loading: [],
     pickup: [],

@@ -25,6 +25,21 @@ export function getStorageMode(): StorageMode {
   return getSupabaseClient() ? "supabase" : "local";
 }
 
+function normalizeState(raw: TMSState): TMSState {
+  return {
+    ...raw,
+    masters: {
+      drivers: raw.masters?.drivers || [],
+      vehicles: raw.masters?.vehicles || [],
+      containers: raw.masters?.containers || [],
+      customers: raw.masters?.customers || [],
+      loading: raw.masters?.loading || [],
+      pickup: raw.masters?.pickup || [],
+      returns: raw.masters?.returns || [],
+    },
+  };
+}
+
 function readLocalState(): TMSState | null {
   if (typeof window === "undefined") return null;
   try {
@@ -32,7 +47,7 @@ function readLocalState(): TMSState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as TMSState;
     if (parsed && parsed.masters && Array.isArray(parsed.jobs)) {
-      return parsed;
+      return normalizeState(parsed);
     }
   } catch {
     // Ignore storage read errors
@@ -64,7 +79,7 @@ export async function loadTMSState(): Promise<{
         .maybeSingle();
 
       if (!error && data?.payload) {
-        const remoteState = data.payload as TMSState;
+        const remoteState = normalizeState(data.payload as TMSState);
         writeLocalState(remoteState);
         return { state: remoteState, mode: "supabase" };
       }

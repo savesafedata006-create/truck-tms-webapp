@@ -48,6 +48,7 @@ import {
   Clock,
   MessageSquarePlus,
   Copy,
+  Box,
 } from "lucide-react";
 import { useTMS } from "./TMSProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -63,6 +64,7 @@ import {
 const masterIcons: Record<MasterKind, React.ReactNode> = {
   drivers: <Users className="h-4 w-4" />,
   vehicles: <Truck className="h-4 w-4" />,
+  containers: <Box className="h-4 w-4" />,
   customers: <Building2 className="h-4 w-4" />,
   loading: <MapPin className="h-4 w-4" />,
   pickup: <Warehouse className="h-4 w-4" />,
